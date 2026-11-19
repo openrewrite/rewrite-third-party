@@ -26,11 +26,22 @@ description: >-
   Upgrade `com.franz:agraph-java-client` from 2.x, 3.x or 4.x to 5.0.x. Client 5.0 moves from RDF4J 2.4 to 5.1 and from
   Jena 3 to 5.1, so this also migrates the RDF4J and Jena APIs that callers of the client use, aligns any RDF4J and Jena
   dependencies the project declares itself, and moves the project to Java 21, which client 5.0.2 and later are compiled for.
+  A Maven wrapper is moved to Maven 3.9, which the newer compiler plugin needs. The Java 21 upgrade can raise the
+  version of an annotation processor such as MapStruct's without the library a BOM manages, so check that the two match.
   Run `org.openrewrite.allegrograph.FindAllegroGraphClient5ManualMigrations` afterwards to find what no recipe can migrate.
 tags:
   - allegrograph
   - rdf4j
   - jena
+recipeList:
+  - org.openrewrite.allegrograph.UpgradeAllegroGraphClientModules_5
+  - org.openrewrite.allegrograph.UpdateMavenWrapperForAllegroGraphClient_5
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.allegrograph.UpgradeAllegroGraphClientModules_5
+displayName: Migrate the modules that use AllegroGraph Java client to 5.0
+description: >-
+  Migrate each module that depends on `com.franz:agraph-java-client` to client 5.0, RDF4J 5.1, Jena 5.1 and Java 21.
 preconditions:
   - org.openrewrite.java.dependencies.search.ModuleHasDependency:
       groupIdPattern: com.franz
@@ -51,6 +62,21 @@ recipeList:
       artifactId: "*"
       newVersion: 5.1.x
   - org.openrewrite.java.migrate.UpgradeToJava21
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.allegrograph.UpdateMavenWrapperForAllegroGraphClient_5
+displayName: Update the Maven wrapper of a repository that uses AllegroGraph Java client
+description: >-
+  Move an existing Maven wrapper to Maven 3.9, which the compiler plugin that the Java 21 upgrade brings needs. The
+  wrapper belongs to the whole repository, so this applies when any module of it depends on `com.franz:agraph-java-client`.
+preconditions:
+  - org.openrewrite.java.dependencies.search.RepositoryHasDependency:
+      groupIdPattern: com.franz
+      artifactIdPattern: agraph-java-client
+recipeList:
+  - org.openrewrite.maven.UpdateMavenWrapper:
+      distributionVersion: 3.9.x
+      addIfMissing: false
 ---
 type: specs.openrewrite.org/v1beta/recipe
 name: org.openrewrite.allegrograph.MigrateRdf4j_5

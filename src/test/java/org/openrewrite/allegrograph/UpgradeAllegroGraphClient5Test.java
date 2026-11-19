@@ -18,13 +18,18 @@ package org.openrewrite.allegrograph;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
+import org.openrewrite.Tree;
 import org.openrewrite.java.JavaParser;
+import org.openrewrite.marker.BuildTool;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.openrewrite.java.Assertions.java;
 import static org.openrewrite.maven.Assertions.pomXml;
+import static org.openrewrite.properties.Assertions.properties;
+import static org.openrewrite.test.SourceSpecs.other;
+import static org.openrewrite.test.SourceSpecs.text;
 
 class UpgradeAllegroGraphClient5Test implements RewriteTest {
 
@@ -243,6 +248,46 @@ class UpgradeAllegroGraphClient5Test implements RewriteTest {
     }
 
     @Test
+    void upgradeMavenWrapperForTheNewerCompilerPlugin() {
+        rewriteRun(
+          spec -> spec.recipeFromResources("org.openrewrite.allegrograph.UpgradeAllegroGraphClient_5")
+            .allSources(source -> source.markers(new BuildTool(Tree.randomId(), BuildTool.Type.Maven, "3.6.1"))),
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <modelVersion>4.0.0</modelVersion>
+                  <groupId>com.example</groupId>
+                  <artifactId>demo</artifactId>
+                  <version>1.0.0</version>
+                  <dependencies>
+                      <dependency>
+                          <groupId>com.franz</groupId>
+                          <artifactId>agraph-java-client</artifactId>
+                          <version>3.0.0</version>
+                      </dependency>
+                  </dependencies>
+              </project>
+              """,
+            spec -> spec.after(actual -> actual)
+          ),
+          properties(
+            """
+              distributionUrl=https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.6.1/apache-maven-3.6.1-bin.zip
+              wrapperUrl=https://repo.maven.apache.org/maven2/io/takari/maven-wrapper/0.5.4/maven-wrapper-0.5.4.jar
+              """,
+            spec -> spec.path(".mvn/wrapper/maven-wrapper.properties")
+              .after(actual -> assertThat(actual)
+                .containsPattern("apache-maven/3\\.9\\.\\d+/apache-maven-3\\.9\\.\\d+-bin\\.zip")
+                .actual())
+          ),
+          text("", spec -> spec.path("mvnw").after(actual -> actual)),
+          text("", spec -> spec.path("mvnw.cmd").after(actual -> actual)),
+          other("", spec -> spec.path(".mvn/wrapper/maven-wrapper.jar").after(actual -> actual))
+        );
+    }
+
+    @Test
     void leaveProjectsWithoutTheClientAlone() {
         rewriteRun(
           spec -> spec.recipeFromResources("org.openrewrite.allegrograph.UpgradeAllegroGraphClient_5"),
@@ -259,6 +304,12 @@ class UpgradeAllegroGraphClient5Test implements RewriteTest {
                   </properties>
               </project>
               """
+          ),
+          properties(
+            """
+              distributionUrl=https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.6.1/apache-maven-3.6.1-bin.zip
+              """,
+            spec -> spec.path(".mvn/wrapper/maven-wrapper.properties")
           )
         );
     }
