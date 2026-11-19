@@ -193,6 +193,14 @@ recipeDependencies {
 
     // `@InlineMe` methods defined in log4j-api, only generated here, not used directly
     testParserClasspath("org.apache.logging.log4j:log4j-api:2.+")
+
+    // AllegroGraph client 3.0 and the RDF4J 2.4 and Jena 3.3 it builds against
+    testParserClasspath("com.franz:agraph-java-client:3.0.0")
+    testParserClasspath("org.eclipse.rdf4j:rdf4j-model:2.4.0")
+    testParserClasspath("org.eclipse.rdf4j:rdf4j-query:2.4.0")
+    testParserClasspath("org.eclipse.rdf4j:rdf4j-repository-api:2.4.0")
+    testParserClasspath("org.eclipse.rdf4j:rdf4j-util:2.4.0")
+    testParserClasspath("org.apache.jena:jena-core:3.3.0")
 }
 
 tasks.jar {

@@ -17,6 +17,7 @@ package org.openrewrite.allegrograph;
 
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
+import org.openrewrite.InMemoryExecutionContext;
 import org.openrewrite.java.JavaParser;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
@@ -30,7 +31,8 @@ class UpgradeAllegroGraphClient5Test implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipeFromResources("org.openrewrite.allegrograph.MigrateRdf4j_5", "org.openrewrite.allegrograph.MigrateJena_5")
-          .parser(JavaParser.fromJavaVersion().dependsOn(AllegroGraph3Stubs.SOURCES));
+          .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
+            "agraph-java-client", "rdf4j-model", "rdf4j-query", "rdf4j-repository-api", "rdf4j-util", "jena-core"));
     }
 
     @DocumentExample

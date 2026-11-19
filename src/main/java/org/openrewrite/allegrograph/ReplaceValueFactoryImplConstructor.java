@@ -48,8 +48,12 @@ public class ReplaceValueFactoryImplConstructor extends Recipe {
             public J visitNewClass(J.NewClass newClass, ExecutionContext ctx) {
                 J j = super.visitNewClass(newClass, ctx);
                 // An anonymous subclass keeps its constructor; SimpleValueFactory's protected one is reachable from it
-                if (!(j instanceof J.NewClass) || !CONSTRUCTOR.matches((J.NewClass) j) || ((J.NewClass) j).getBody() != null) {
+                if (!(j instanceof J.NewClass)) {
                     return j;
+                }
+                J.NewClass nc = (J.NewClass) j;
+                if (!CONSTRUCTOR.matches(nc) || nc.getBody() != null) {
+                    return nc;
                 }
                 maybeRemoveImport("org.eclipse.rdf4j.model.impl.ValueFactoryImpl");
                 maybeAddImport(SIMPLE_VALUE_FACTORY);
@@ -57,7 +61,7 @@ public class ReplaceValueFactoryImplConstructor extends Recipe {
                         .imports(SIMPLE_VALUE_FACTORY)
                         .javaParser(JavaParser.fromJavaVersion().dependsOn(Rdf4jStubs.SIMPLE_VALUE_FACTORY))
                         .build()
-                        .apply(getCursor(), j.getCoordinates().replace());
+                        .apply(getCursor(), nc.getCoordinates().replace());
             }
         });
     }
