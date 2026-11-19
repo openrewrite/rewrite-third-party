@@ -1,0 +1,150 @@
+#
+# Copyright 2026 the original author or authors.
+# <p>
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+# <p>
+# https://www.apache.org/licenses/LICENSE-2.0
+# <p>
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+---
+type: specs.openrewrite.org/v1beta/category
+name: AllegroGraph
+packageName: org.openrewrite.allegrograph
+description: Recipes for upgrading applications that use the [AllegroGraph](https://allegrograph.com/) Java client.
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.allegrograph.UpgradeAllegroGraphClient_5
+displayName: Migrate to AllegroGraph Java client 5.0
+description: >-
+  Upgrade `com.franz:agraph-java-client` from 2.x, 3.x or 4.x to 5.0.x. Client 5.0 moves from RDF4J 2.4 to 5.1 and from
+  Jena 3 to 5.1, so this also migrates the RDF4J and Jena APIs that callers of the client use, aligns any RDF4J and Jena
+  dependencies the project declares itself, and moves the project to Java 21, which client 5.0.2 and later are compiled for.
+  Run `org.openrewrite.allegrograph.FindAllegroGraphClient5ManualMigrations` afterwards to find what no recipe can migrate.
+tags:
+  - allegrograph
+  - rdf4j
+  - jena
+preconditions:
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: com.franz
+      artifactIdPattern: agraph-java-client
+recipeList:
+  - org.openrewrite.allegrograph.MigrateRdf4j_5
+  - org.openrewrite.allegrograph.MigrateJena_5
+  - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
+      groupId: com.franz
+      artifactId: agraph-java-client
+      newVersion: 5.0.x
+  - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
+      groupId: org.eclipse.rdf4j
+      artifactId: "*"
+      newVersion: 5.1.x
+  - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
+      groupId: org.apache.jena
+      artifactId: "*"
+      newVersion: 5.1.x
+  - org.openrewrite.java.migrate.UpgradeToJava21
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.allegrograph.MigrateRdf4j_5
+displayName: Migrate RDF4J 2.x API usages to RDF4J 5
+description: >-
+  Replace RDF4J 2.x types and methods that were removed by RDF4J 5 with their replacements: `URI` with `IRI`,
+  `ValueFactory.createURI` with `createIRI`, `ValueFactoryImpl` with `SimpleValueFactory`, `DatasetImpl` with
+  `SimpleDataset`, `OpenRDFException` and `org.eclipse.rdf4j.RDF4JException` with
+  `org.eclipse.rdf4j.common.exception.RDF4JException`, `Repository.initialize()` with `init()`, `XMLSchema` with `XSD`,
+  and `Iteration<T, X>`/`CloseableIteration<T, X>` with `CloseableIteration<T>`.
+tags:
+  - rdf4j
+recipeList:
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.eclipse.rdf4j.model.URI
+      newFullyQualifiedTypeName: org.eclipse.rdf4j.model.IRI
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.eclipse.rdf4j.model.ValueFactory createURI(..)
+      newMethodName: createIRI
+      matchOverrides: true
+  - org.openrewrite.allegrograph.ReplaceValueFactoryImplConstructor
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.eclipse.rdf4j.model.impl.ValueFactoryImpl
+      newFullyQualifiedTypeName: org.eclipse.rdf4j.model.impl.SimpleValueFactory
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.eclipse.rdf4j.query.impl.DatasetImpl
+      newFullyQualifiedTypeName: org.eclipse.rdf4j.query.impl.SimpleDataset
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.eclipse.rdf4j.OpenRDFException
+      newFullyQualifiedTypeName: org.eclipse.rdf4j.common.exception.RDF4JException
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.eclipse.rdf4j.RDF4JException
+      newFullyQualifiedTypeName: org.eclipse.rdf4j.common.exception.RDF4JException
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.eclipse.rdf4j.repository.Repository initialize()
+      newMethodName: init
+      matchOverrides: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.eclipse.rdf4j.model.vocabulary.XMLSchema
+      newFullyQualifiedTypeName: org.eclipse.rdf4j.model.vocabulary.XSD
+  - org.openrewrite.allegrograph.RemoveIterationExceptionTypeParameter
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.eclipse.rdf4j.common.iteration.Iteration
+      newFullyQualifiedTypeName: org.eclipse.rdf4j.common.iteration.CloseableIteration
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.allegrograph.MigrateJena_5
+displayName: Migrate Jena 3 API usages to Jena 5
+description: >-
+  Move the Jena types that Jena 5 relocated, `GraphMaker` and `ModelMaker`, to `org.apache.jena.ontology.models`.
+  `AGGraphMaker` implements the relocated `GraphMaker` from AllegroGraph client 5.0 on.
+tags:
+  - jena
+recipeList:
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.apache.jena.graph.GraphMaker
+      newFullyQualifiedTypeName: org.apache.jena.ontology.models.GraphMaker
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.apache.jena.rdf.model.ModelMaker
+      newFullyQualifiedTypeName: org.apache.jena.ontology.models.ModelMaker
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.allegrograph.FindAllegroGraphClient5ManualMigrations
+displayName: Find AllegroGraph client 5.0 migrations that need a person
+description: >-
+  Mark the usages that `org.openrewrite.allegrograph.UpgradeAllegroGraphClient_5` cannot migrate: custom
+  `AGResponseHandler`s and `AGHTTPClient`s, whose signatures moved from Commons HttpClient 3 to Apache HttpClient 4 in
+  client 4.0, RDF4J's `URIImpl`, and the Jena types Jena 5 removed (`ReifiedStatement`, `Selector`, `SimpleSelector`,
+  `RDFReader`, `RDFWriter`, `DatasetAccessor`, `DatasetAccessorFactory`, `QueryEngineHTTP`).
+tags:
+  - allegrograph
+  - rdf4j
+  - jena
+recipeList:
+  - org.openrewrite.java.search.FindTypes:
+      fullyQualifiedTypeName: com.franz.agraph.http.handler.AGResponseHandler
+      checkAssignability: true
+  - org.openrewrite.java.search.FindTypes:
+      fullyQualifiedTypeName: com.franz.agraph.http.AGHTTPClient
+      checkAssignability: true
+  - org.openrewrite.java.search.FindTypes:
+      fullyQualifiedTypeName: org.eclipse.rdf4j.model.impl.URIImpl
+  - org.openrewrite.java.search.FindTypes:
+      fullyQualifiedTypeName: org.apache.jena.rdf.model.ReifiedStatement
+  - org.openrewrite.java.search.FindTypes:
+      fullyQualifiedTypeName: org.apache.jena.rdf.model.Selector
+      checkAssignability: true
+  - org.openrewrite.java.search.FindTypes:
+      fullyQualifiedTypeName: org.apache.jena.rdf.model.RDFReader
+  - org.openrewrite.java.search.FindTypes:
+      fullyQualifiedTypeName: org.apache.jena.rdf.model.RDFWriter
+  - org.openrewrite.java.search.FindTypes:
+      fullyQualifiedTypeName: org.apache.jena.query.DatasetAccessor
+  - org.openrewrite.java.search.FindTypes:
+      fullyQualifiedTypeName: org.apache.jena.query.DatasetAccessorFactory
+  - org.openrewrite.java.search.FindTypes:
+      fullyQualifiedTypeName: org.apache.jena.sparql.engine.http.QueryEngineHTTP
