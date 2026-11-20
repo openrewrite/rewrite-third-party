@@ -26,6 +26,7 @@ import org.openrewrite.test.RewriteTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.openrewrite.java.Assertions.java;
+import static org.openrewrite.java.Assertions.mavenProject;
 import static org.openrewrite.maven.Assertions.pomXml;
 import static org.openrewrite.properties.Assertions.properties;
 import static org.openrewrite.test.SourceSpecs.other;
@@ -219,30 +220,32 @@ class UpgradeAllegroGraphClient5Test implements RewriteTest {
     void upgradeClientDependency() {
         rewriteRun(
           spec -> spec.recipeFromResources("org.openrewrite.allegrograph.UpgradeAllegroGraphClient_5"),
-          //language=xml
-          pomXml(
-            """
-              <project>
-                  <modelVersion>4.0.0</modelVersion>
-                  <groupId>com.example</groupId>
-                  <artifactId>demo</artifactId>
-                  <version>1.0.0</version>
-                  <properties>
-                      <java.version>1.8</java.version>
-                  </properties>
-                  <dependencies>
-                      <dependency>
-                          <groupId>com.franz</groupId>
-                          <artifactId>agraph-java-client</artifactId>
-                          <version>3.0.0</version>
-                      </dependency>
-                  </dependencies>
-              </project>
-              """,
-            spec -> spec.after(actual -> assertThat(actual)
-              .containsPattern("<artifactId>agraph-java-client</artifactId>\\s*<version>5\\.0\\.\\d+</version>")
-              .contains("<java.version>21</java.version>")
-              .actual())
+          mavenProject("demo",
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.example</groupId>
+                    <artifactId>demo</artifactId>
+                    <version>1.0.0</version>
+                    <properties>
+                        <java.version>1.8</java.version>
+                    </properties>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.franz</groupId>
+                            <artifactId>agraph-java-client</artifactId>
+                            <version>3.0.0</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(actual -> assertThat(actual)
+                .containsPattern("<artifactId>agraph-java-client</artifactId>\\s*<version>5\\.0\\.\\d+</version>")
+                .contains("<java.version>21</java.version>")
+                .actual())
+            )
           )
         );
     }
@@ -252,38 +255,40 @@ class UpgradeAllegroGraphClient5Test implements RewriteTest {
         rewriteRun(
           spec -> spec.recipeFromResources("org.openrewrite.allegrograph.UpgradeAllegroGraphClient_5")
             .allSources(source -> source.markers(new BuildTool(Tree.randomId(), BuildTool.Type.Maven, "3.6.1"))),
-          //language=xml
-          pomXml(
-            """
-              <project>
-                  <modelVersion>4.0.0</modelVersion>
-                  <groupId>com.example</groupId>
-                  <artifactId>demo</artifactId>
-                  <version>1.0.0</version>
-                  <dependencies>
-                      <dependency>
-                          <groupId>com.franz</groupId>
-                          <artifactId>agraph-java-client</artifactId>
-                          <version>3.0.0</version>
-                      </dependency>
-                  </dependencies>
-              </project>
-              """,
-            spec -> spec.after(actual -> actual)
-          ),
-          properties(
-            """
-              distributionUrl=https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.6.1/apache-maven-3.6.1-bin.zip
-              wrapperUrl=https://repo.maven.apache.org/maven2/io/takari/maven-wrapper/0.5.4/maven-wrapper-0.5.4.jar
-              """,
-            spec -> spec.path(".mvn/wrapper/maven-wrapper.properties")
-              .after(actual -> assertThat(actual)
-                .containsPattern("apache-maven/3\\.9\\.\\d+/apache-maven-3\\.9\\.\\d+-bin\\.zip")
-                .actual())
-          ),
-          text("", spec -> spec.path("mvnw").after(actual -> actual)),
-          text("", spec -> spec.path("mvnw.cmd").after(actual -> actual)),
-          other("", spec -> spec.path(".mvn/wrapper/maven-wrapper.jar").after(actual -> actual))
+          mavenProject("demo",
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.example</groupId>
+                    <artifactId>demo</artifactId>
+                    <version>1.0.0</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.franz</groupId>
+                            <artifactId>agraph-java-client</artifactId>
+                            <version>3.0.0</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(actual -> actual)
+            ),
+            properties(
+              """
+                distributionUrl=https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.6.1/apache-maven-3.6.1-bin.zip
+                wrapperUrl=https://repo.maven.apache.org/maven2/io/takari/maven-wrapper/0.5.4/maven-wrapper-0.5.4.jar
+                """,
+              spec -> spec.path(".mvn/wrapper/maven-wrapper.properties")
+                .after(actual -> assertThat(actual)
+                  .containsPattern("apache-maven/3\\.9\\.\\d+/apache-maven-3\\.9\\.\\d+-bin\\.zip")
+                  .actual())
+            ),
+            text("", spec -> spec.path("mvnw").noTrim().after(actual -> actual)),
+            text("", spec -> spec.path("mvnw.cmd").noTrim().after(actual -> actual)),
+            other("", spec -> spec.path(".mvn/wrapper/maven-wrapper.jar").after(actual -> actual))
+          )
         );
     }
 
@@ -291,25 +296,27 @@ class UpgradeAllegroGraphClient5Test implements RewriteTest {
     void leaveProjectsWithoutTheClientAlone() {
         rewriteRun(
           spec -> spec.recipeFromResources("org.openrewrite.allegrograph.UpgradeAllegroGraphClient_5"),
-          //language=xml
-          pomXml(
-            """
-              <project>
-                  <modelVersion>4.0.0</modelVersion>
-                  <groupId>com.example</groupId>
-                  <artifactId>demo</artifactId>
-                  <version>1.0.0</version>
-                  <properties>
-                      <java.version>1.8</java.version>
-                  </properties>
-              </project>
+          mavenProject("demo",
+            //language=xml
+            pomXml(
               """
-          ),
-          properties(
-            """
-              distributionUrl=https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.6.1/apache-maven-3.6.1-bin.zip
-              """,
-            spec -> spec.path(".mvn/wrapper/maven-wrapper.properties")
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.example</groupId>
+                    <artifactId>demo</artifactId>
+                    <version>1.0.0</version>
+                    <properties>
+                        <java.version>1.8</java.version>
+                    </properties>
+                </project>
+                """
+            ),
+            properties(
+              """
+                distributionUrl=https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.6.1/apache-maven-3.6.1-bin.zip
+                """,
+              spec -> spec.path(".mvn/wrapper/maven-wrapper.properties")
+            )
           )
         );
     }
