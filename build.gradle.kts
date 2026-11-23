@@ -187,6 +187,12 @@ recipeDependencies {
     testParserClasspath("com.amazonaws:aws-xray-recorder-sdk-aws-sdk:2.15.+")
     testParserClasspath("com.amazonaws:aws-xray-recorder-sdk-core:2.15.+")
 
+    // Hazelcast 5 types the Hazelcast 3 to 5 migration recipes' templates reference, and the Hazelcast 3 types their tests start from
+    parserClasspath("com.hazelcast:hazelcast:5.3.8")
+    testParserClasspath("com.hazelcast:hazelcast:3.12.13")
+    testParserClasspath("com.hazelcast:hazelcast-client:3.12.13")
+    testParserClasspath("com.hazelcast:hazelcast-spring:3.12.13")
+
     // `@InlineMe` methods defined in log4j-api, only generated here, not used directly
     testParserClasspath("org.apache.logging.log4j:log4j-api:2.+")
 }
