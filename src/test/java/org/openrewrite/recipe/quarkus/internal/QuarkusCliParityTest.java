@@ -19,8 +19,6 @@ import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.test.RewriteTest;
 
-import java.util.regex.Pattern;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.openrewrite.java.Assertions.mavenProject;
 import static org.openrewrite.maven.Assertions.pomXml;
@@ -123,7 +121,7 @@ class QuarkusCliParityTest implements RewriteTest {
               POM_ON_QUARKUS_3_6,
               spec -> spec.after(pom -> {
                   assertThat(pom)
-                    .containsPattern(Pattern.compile("<quarkus.platform.version>3\\.39\\.\\d+(\\.\\d+)?</quarkus.platform.version>"))
+                    .containsPattern("<quarkus.platform.version>3\\.39\\.\\d+(\\.\\d+)?</quarkus.platform.version>")
                     .contains("<artifactId>quarkus-rest-jackson</artifactId>")
                     .contains("<artifactId>quarkus-junit</artifactId>")
                     // only quarkus-cxf stopped pulling in quarkus-jackson, so only its users need it added
