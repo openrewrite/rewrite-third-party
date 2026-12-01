@@ -88,7 +88,7 @@ class UpgradeHazelcastDependenciesTest implements RewriteTest {
                       <dependency>
                           <groupId>com.hazelcast</groupId>
                           <artifactId>hazelcast</artifactId>
-                          <version>5.3.8</version>
+                          <version>${hazelcast.version}</version>
                       </dependency>
                       <dependency>
                           <groupId>com.hazelcast</groupId>
@@ -219,6 +219,82 @@ class UpgradeHazelcastDependenciesTest implements RewriteTest {
                     <properties>
                         <hazelcast.version>5.3.8</hazelcast.version>
                     </properties>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.hazelcast</groupId>
+                            <artifactId>hazelcast</artifactId>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """
+            )
+          )
+        );
+    }
+
+    @Test
+    void allInOneJarOfAModuleManagedByItsParent() {
+        rewriteRun(
+          spec -> spec.parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "hazelcast-3")),
+          pomXml(
+            //language=xml
+            """
+              <project>
+                  <groupId>com.example</groupId>
+                  <artifactId>parent</artifactId>
+                  <version>1.0</version>
+                  <packaging>pom</packaging>
+                  <modules>
+                      <module>app</module>
+                  </modules>
+                  <properties>
+                      <hazelcast.version>3.6.2</hazelcast.version>
+                  </properties>
+                  <dependencyManagement>
+                      <dependencies>
+                          <dependency>
+                              <groupId>com.hazelcast</groupId>
+                              <artifactId>hazelcast-all</artifactId>
+                              <version>${hazelcast.version}</version>
+                          </dependency>
+                      </dependencies>
+                  </dependencyManagement>
+              </project>
+              """,
+            spec -> spec.after(pom -> assertThat(pom)
+              .contains("<artifactId>hazelcast</artifactId>")
+              .doesNotContain("hazelcast-all")
+              .actual())
+          ),
+          mavenProject("app",
+            usesHazelcast(),
+            pomXml(
+              //language=xml
+              """
+                <project>
+                    <parent>
+                        <groupId>com.example</groupId>
+                        <artifactId>parent</artifactId>
+                        <version>1.0</version>
+                    </parent>
+                    <artifactId>app</artifactId>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.hazelcast</groupId>
+                            <artifactId>hazelcast-all</artifactId>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              //language=xml
+              """
+                <project>
+                    <parent>
+                        <groupId>com.example</groupId>
+                        <artifactId>parent</artifactId>
+                        <version>1.0</version>
+                    </parent>
+                    <artifactId>app</artifactId>
                     <dependencies>
                         <dependency>
                             <groupId>com.hazelcast</groupId>

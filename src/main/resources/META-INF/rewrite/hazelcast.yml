@@ -98,6 +98,9 @@ preconditions:
       version: "[1,17)"
       checkTargetCompatibility: true
 recipeList:
+  # Hazelcast 4.0 folded the client and the all-in-one jar into `hazelcast`. Where a POM declares them beside it,
+  # `hazelcast` stays, with the version where the POM keeps it.
+  - org.openrewrite.hazelcast.MergeHazelcastDependencies
   # The last release of `hazelcast-wm` for `javax.servlet`, built for Hazelcast 4 and 5. Its versions followed
   # Hazelcast's until then, so it can share Hazelcast's version property, and gets its own before that changes.
   - org.openrewrite.hazelcast.UpgradeHazelcastWm
@@ -153,6 +156,9 @@ recipeList:
       artifactId: hazelcast
       version: 5.3.x
       onlyIfUsing: com.hazelcast..*
+  # A module that got `hazelcast-client` or `hazelcast-all` from its parent's dependency management may have been
+  # given `hazelcast` a second time
+  - org.openrewrite.hazelcast.MergeHazelcastDependencies
 ---
 type: specs.openrewrite.org/v1beta/recipe
 name: org.openrewrite.hazelcast.UpgradeHazelcastDependenciesForJava17
@@ -165,6 +171,9 @@ preconditions:
       version: 17
       checkTargetCompatibility: true
 recipeList:
+  # Hazelcast 4.0 folded the client and the all-in-one jar into `hazelcast`. Where a POM declares them beside it,
+  # `hazelcast` stays, with the version where the POM keeps it.
+  - org.openrewrite.hazelcast.MergeHazelcastDependencies
   # The last release of `hazelcast-wm` for `javax.servlet`, built for Hazelcast 4 and 5. Its versions followed
   # Hazelcast's until then, so it can share Hazelcast's version property, and gets its own before that changes.
   - org.openrewrite.hazelcast.UpgradeHazelcastWm
@@ -220,6 +229,9 @@ recipeList:
       artifactId: hazelcast
       version: 5.x
       onlyIfUsing: com.hazelcast..*
+  # A module that got `hazelcast-client` or `hazelcast-all` from its parent's dependency management may have been
+  # given `hazelcast` a second time
+  - org.openrewrite.hazelcast.MergeHazelcastDependencies
 ---
 type: specs.openrewrite.org/v1beta/recipe
 name: org.openrewrite.hazelcast.Hazelcast5MethodRenames
