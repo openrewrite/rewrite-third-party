@@ -71,7 +71,45 @@ class MigrateHazelcastXmlConfigTest implements RewriteTest {
                       <backup-count>6</backup-count>
                       <eviction eviction-policy="LRU" max-size-policy="USED_HEAP_SIZE" size="256"/>
                       <merge-policy>com.hazelcast.spi.merge.LatestUpdateMergePolicy</merge-policy>
+                      <per-entry-stats-enabled>true</per-entry-stats-enabled>
                   </map>
+              </hazelcast>
+              """,
+            spec -> spec.path("src/main/resources/hazelcast.xml")
+          )
+        );
+    }
+
+    @Test
+    void mergePoliciesComparingEntryStatistics() {
+        rewriteRun(
+          //language=xml
+          xml(
+            """
+              <hazelcast xmlns="http://www.hazelcast.com/schema/config">
+                  <map name="hits">
+                      <merge-policy batch-size="100">HigherHitsMergePolicy</merge-policy>
+                  </map>
+                  <map name="absent">
+                      <merge-policy>com.hazelcast.map.merge.PutIfAbsentMapMergePolicy</merge-policy>
+                  </map>
+                  <replicatedmap name="updates">
+                      <merge-policy>com.hazelcast.replicatedmap.merge.LatestUpdateMapMergePolicy</merge-policy>
+                  </replicatedmap>
+              </hazelcast>
+              """,
+            """
+              <hazelcast xmlns="http://www.hazelcast.com/schema/config">
+                  <map name="hits">
+                      <merge-policy batch-size="100">HigherHitsMergePolicy</merge-policy>
+                      <per-entry-stats-enabled>true</per-entry-stats-enabled>
+                  </map>
+                  <map name="absent">
+                      <merge-policy>com.hazelcast.spi.merge.PutIfAbsentMergePolicy</merge-policy>
+                  </map>
+                  <replicatedmap name="updates">
+                      <merge-policy>com.hazelcast.spi.merge.LatestUpdateMergePolicy</merge-policy>
+                  </replicatedmap>
               </hazelcast>
               """,
             spec -> spec.path("src/main/resources/hazelcast.xml")

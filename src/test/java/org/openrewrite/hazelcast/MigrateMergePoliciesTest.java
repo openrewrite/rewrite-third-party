@@ -15,6 +15,7 @@
  */
 package org.openrewrite.hazelcast;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
@@ -61,5 +62,93 @@ class MigrateMergePoliciesTest implements RewriteTest {
               """
           )
         );
+    }
+
+    @Test
+    void policyComparingEntryStatisticsEnablesThem() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.hazelcast.config.MapConfig;
+              import com.hazelcast.config.ReplicatedMapConfig;
+
+              class Merge {
+                  void configure(MapConfig mapConfig, ReplicatedMapConfig replicatedMapConfig) {
+                      mapConfig.setMergePolicy("com.hazelcast.map.merge.LatestUpdateMapMergePolicy");
+                      replicatedMapConfig.setMergePolicy("com.hazelcast.replicatedmap.merge.LatestUpdateMapMergePolicy");
+                  }
+              }
+              """,
+            """
+              import com.hazelcast.config.MapConfig;
+              import com.hazelcast.config.ReplicatedMapConfig;
+
+              class Merge {
+                  void configure(MapConfig mapConfig, ReplicatedMapConfig replicatedMapConfig) {
+                      mapConfig.setPerEntryStatsEnabled(true).getMergePolicyConfig().setPolicy("com.hazelcast.spi.merge.LatestUpdateMergePolicy");
+                      replicatedMapConfig.getMergePolicyConfig().setPolicy("com.hazelcast.spi.merge.LatestUpdateMergePolicy");
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void mergePolicyConfigComparingEntryStatisticsEnablesThem() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.hazelcast.config.MapConfig;
+              import com.hazelcast.config.MergePolicyConfig;
+              import com.hazelcast.spi.merge.HigherHitsMergePolicy;
+              import com.hazelcast.spi.merge.LatestAccessMergePolicy;
+
+              class Merge {
+                  void configure(MapConfig hits, MapConfig access) {
+                      hits.getMergePolicyConfig().setPolicy(HigherHitsMergePolicy.class.getName());
+                      access.setMergePolicyConfig(new MergePolicyConfig(LatestAccessMergePolicy.class.getName(), 100));
+                  }
+              }
+              """,
+            """
+              import com.hazelcast.config.MapConfig;
+              import com.hazelcast.config.MergePolicyConfig;
+              import com.hazelcast.spi.merge.HigherHitsMergePolicy;
+              import com.hazelcast.spi.merge.LatestAccessMergePolicy;
+
+              class Merge {
+                  void configure(MapConfig hits, MapConfig access) {
+                      hits.setPerEntryStatsEnabled(true).getMergePolicyConfig().setPolicy(HigherHitsMergePolicy.class.getName());
+                      access.setPerEntryStatsEnabled(true).setMergePolicyConfig(new MergePolicyConfig(LatestAccessMergePolicy.class.getName(), 100));
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Nested
+    class NoChange {
+        @Test
+        void policyNotComparingEntryStatistics() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import com.hazelcast.config.MapConfig;
+                  import com.hazelcast.spi.merge.PutIfAbsentMergePolicy;
+
+                  class Merge {
+                      void configure(MapConfig mapConfig) {
+                          mapConfig.getMergePolicyConfig().setPolicy(PutIfAbsentMergePolicy.class.getName());
+                      }
+                  }
+                  """
+              )
+            );
+        }
     }
 }

@@ -24,6 +24,7 @@ import org.openrewrite.xml.XmlIsoVisitor;
 import org.openrewrite.xml.tree.Content;
 import org.openrewrite.xml.tree.Xml;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -35,18 +36,6 @@ import java.util.regex.Pattern;
 public class MigrateHazelcastXmlConfig extends Recipe {
 
     private static final Pattern SCHEMA = Pattern.compile("hazelcast-(client-)?config-3\\.\\d+\\.xsd");
-
-    private static final Map<String, String> MERGE_POLICIES = new HashMap<>();
-
-    static {
-        for (String structure : new String[]{"map", "replicatedmap"}) {
-            String oldPackage = "com.hazelcast." + structure + ".merge.";
-            MERGE_POLICIES.put(oldPackage + "PutIfAbsentMapMergePolicy", "com.hazelcast.spi.merge.PutIfAbsentMergePolicy");
-            MERGE_POLICIES.put(oldPackage + "PassThroughMergePolicy", "com.hazelcast.spi.merge.PassThroughMergePolicy");
-            MERGE_POLICIES.put(oldPackage + "HigherHitsMapMergePolicy", "com.hazelcast.spi.merge.HigherHitsMergePolicy");
-            MERGE_POLICIES.put(oldPackage + "LatestUpdateMapMergePolicy", "com.hazelcast.spi.merge.LatestUpdateMergePolicy");
-        }
-    }
 
     private static final Map<String, String> SPLIT_BRAIN_PROTECTION = new HashMap<>();
 
@@ -68,10 +57,12 @@ public class MigrateHazelcastXmlConfig extends Recipe {
     @Getter
     final String description = "Hazelcast 4.0 validates its XML configuration against a schema that no longer has some Hazelcast 3 " +
             "elements. In a `hazelcast` or `hazelcast-client` configuration file, this replaces `<group>` by " +
-            "`<cluster-name>`, a map's `<max-size>` and `<eviction-policy>` by `<eviction>`, removes its " +
-            "`<eviction-percentage>` and `<min-eviction-check-millis>`, and its `<optimize-queries>` by the " +
-            "`<cache-deserialized-values>` it stood for. It renames quorums to split-brain protection, and the map " +
-            "merge policies that moved to `com.hazelcast.spi.merge`. It removes `<management-center>`, whose URL " +
+            "`<cluster-name>`, a map's `<max-size>` and `<eviction-policy>` by `<eviction>`, and its " +
+            "`<optimize-queries>` by the `<cache-deserialized-values>` it stood for. It renames quorums to " +
+            "split-brain protection, and the map merge policies that moved to `com.hazelcast.spi.merge`. A map whose " +
+            "policy compares entries by their statistics gets `<per-entry-stats-enabled>`, since Hazelcast 3 always " +
+            "kept them and Hazelcast 5 refuses the policy without them. It removes " +
+            "a map's `<eviction-percentage>` and `<min-eviction-check-millis>`, `<management-center>`, whose URL " +
             "Hazelcast 4.0 no longer takes, `<jobtracker>`, since MapReduce is gone, `<services>` where it only " +
             "enables the default services, and the `<concurrency-level>` and `<replication-delay-millis>` of a " +
             "replicated map, which Hazelcast 3 had stopped using. Finally it points the schema location at the " +
@@ -134,7 +125,7 @@ public class MigrateHazelcastXmlConfig extends Recipe {
                     }));
                 }
                 if ("map".equals(t.getName()) && parent != null && "hazelcast".equals(parent.getName()) && topLevel) {
-                    return migrateOptimizeQueries(migrateEviction(t));
+                    return enablePerEntryStats(migrateOptimizeQueries(migrateEviction(t)));
                 }
                 if ("replicatedmap".equals(t.getName()) && parent != null && "hazelcast".equals(parent.getName()) && topLevel) {
                     return t.withContent(ListUtils.map(content(t), content -> content instanceof Xml.Tag &&
@@ -145,7 +136,7 @@ public class MigrateHazelcastXmlConfig extends Recipe {
                     return t.withName("split-brain-protection-ref");
                 }
                 if ("merge-policy".equals(t.getName()) && t.getValue().isPresent()) {
-                    String replacement = MERGE_POLICIES.get(t.getValue().get().trim());
+                    String replacement = MergePolicies.REPLACEMENTS.get(t.getValue().get().trim());
                     if (replacement != null) {
                         return t.withValue(replacement);
                     }
@@ -210,6 +201,23 @@ public class MigrateHazelcastXmlConfig extends Recipe {
             }
             return content;
         }));
+    }
+
+    /**
+     * Hazelcast 3 kept the statistics of every map entry. Hazelcast 4.2 only keeps them where
+     * {@code <per-entry-stats-enabled>} is true, and a member refuses to start with a map whose merge policy
+     * compares entries by them.
+     */
+    private static Xml.Tag enablePerEntryStats(Xml.Tag map) {
+        Optional<Xml.Tag> mergePolicy = map.getChild("merge-policy");
+        if (!mergePolicy.flatMap(Xml.Tag::getValue).map(MergePolicies::comparesEntryStatistics).orElse(false) ||
+            map.getChild("per-entry-stats-enabled").isPresent()) {
+            return map;
+        }
+        List<Content> content = new ArrayList<>(content(map));
+        content.add(content.indexOf(mergePolicy.get()) + 1, Xml.Tag.build("<per-entry-stats-enabled>true</per-entry-stats-enabled>")
+                .withPrefix(mergePolicy.get().getPrefix()));
+        return map.withContent(content);
     }
 
     private static Xml.Tag splitBrainProtection(Xml.Tag tag) {
