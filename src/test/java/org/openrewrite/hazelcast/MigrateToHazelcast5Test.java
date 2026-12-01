@@ -303,6 +303,87 @@ class MigrateToHazelcast5Test implements RewriteTest {
                         </dependency>
                     </dependencies>
                 </project>
+                """,
+              """
+                <!--~~(Built for Hazelcast 3, so this repository stays on it: org.springframework.session:spring-session-hazelcast:2.3.0.RELEASE (Hazelcast 3.12.7))~~>--><project>
+                    <parent>
+                        <groupId>org.springframework.boot</groupId>
+                        <artifactId>spring-boot-starter-parent</artifactId>
+                        <version>2.3.1.RELEASE</version>
+                    </parent>
+                    <groupId>com.example</groupId>
+                    <artifactId>app</artifactId>
+                    <version>1.0</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.springframework.session</groupId>
+                            <artifactId>spring-session-hazelcast</artifactId>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """
+            )
+          )
+        );
+    }
+
+    @Test
+    void leftAloneWhereALibraryIsBuiltForHazelcast3() {
+        rewriteRun(
+          mavenProject("app",
+            srcMainJava(
+              version(
+                //language=java
+                java(
+                  """
+                    import com.hazelcast.core.IMap;
+
+                    class Sessions {
+                        IMap<String, Object> sessions;
+                    }
+                    """
+                ),
+                8)
+            ),
+            pomXml(
+              //language=xml
+              """
+                <project>
+                    <groupId>com.example</groupId>
+                    <artifactId>app</artifactId>
+                    <version>1.0</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.hazelcast</groupId>
+                            <artifactId>hazelcast</artifactId>
+                            <version>3.12.13</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>io.vertx</groupId>
+                            <artifactId>vertx-hazelcast</artifactId>
+                            <version>3.9.16</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              """
+                <!--~~(Built for Hazelcast 3, so this repository stays on it: io.vertx:vertx-hazelcast:3.9.16 (Hazelcast 3.12.13))~~>--><project>
+                    <groupId>com.example</groupId>
+                    <artifactId>app</artifactId>
+                    <version>1.0</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.hazelcast</groupId>
+                            <artifactId>hazelcast</artifactId>
+                            <version>3.12.13</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>io.vertx</groupId>
+                            <artifactId>vertx-hazelcast</artifactId>
+                            <version>3.9.16</version>
+                        </dependency>
+                    </dependencies>
+                </project>
                 """
             )
           )

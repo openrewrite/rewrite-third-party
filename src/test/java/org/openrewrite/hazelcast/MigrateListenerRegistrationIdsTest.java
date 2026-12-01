@@ -15,6 +15,7 @@
  */
 package org.openrewrite.hazelcast;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
@@ -181,25 +182,6 @@ class MigrateListenerRegistrationIdsTest implements RewriteTest {
     }
 
     @Test
-    void unusedRegistrationIdIsLeftAlone() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import com.hazelcast.core.ITopic;
-              import com.hazelcast.core.MessageListener;
-
-              class Subscriber {
-                  void subscribe(ITopic<String> topic, MessageListener<String> listener) {
-                      topic.addMessageListener(listener);
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
     void mockitoStubbing() {
         rewriteRun(
           spec -> spec.parser(JavaParser.fromJavaVersion()
@@ -236,5 +218,27 @@ class MigrateListenerRegistrationIdsTest implements RewriteTest {
               """
           )
         );
+    }
+
+    @Nested
+    class NoChange {
+        @Test
+        void unusedRegistrationIdIsLeftAlone() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import com.hazelcast.core.ITopic;
+                  import com.hazelcast.core.MessageListener;
+
+                  class Subscriber {
+                      void subscribe(ITopic<String> topic, MessageListener<String> listener) {
+                          topic.addMessageListener(listener);
+                      }
+                  }
+                  """
+              )
+            );
+        }
     }
 }

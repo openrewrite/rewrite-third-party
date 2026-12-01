@@ -48,6 +48,20 @@ public class MigrateHazelcastXmlConfig extends Recipe {
         }
     }
 
+    private static final Map<String, String> SPLIT_BRAIN_PROTECTION = new HashMap<>();
+
+    static {
+        SPLIT_BRAIN_PROTECTION.put("quorum", "split-brain-protection");
+        SPLIT_BRAIN_PROTECTION.put("quorum-size", "minimum-cluster-size");
+        SPLIT_BRAIN_PROTECTION.put("quorum-type", "protect-on");
+        SPLIT_BRAIN_PROTECTION.put("quorum-function-class-name", "function-class-name");
+        SPLIT_BRAIN_PROTECTION.put("quorum-listeners", "listeners");
+        SPLIT_BRAIN_PROTECTION.put("quorum-listener", "listener");
+        SPLIT_BRAIN_PROTECTION.put("member-count-quorum", "member-count-split-brain-protection");
+        SPLIT_BRAIN_PROTECTION.put("probabilistic-quorum", "probabilistic-split-brain-protection");
+        SPLIT_BRAIN_PROTECTION.put("recently-active-quorum", "recently-active-split-brain-protection");
+    }
+
     @Getter
     final String displayName = "Migrate Hazelcast XML configuration to Hazelcast 5";
 
@@ -55,9 +69,14 @@ public class MigrateHazelcastXmlConfig extends Recipe {
     final String description = "Hazelcast 4.0 validates its XML configuration against a schema that no longer has some Hazelcast 3 " +
             "elements. In a `hazelcast` or `hazelcast-client` configuration file, this replaces `<group>` by " +
             "`<cluster-name>`, a map's `<max-size>` and `<eviction-policy>` by `<eviction>`, removes its " +
-            "`<eviction-percentage>` and `<min-eviction-check-millis>`, removes `<management-center>`, whose URL " +
-            "Hazelcast 4.0 no longer takes, renames the map merge policies that moved to `com.hazelcast.spi.merge`, " +
-            "and points the schema location at the Hazelcast 5 schema.";
+            "`<eviction-percentage>` and `<min-eviction-check-millis>`, and its `<optimize-queries>` by the " +
+            "`<cache-deserialized-values>` it stood for. It renames quorums to split-brain protection, and the map " +
+            "merge policies that moved to `com.hazelcast.spi.merge`. It removes `<management-center>`, whose URL " +
+            "Hazelcast 4.0 no longer takes, `<jobtracker>`, since MapReduce is gone, `<services>` where it only " +
+            "enables the default services, and the `<concurrency-level>` and `<replication-delay-millis>` of a " +
+            "replicated map, which Hazelcast 3 had stopped using. Finally it points the schema location at the " +
+            "Hazelcast 5 schema. Custom `<services>` are left for a person, since Hazelcast 4.0 has no " +
+            "replacement for them.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -104,14 +123,26 @@ public class MigrateHazelcastXmlConfig extends Recipe {
                                     Xml.Tag.build("<cluster-name>" + name.get() + "</cluster-name>").withPrefix(child.getPrefix()) :
                                     null;
                         }
-                        if ("management-center".equals(child.getName())) {
+                        if ("management-center".equals(child.getName()) || "jobtracker".equals(child.getName()) ||
+                            "services".equals(child.getName()) && !child.getChild("service").isPresent()) {
                             return null;
+                        }
+                        if ("quorum".equals(child.getName())) {
+                            return splitBrainProtection(child);
                         }
                         return child;
                     }));
                 }
                 if ("map".equals(t.getName()) && parent != null && "hazelcast".equals(parent.getName()) && topLevel) {
-                    return migrateEviction(t);
+                    return migrateOptimizeQueries(migrateEviction(t));
+                }
+                if ("replicatedmap".equals(t.getName()) && parent != null && "hazelcast".equals(parent.getName()) && topLevel) {
+                    return t.withContent(ListUtils.map(content(t), content -> content instanceof Xml.Tag &&
+                            ("concurrency-level".equals(((Xml.Tag) content).getName()) ||
+                             "replication-delay-millis".equals(((Xml.Tag) content).getName())) ? null : content));
+                }
+                if ("quorum-ref".equals(t.getName())) {
+                    return t.withName("split-brain-protection-ref");
                 }
                 if ("merge-policy".equals(t.getName()) && t.getValue().isPresent()) {
                     String replacement = MERGE_POLICIES.get(t.getValue().get().trim());
@@ -158,6 +189,33 @@ public class MigrateHazelcastXmlConfig extends Recipe {
             }
             return content;
         }));
+    }
+
+    /**
+     * Hazelcast 3 deprecated {@code <optimize-queries>true</optimize-queries>} for the
+     * {@code <cache-deserialized-values>ALWAYS</cache-deserialized-values>} it set, and {@code false} left the
+     * default, which Hazelcast 5 keeps.
+     */
+    private static Xml.Tag migrateOptimizeQueries(Xml.Tag map) {
+        Optional<Xml.Tag> optimizeQueries = map.getChild("optimize-queries");
+        if (!optimizeQueries.isPresent()) {
+            return map;
+        }
+        boolean always = optimizeQueries.flatMap(Xml.Tag::getValue).map(v -> "true".equalsIgnoreCase(v.trim())).orElse(false) &&
+                         !map.getChild("cache-deserialized-values").isPresent();
+        return map.withContent(ListUtils.map(content(map), content -> {
+            if (content instanceof Xml.Tag && "optimize-queries".equals(((Xml.Tag) content).getName())) {
+                return always ? Xml.Tag.build("<cache-deserialized-values>ALWAYS</cache-deserialized-values>")
+                        .withPrefix(content.getPrefix()) : null;
+            }
+            return content;
+        }));
+    }
+
+    private static Xml.Tag splitBrainProtection(Xml.Tag tag) {
+        Xml.Tag renamed = tag.withName(SPLIT_BRAIN_PROTECTION.getOrDefault(tag.getName(), tag.getName()));
+        return renamed.withContent(ListUtils.map(content(renamed), content ->
+                content instanceof Xml.Tag ? splitBrainProtection((Xml.Tag) content) : content));
     }
 
     @SuppressWarnings("unchecked")

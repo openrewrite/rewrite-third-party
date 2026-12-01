@@ -15,6 +15,7 @@
  */
 package org.openrewrite.hazelcast;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
@@ -145,25 +146,6 @@ class MigrateMapEvictionConfigTest implements RewriteTest {
     }
 
     @Test
-    void chainOnAnExistingMapConfigIsLeftAlone() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import com.hazelcast.config.Config;
-              import com.hazelcast.config.EvictionPolicy;
-
-              class Maps {
-                  void configure(Config config) {
-                      config.addMapConfig(config.getMapConfig("sessions").setEvictionPolicy(EvictionPolicy.LRU));
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
     void chainOnAnExistingMapConfigThatSetsPolicyAndSize() {
         rewriteRun(
           //language=java
@@ -198,5 +180,27 @@ class MigrateMapEvictionConfigTest implements RewriteTest {
               """
           )
         );
+    }
+
+    @Nested
+    class NoChange {
+        @Test
+        void chainOnAnExistingMapConfigIsLeftAlone() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import com.hazelcast.config.Config;
+                  import com.hazelcast.config.EvictionPolicy;
+
+                  class Maps {
+                      void configure(Config config) {
+                          config.addMapConfig(config.getMapConfig("sessions").setEvictionPolicy(EvictionPolicy.LRU));
+                      }
+                  }
+                  """
+              )
+            );
+        }
     }
 }

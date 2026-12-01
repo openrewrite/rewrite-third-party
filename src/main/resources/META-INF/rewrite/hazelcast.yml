@@ -30,6 +30,20 @@ description: >-
   relocated, such as
   `com.hazelcast.core.IMap` to `com.hazelcast.map.IMap`. A repository that gets Hazelcast only through another
   library, such as Spring Session or OrientDB, is left alone, as it runs the Hazelcast that library was built for.
+  So is a repository that resolves a library built for Hazelcast 3 that this doesn't upgrade, which would fail at
+  runtime on Hazelcast 5, and its build file is marked with the library.
+tags:
+  - hazelcast
+recipeList:
+  - org.openrewrite.hazelcast.FindLibrariesBuiltForHazelcast3
+  - org.openrewrite.hazelcast.MigrateHazelcastApplication
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.hazelcast.MigrateHazelcastApplication
+displayName: Migrate an application that declares Hazelcast 3 to Hazelcast 5
+description: >-
+  The changes of `MigrateToHazelcast5`, in a repository that declares a Hazelcast dependency and resolves no library
+  built for Hazelcast 3 that they don't upgrade.
 tags:
   - hazelcast
 preconditions:
@@ -84,6 +98,13 @@ preconditions:
       version: "[1,17)"
       checkTargetCompatibility: true
 recipeList:
+  # The last release of `hazelcast-wm` for `javax.servlet`, built for Hazelcast 4 and 5. Its versions followed
+  # Hazelcast's until then, so it can share Hazelcast's version property, and gets its own before that changes.
+  - org.openrewrite.hazelcast.UpgradeHazelcastWm
+  - org.openrewrite.gradle.UpgradeDependencyVersion:
+      groupId: com.hazelcast
+      artifactId: hazelcast-wm
+      newVersion: "4.0"
   # Hazelcast 4.0 folded the client into the member jar, and stopped publishing `hazelcast-all`
   - org.openrewrite.java.dependencies.AddDependency:
       groupId: com.hazelcast
@@ -117,11 +138,7 @@ recipeList:
       artifactId: hazelcast-spring
       newVersion: 5.3.x
       overrideManagedVersion: true
-  # The last releases for `javax.servlet` and for Hibernate 5.2 and 5.3 to 5.6, each built for Hazelcast 4 or 5
-  - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
-      groupId: com.hazelcast
-      artifactId: hazelcast-wm
-      newVersion: "4.0"
+  # The last releases for Hibernate 5.2 and 5.3 to 5.6, each built for Hazelcast 4 or 5
   - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
       groupId: com.hazelcast
       artifactId: hazelcast-hibernate52
@@ -148,6 +165,13 @@ preconditions:
       version: 17
       checkTargetCompatibility: true
 recipeList:
+  # The last release of `hazelcast-wm` for `javax.servlet`, built for Hazelcast 4 and 5. Its versions followed
+  # Hazelcast's until then, so it can share Hazelcast's version property, and gets its own before that changes.
+  - org.openrewrite.hazelcast.UpgradeHazelcastWm
+  - org.openrewrite.gradle.UpgradeDependencyVersion:
+      groupId: com.hazelcast
+      artifactId: hazelcast-wm
+      newVersion: "4.0"
   # Hazelcast 4.0 folded the client into the member jar, and stopped publishing `hazelcast-all`
   - org.openrewrite.java.dependencies.AddDependency:
       groupId: com.hazelcast
@@ -181,11 +205,7 @@ recipeList:
       artifactId: hazelcast-spring
       newVersion: 5.x
       overrideManagedVersion: true
-  # The last releases for `javax.servlet` and for Hibernate 5.2 and 5.3 to 5.6, each built for Hazelcast 4 or 5
-  - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
-      groupId: com.hazelcast
-      artifactId: hazelcast-wm
-      newVersion: "4.0"
+  # The last releases for Hibernate 5.2 and 5.3 to 5.6, each built for Hazelcast 4 or 5
   - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
       groupId: com.hazelcast
       artifactId: hazelcast-hibernate52

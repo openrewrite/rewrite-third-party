@@ -23,9 +23,6 @@ import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.SourceSpecs;
 import org.openrewrite.test.RewriteTest;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.openrewrite.java.Assertions.*;
 import static org.openrewrite.maven.Assertions.pomXml;
@@ -116,13 +113,12 @@ class UpgradeHazelcastDependenciesTest implements RewriteTest {
                 java("class App {}"),
                 17)
             ),
-            pomXml(POM, spec -> spec.after(pom -> {
-              Matcher version = Pattern.compile("<hazelcast.version>5\\.(\\d+)\\.\\d+</hazelcast.version>").matcher(pom);
-              assertThat(version.find()).describedAs(pom).isTrue();
-              assertThat(Integer.parseInt(version.group(1))).isGreaterThan(3);
-              assertThat(pom).doesNotContain("hazelcast-client").contains("<version>2.2.1</version>");
-              return pom;
-            }))
+            // Newer than the 5.3 line, which is the last for Java 8
+            pomXml(POM, spec -> spec.after(pom -> assertThat(pom)
+              .containsPattern("<hazelcast.version>5\\.([4-9]|[1-9]\\d+)\\.\\d+</hazelcast.version>")
+              .doesNotContain("hazelcast-client")
+              .contains("<version>2.2.1</version>")
+              .actual()))
           )
         );
     }
@@ -467,6 +463,74 @@ class UpgradeHazelcastDependenciesTest implements RewriteTest {
                             <groupId>com.hazelcast</groupId>
                             <artifactId>hazelcast</artifactId>
                             <version>${hazelcast.version}</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """
+            )
+          )
+        );
+    }
+
+    @Test
+    void webSessionsShareTheVersionProperty() {
+        rewriteRun(
+          spec -> spec.parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "hazelcast-3")),
+          mavenProject("app",
+            usesHazelcast(),
+            pomXml(
+              //language=xml
+              """
+                <project>
+                    <groupId>com.example</groupId>
+                    <artifactId>app</artifactId>
+                    <version>1.0</version>
+                    <properties>
+                        <hazelcast.version>3.7</hazelcast.version>
+                    </properties>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.hazelcast</groupId>
+                            <artifactId>hazelcast</artifactId>
+                            <version>${hazelcast.version}</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>com.hazelcast</groupId>
+                            <artifactId>hazelcast-spring</artifactId>
+                            <version>${hazelcast.version}</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>com.hazelcast</groupId>
+                            <artifactId>hazelcast-wm</artifactId>
+                            <version>${hazelcast.version}</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              //language=xml
+              """
+                <project>
+                    <groupId>com.example</groupId>
+                    <artifactId>app</artifactId>
+                    <version>1.0</version>
+                    <properties>
+                        <hazelcast.version>5.3.8</hazelcast.version>
+                    </properties>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.hazelcast</groupId>
+                            <artifactId>hazelcast</artifactId>
+                            <version>${hazelcast.version}</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>com.hazelcast</groupId>
+                            <artifactId>hazelcast-spring</artifactId>
+                            <version>${hazelcast.version}</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>com.hazelcast</groupId>
+                            <artifactId>hazelcast-wm</artifactId>
+                            <version>4.0</version>
                         </dependency>
                     </dependencies>
                 </project>

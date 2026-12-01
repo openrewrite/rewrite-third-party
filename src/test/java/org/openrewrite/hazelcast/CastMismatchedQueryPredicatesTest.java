@@ -15,6 +15,7 @@
  */
 package org.openrewrite.hazelcast;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
@@ -167,30 +168,6 @@ class CastMismatchedQueryPredicatesTest implements RewriteTest {
     }
 
     @Test
-    void predicateTypedAfterTheMap() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import com.hazelcast.core.IMap;
-              import com.hazelcast.query.Predicate;
-              import com.hazelcast.query.Predicates;
-
-              import java.util.Collection;
-
-              class Names {
-                  @SuppressWarnings("unchecked")
-                  Collection<String> active(IMap<Long, String> names, Predicate<Long, String> predicate) {
-                      names.values(Predicates.equal("active", true));
-                      return names.values(predicate);
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
     void qualifiedWhereAnotherPredicateIsImported() {
         rewriteRun(
           //language=java
@@ -225,5 +202,32 @@ class CastMismatchedQueryPredicatesTest implements RewriteTest {
               """
           )
         );
+    }
+
+    @Nested
+    class NoChange {
+        @Test
+        void predicateTypedAfterTheMap() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import com.hazelcast.core.IMap;
+                  import com.hazelcast.query.Predicate;
+                  import com.hazelcast.query.Predicates;
+
+                  import java.util.Collection;
+
+                  class Names {
+                      @SuppressWarnings("unchecked")
+                      Collection<String> active(IMap<Long, String> names, Predicate<Long, String> predicate) {
+                          names.values(Predicates.equal("active", true));
+                          return names.values(predicate);
+                      }
+                  }
+                  """
+              )
+            );
+        }
     }
 }
