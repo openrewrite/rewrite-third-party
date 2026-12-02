@@ -1772,4 +1772,5 @@ preconditions:
 recipeList:
   - org.openrewrite.quarkus.QuarkusUpdates_v4_0_0
   - io.quarkus.updates.core.quarkus401.SpringTestDependencyRename
+  - io.quarkus.updates.core.quarkus401.SmallRyeTestingConnector
 
