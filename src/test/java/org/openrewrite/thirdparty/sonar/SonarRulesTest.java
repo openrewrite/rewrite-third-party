@@ -399,8 +399,8 @@ class SonarRulesTest implements RewriteTest {
 
     @Test
     void usesGuavaOnlyWhereGradleCompilesMainSourcesAgainstIt() {
-        JavaProject testOnly = new JavaProject(randomId(), "test-only", null);
-        JavaProject main = new JavaProject(randomId(), "main", null);
+        var testOnly = new JavaProject(randomId(), "test-only", null);
+        var main = new JavaProject(randomId(), "main", null);
         rewriteRun(
           //language=groovy
           buildGradle(
