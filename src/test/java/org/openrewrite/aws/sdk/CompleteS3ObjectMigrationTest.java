@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
 import org.openrewrite.java.JavaParser;
+import org.openrewrite.test.RecipeQualityValidation;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 import org.openrewrite.test.TypeValidation;
@@ -42,7 +43,7 @@ class CompleteS3ObjectMigrationTest implements RewriteTest {
             "identity-spi"))
           // The input holds the v1 method names v2-migration left behind, which do not resolve
           .typeValidationOptions(TypeValidation.none())
-          .afterTypeValidationOptions(TypeValidation.none());
+          .recipeQualityValidation(RecipeQualityValidation.builder().types(TypeValidation.none()).build());
     }
 
     @DocumentExample
@@ -262,7 +263,7 @@ class CompleteS3ObjectMigrationTest implements RewriteTest {
             .parser(JavaParser.fromJavaVersion()
               .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-s3"))
             // v2-migration's output is attributed against v1 types, without the v2 SDK on the classpath
-            .afterTypeValidationOptions(TypeValidation.none()),
+            .recipeQualityValidation(RecipeQualityValidation.builder().types(TypeValidation.none()).build()),
           //language=java
           java(
             """
