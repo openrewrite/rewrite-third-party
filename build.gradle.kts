@@ -273,20 +273,20 @@ tasks {
         args("src/main/resources/META-INF/rewrite/picnic.yml")
         finalizedBy("licenseFormat")
     }
-    // The generated recipes are not shipped from here, but copied into rewrite-migrate-java
+    // The generated recipes are not shipped from here, but copied into rewrite-migrate-java and rewrite-logging-frameworks
     val inlineMethodsOutputDir = "build/generated/META-INF/rewrite"
     val generateInlineGuavaMethods = register<JavaExec>("generateInlineGuavaMethods") {
         group = "generate"
         description = "Generate `InlineMethodCalls` recipes for `@InlineMe` methods in Guava."
         mainClass = "org.openrewrite.java.internal.parser.InlineMethodCallsRecipeGenerator"
         classpath = sourceSets.getByName("test").runtimeClasspath
-        args("guava", inlineMethodsOutputDir)
+        args("guava", "$inlineMethodsOutputDir/inline-guava-33-methods.yml")
     }
     val generateInlineLog4jMethods = register<JavaExec>("generateInlineLog4jMethods") {
         group = "generate"
         description = "Generate `InlineMethodCalls` recipes for `@InlineMe` methods in Log4j API."
         mainClass = "org.openrewrite.java.internal.parser.InlineMethodCallsRecipeGenerator"
         classpath = sourceSets.getByName("test").runtimeClasspath
-        args("log4j-api", inlineMethodsOutputDir)
+        args("log4j-api", "$inlineMethodsOutputDir/inline-log4j-api-methods.yml")
     }
 }
