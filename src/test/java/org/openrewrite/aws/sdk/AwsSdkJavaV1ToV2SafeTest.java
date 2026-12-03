@@ -22,6 +22,7 @@ import org.openrewrite.Recipe;
 import org.openrewrite.config.DeclarativeRecipe;
 import org.openrewrite.java.JavaParser;
 import org.openrewrite.kotlin.KotlinParser;
+import org.openrewrite.test.RecipeQualityValidation;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 import org.openrewrite.test.TypeValidation;
@@ -84,7 +85,7 @@ class AwsSdkJavaV1ToV2SafeTest implements RewriteTest {
     void javaMigratedButKotlinLeftAlone() {
         rewriteRun(
           // AWS's v2-migration leaves the `Region` it adds untyped
-          spec -> spec.afterTypeValidationOptions(TypeValidation.none()),
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().types(TypeValidation.none()).build()),
           //language=java
           java(
             """
