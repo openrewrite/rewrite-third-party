@@ -26,10 +26,11 @@
 This project implements a [Rewrite module](https://github.com/openrewrite/rewrite) that bundles OpenRewrite recipes maintained by third parties.
 These recipes are not maintained by the OpenRewrite team, but are still useful for migrating codebases.
 
-## Updating the `@InlineMe` recipes in rewrite-migrate-java
+## Updating the `@InlineMe` recipes in rewrite-migrate-java and rewrite-logging-frameworks
 
 `InlineMethodCallsRecipeGenerator` turns the `@InlineMe` annotations found in the type tables into an `InlineMethodCalls` recipe list.
-The generated YAML is not shipped from here, but copied into the module that owns those recipes, such as [rewrite-migrate-java](https://github.com/openrewrite/rewrite-migrate-java) for Guava.
+The generated YAML is not shipped from here, but copied into the module that owns those recipes: [rewrite-migrate-java](https://github.com/openrewrite/rewrite-migrate-java) for Guava, and [rewrite-logging-frameworks](https://github.com/openrewrite/rewrite-logging-frameworks) for Log4j API.
+Claude Code runs the steps below, through to the PRs, with the [`update-inline-recipes`](.claude/skills/update-inline-recipes/SKILL.md) skill.
 
 1. Refresh the type tables, such that the `+` versions in `recipeDependencies` resolve to the latest releases.
    ```bash
@@ -40,7 +41,8 @@ The generated YAML is not shipped from here, but copied into the module that own
    ```bash
    ./gradlew generateInlineGuavaMethods generateInlineLog4jMethods
    ```
-   Each task writes `build/generated/META-INF/rewrite/inline-<artifact>-<major>-methods.yml`, with a header naming the exact version the method patterns were generated from, and pointing back here.
+   Each task writes the file under `build/generated/META-INF/rewrite/` with the name it has in its target repository, and a header naming the exact version the method patterns were generated from.
+   The next regeneration overwrites the whole file, so put what only one target needs, like a precondition, in a hand-written recipe there that lists the generated one.
 3. Copy the generated file into the target repository.
    ```bash
    cp build/generated/META-INF/rewrite/inline-guava-33-methods.yml \
