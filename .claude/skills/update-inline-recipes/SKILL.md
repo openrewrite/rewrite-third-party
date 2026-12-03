@@ -40,6 +40,8 @@ done
 
 `guava` lands in `src/main/resources/META-INF/rewrite/classpath.tsv.gz`, and `log4j-api` in `src/test/resources/META-INF/rewrite/classpath.tsv.gz`. Both are declared with `+` versions, and the header of each generated file names the version it came from. Compare that with the latest release on Maven Central (`https://repo1.maven.org/maven2/com/google/guava/guava/maven-metadata.xml`, and the same for `org/apache/logging/log4j/log4j-api`). Dependencies resolve through the codegenome proxy, which can lag Central by a day or more after a release, even with `--refresh-dependencies`. If the header is behind Central, say so and ask whether to wait.
 
+A type table whose artifacts and versions didn't move can still come out with its classes in a different order. Compare `gzcat <table> | awk -F'\t' 'NR > 1 { print $1 ":" $2 ":" $3 }' | sort -u` before and after, and `git checkout` a table whose list is unchanged, rather than committing the reordering.
+
 ## 3. Copy the recipes into each target and update its license header and `recipes.csv`
 
 ```bash
@@ -49,16 +51,16 @@ for repo in rewrite-migrate-java rewrite-logging-frameworks; do
     rewrite-logging-frameworks) file=inline-log4j-api-methods.yml ;;
   esac
   cp "build/generated/META-INF/rewrite/$file" "build/$repo/src/main/resources/META-INF/rewrite/"
-  (cd "build/$repo" && ./gradlew licenseFormat recipeCsvGenerate)
+  (cd "build/$repo" && ./gradlew licenseFormat && ./gradlew recipeCsvGenerate)
 done
 ```
 
-`licenseFormat` adds the license header the generated file lacks, writing the current year, so the copyright line changes in the first run of each year. `recipeCsvGenerate` updates the recipe's display name, description and recipe count in `recipes.csv`. Then read `git -C build/<repo> diff` for each target:
+Run the two tasks in separate invocations: Gradle refuses to run them together, because `licenseFormat` reads the `recipes.csv` that `recipeCsvGenerate` writes. `licenseFormat` adds the license header the generated file lacks, writing the current year, so the copyright line changes in the first run of each year. `recipeCsvGenerate` updates the recipe's display name, description and recipe count in `recipes.csv`. It also refreshes the recipe counts of unrelated recipes whose upstream dependencies changed. Keep only the generated recipe's row, so the PR stays about these recipes. Then read `git -C build/<repo> diff` for each target:
 
 - The generator sorts entries by method pattern, so a file that was never sorted gets reordered by its first regeneration. Compare the entries as sets to see what really changed, for example with `diff <(git -C build/<repo> show HEAD:<path> | grep methodPattern | sort) <(grep methodPattern build/<repo>/<path> | sort)`.
 - Anything else that disappears is a hand edit made in the generated file since the last regeneration. If every target needs it, move it into `InlineMethodCallsRecipeGenerator` here, then regenerate and copy again. If only this target needs it, move it into a hand-written recipe in the target that lists the generated one. Either way, the next run won't drop it again.
 
-If only the year changed, `git -C build/<repo> checkout .` and skip that target. Rerun `licenseFormat recipeCsvGenerate` after any copy made later, such as after a generator fix.
+If only the year changed, `git -C build/<repo> checkout .` and skip that target. Rerun `licenseFormat` and `recipeCsvGenerate` after any copy made later, such as after a generator fix.
 
 ## 4. Bring each target's classpath to the generated version
 
@@ -75,27 +77,25 @@ Run the target's test class for these recipes: `./gradlew test --tests com.googl
 
 Add a test case for every new entry that shows it fires on a realistic call site. A generated pattern can be valid YAML yet never match, as the `<constructor>` and type-variable patterns did before the generator learned them. If an entry can't be made to match, fix the generator here and regenerate, rather than editing the entry in the target.
 
-If the Log4j constructor tests fail with `Declare the types and static members a template names with imports(..)`, the target builds against a `rewrite` without openrewrite/rewrite#10276. That change lets `InlineMethodCalls` declare the constructed class itself, so the generator doesn't have to. Hold that target's PR until the change reaches the `rewrite` snapshot, and say so.
-
 ## 6. Open the PRs
 
 Open the type table PR here, together with any generator change from step 3, if `git status` shows changes outside `build/`.
 
 ```bash
-git add src/main/resources/META-INF/rewrite/classpath.tsv.gz src/test/resources/META-INF/rewrite/classpath.tsv.gz
+git add src/main/resources/META-INF/rewrite/classpath.tsv.gz src/test/resources/META-INF/rewrite/classpath.tsv.gz  # only those with moved versions
 git commit -m "Refresh type tables for the generated inline recipes"
 git push -u origin HEAD
 gh pr create --base main --title "Refresh type tables for the generated inline recipes" --body-file <file>
 ```
 
-Then open one PR per changed target, from its clone under `build/`:
+Then open one PR per changed target, from its clone under `build/`. Pass `--head`, as `gh` doesn't always see the branch a shallow clone just pushed:
 
 ```bash
 cd build/rewrite-migrate-java
 git add -A
 git commit -m "Update inline Guava recipes for Guava <version>"
 git push -u origin HEAD
-gh pr create --base main --title "Update inline Guava recipes for Guava <version>" --body-file <file>
+gh pr create --base main --head "$branch" --title "Update inline Guava recipes for Guava <version>" --body-file <file>
 ```
 
 For rewrite-logging-frameworks, use the title `Update inline Log4j API recipes for log4j-api <version>`.
