@@ -54,18 +54,6 @@ public class MigrateAwsProfilesConfigFile extends Recipe {
     private static final MethodMatcher PROVIDER_WITH_PATH = new MethodMatcher(V1_PROVIDER + " <constructor>(String, String)");
     private static final MethodMatcher REFRESH = new MethodMatcher(V1_PROVIDER + " setRefresh*IntervalNanos(long)");
 
-    // The profiles module is not on the recipe's parser classpath; these stubs are enough to attribute the templates
-    private static final String[] STUBS = {
-            "package software.amazon.awssdk.profiles;\n" +
-            "public final class ProfileFile {\n" +
-            "    public enum Type { CONFIGURATION, CREDENTIALS }\n" +
-            "}",
-            "package software.amazon.awssdk.profiles;\n" +
-            "public interface ProfileFileSupplier extends java.util.function.Supplier<ProfileFile> {\n" +
-            "    static ProfileFileSupplier reloadWhenModified(java.nio.file.Path path, ProfileFile.Type type) { return null; }\n" +
-            "}"
-    };
-
     @Getter
     final String displayName = "Migrate AWS SDK v1 `ProfilesConfigFile`";
 
@@ -156,7 +144,7 @@ public class MigrateAwsProfilesConfigFile extends Recipe {
             private J template(String code, Cursor cursor, JavaCoordinates coordinates, ExecutionContext ctx, Object... args) {
                 return JavaTemplate.builder(code)
                         .imports(V2_SUPPLIER, V2_PROFILE_FILE, V2_PROVIDER, "java.nio.file.Paths")
-                        .javaParser(AwsV2Parser.parser(ctx).dependsOn(STUBS))
+                        .javaParser(AwsV2Parser.parser(ctx, "profiles-2"))
                         .build()
                         .apply(cursor, coordinates, args);
             }

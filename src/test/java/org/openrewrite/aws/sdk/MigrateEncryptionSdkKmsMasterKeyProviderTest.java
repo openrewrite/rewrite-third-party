@@ -21,7 +21,6 @@ import org.openrewrite.InMemoryExecutionContext;
 import org.openrewrite.java.JavaParser;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
-import org.openrewrite.test.TypeValidation;
 
 import static org.openrewrite.java.Assertions.java;
 
@@ -31,9 +30,7 @@ class MigrateEncryptionSdkKmsMasterKeyProviderTest implements RewriteTest {
     public void defaults(RecipeSpec spec) {
         spec.recipe(new MigrateEncryptionSdkKmsMasterKeyProvider())
           .parser(JavaParser.fromJavaVersion()
-            .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-kms", "aws-encryption-sdk-java"))
-          // The credentials stay v1 until v2-migration retypes them, and the v2 KMS client is attributed from stubs
-          .typeValidationOptions(TypeValidation.none());
+            .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-kms", "aws-encryption-sdk-java"));
     }
 
     @DocumentExample

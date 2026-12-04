@@ -30,9 +30,7 @@ class MigrateAwsProfilesConfigFileTest implements RewriteTest {
     public void defaults(RecipeSpec spec) {
         spec.recipe(new MigrateAwsProfilesConfigFile())
           .parser(JavaParser.fromJavaVersion()
-            .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core"))
-          // The v2 profiles module is attributed from stubs in the recipe
-          .typeValidationOptions(org.openrewrite.test.TypeValidation.none());
+            .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core"));
     }
 
     @DocumentExample

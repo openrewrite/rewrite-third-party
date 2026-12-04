@@ -46,25 +46,6 @@ public class MigrateEncryptionSdkKmsMasterKeyProvider extends Recipe {
     private static final MethodMatcher WITH_DEFAULT_REGION = new MethodMatcher(V1_BUILDER + " withDefaultRegion(String)");
     private static final MethodMatcher WITH_CLIENT_FACTORY = new MethodMatcher(V1_BUILDER + " with*Client*(..)");
 
-    // Neither the Encryption SDK nor the v2 KMS client is on the recipe's parser classpath
-    private static final String[] STUBS = {
-            "package software.amazon.awssdk.services.kms;\n" +
-            "public interface KmsClientBuilder {\n" +
-            "    KmsClientBuilder credentialsProvider(software.amazon.awssdk.auth.credentials.AwsCredentialsProvider credentialsProvider);\n" +
-            "}",
-            "package software.amazon.awssdk.services.kms;\n" +
-            "public interface KmsClient {\n" +
-            "    static KmsClientBuilder builder() { return null; }\n" +
-            "}",
-            "package com.amazonaws.encryptionsdk.kmssdkv2;\n" +
-            "public class KmsMasterKeyProvider {\n" +
-            "    public static class Builder {\n" +
-            "        public Builder builderSupplier(java.util.function.Supplier<software.amazon.awssdk.services.kms.KmsClientBuilder> supplier) { return this; }\n" +
-            "        public Builder defaultRegion(software.amazon.awssdk.regions.Region region) { return this; }\n" +
-            "    }\n" +
-            "}"
-    };
-
     @Getter
     final String displayName = "Move the AWS Encryption SDK's KMS master key provider to AWS SDK v2";
 
@@ -121,7 +102,7 @@ public class MigrateEncryptionSdkKmsMasterKeyProvider extends Recipe {
                     private J builderCall(String call, J.MethodInvocation m, ExecutionContext ctx) {
                         J.MethodInvocation replaced = JavaTemplate.builder("#{any(" + V2_BUILDER + ")}." + call)
                                 .imports(KMS_CLIENT, REGION, STATIC_PROVIDER)
-                                .javaParser(AwsV2Parser.parser(ctx).dependsOn(STUBS))
+                                .javaParser(AwsV2Parser.parser(ctx, "aws-core-2", "kms-2", "aws-encryption-sdk-java"))
                                 .build()
                                 .apply(getCursor(), m.getCoordinates().replace(), m.getSelect(), m.getArguments().get(0));
                         // Keeps the line break before the call in a chain
