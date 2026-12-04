@@ -687,6 +687,10 @@ class MigrateAwsClientBuildersToV2Test implements RewriteTest {
                   String region(AmazonS3ClientBuilder builder) {
                       return builder.getRegion();
                   }
+
+                  boolean pathStyle(AmazonS3ClientBuilder builder) {
+                      return builder.isPathStyleAccessEnabled();
+                  }
               }
               """,
             """
@@ -695,6 +699,10 @@ class MigrateAwsClientBuildersToV2Test implements RewriteTest {
               class Regions {
                   String region(AmazonS3ClientBuilder builder) {
                       return /*~~(v2 client builders have no getters: keep the value set on the builder in a variable and read that)~~>*/builder.getRegion();
+                  }
+
+                  boolean pathStyle(AmazonS3ClientBuilder builder) {
+                      return /*~~(v2 client builders have no getters: keep the value set on the builder in a variable and read that)~~>*/builder.isPathStyleAccessEnabled();
                   }
               }
               """
