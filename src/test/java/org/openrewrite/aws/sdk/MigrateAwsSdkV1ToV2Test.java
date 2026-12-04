@@ -196,4 +196,36 @@ class MigrateAwsSdkV1ToV2Test implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void parenthesizedRequestConstructorWithChainedWithers() {
+        rewriteRun(
+          spec -> spec.parser(JavaParser.fromJavaVersion()
+            .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-sts")),
+          //language=java
+          java(
+            """
+              import com.amazonaws.services.securitytoken.model.AssumeRoleRequest;
+
+              class Roles {
+                  AssumeRoleRequest request(String taskRoleArn) {
+                      AssumeRoleRequest roleRequest = (new AssumeRoleRequest()).withRoleArn(taskRoleArn).withRoleSessionName("csbatch");
+                      return roleRequest;
+                  }
+              }
+              """,
+            """
+              import software.amazon.awssdk.services.sts.model.AssumeRoleRequest;
+
+              class Roles {
+                  AssumeRoleRequest request(String taskRoleArn) {
+                      AssumeRoleRequest roleRequest = AssumeRoleRequest.builder().roleArn(taskRoleArn).roleSessionName("csbatch")
+                              .build();
+                      return roleRequest;
+                  }
+              }
+              """
+          )
+        );
+    }
 }
