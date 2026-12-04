@@ -162,6 +162,107 @@ class MigrateEncryptionSdkKmsMasterKeyProviderTest implements RewriteTest {
         );
     }
 
+    @Test
+    void mrkAwareProvider() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.amazonaws.auth.AWSCredentialsProvider;
+              import com.amazonaws.encryptionsdk.kms.AwsKmsMrkAwareMasterKeyProvider;
+
+              class Encryption {
+                  AwsKmsMrkAwareMasterKeyProvider keyProvider(AWSCredentialsProvider credentials) {
+                      return AwsKmsMrkAwareMasterKeyProvider.builder()
+                              .withCredentials(credentials)
+                              .withDiscoveryMrkRegion("us-east-1")
+                              .buildDiscovery();
+                  }
+              }
+              """,
+            """
+              import com.amazonaws.auth.AWSCredentialsProvider;
+              import com.amazonaws.encryptionsdk.kmssdkv2.AwsKmsMrkAwareMasterKeyProvider;
+              import software.amazon.awssdk.regions.Region;
+              import software.amazon.awssdk.services.kms.KmsClient;
+
+              class Encryption {
+                  AwsKmsMrkAwareMasterKeyProvider keyProvider(AWSCredentialsProvider credentials) {
+                      return AwsKmsMrkAwareMasterKeyProvider.builder()
+                              .builderSupplier(() -> KmsClient.builder().credentialsProvider(credentials))
+                              .discoveryMrkRegion(Region.of("us-east-1"))
+                              .buildDiscovery();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void reassignedCredentialsAreMarked() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.amazonaws.auth.AWSCredentialsProvider;
+              import com.amazonaws.encryptionsdk.kms.KmsMasterKeyProvider;
+
+              class Encryption {
+                  KmsMasterKeyProvider keyProvider(AWSCredentialsProvider credentials, AWSCredentialsProvider fallback, String keyArn) {
+                      if (credentials == null) {
+                          credentials = fallback;
+                      }
+                      return KmsMasterKeyProvider.builder().withCredentials(credentials).buildStrict(keyArn);
+                  }
+              }
+              """,
+            """
+              import com.amazonaws.auth.AWSCredentialsProvider;
+              import com.amazonaws.encryptionsdk.kmssdkv2.KmsMasterKeyProvider;
+
+              class Encryption {
+                  KmsMasterKeyProvider keyProvider(AWSCredentialsProvider credentials, AWSCredentialsProvider fallback, String keyArn) {
+                      if (credentials == null) {
+                          credentials = fallback;
+                      }
+                      return /*~~(The v2 provider reads the credentials in a `builderSupplier` lambda: assign them to an effectively final variable first)~~>*/KmsMasterKeyProvider.builder().withCredentials(credentials).buildStrict(keyArn);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void regionalClientSupplierLambdaIsMarked() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.amazonaws.encryptionsdk.kms.KmsMasterKeyProvider;
+              import com.amazonaws.services.kms.AWSKMSClientBuilder;
+
+              class Clients {
+                  KmsMasterKeyProvider.RegionalClientSupplier supplier() {
+                      return region -> AWSKMSClientBuilder.standard().withRegion(region).build();
+                  }
+              }
+              """,
+            """
+              import com.amazonaws.encryptionsdk.kmssdkv2.RegionalClientSupplier;
+              import com.amazonaws.services.kms.AWSKMSClientBuilder;
+
+              class Clients {
+                  RegionalClientSupplier supplier() {
+                      return /*~~(The Encryption SDK's v2 KmsMasterKeyProvider takes a `builderSupplier` of a v2 KmsClientBuilder or a `customRegionalClientSupplier` returning a v2 KmsClient for a Region)~~>*/region -> AWSKMSClientBuilder.standard().withRegion(region).build();
+                  }
+              }
+              """
+          )
+        );
+    }
+
     @Nested
     class NoChange {
 
