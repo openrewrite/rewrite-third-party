@@ -300,4 +300,69 @@ class CompleteS3ObjectMigrationTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void objectSummariesBecomeContents() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import software.amazon.awssdk.services.s3.S3Client;
+              import software.amazon.awssdk.services.s3.model.ListObjectsRequest;
+              import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
+
+              class Listings {
+                  int count(S3Client s3) {
+                      return s3.listObjects(ListObjectsRequest.builder().bucket("b").build()).objectSummaries().size() +
+                             s3.listObjectsV2(ListObjectsV2Request.builder().bucket("b").build()).objectSummaries().size();
+                  }
+              }
+              """,
+            """
+              import software.amazon.awssdk.services.s3.S3Client;
+              import software.amazon.awssdk.services.s3.model.ListObjectsRequest;
+              import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
+
+              class Listings {
+                  int count(S3Client s3) {
+                      return s3.listObjects(ListObjectsRequest.builder().bucket("b").build()).contents().size() +
+                             s3.listObjectsV2(ListObjectsV2Request.builder().bucket("b").build()).contents().size();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void localObjectMetadataOfGetObjectResponse() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import software.amazon.awssdk.core.ResponseInputStream;
+              import software.amazon.awssdk.services.s3.model.GetObjectResponse;
+              import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
+
+              class Objects {
+                  String contentType(ResponseInputStream<GetObjectResponse> object) {
+                      HeadObjectResponse metadata = object.response();
+                      return metadata.contentType();
+                  }
+              }
+              """,
+            """
+              import software.amazon.awssdk.core.ResponseInputStream;
+              import software.amazon.awssdk.services.s3.model.GetObjectResponse;
+
+              class Objects {
+                  String contentType(ResponseInputStream<GetObjectResponse> object) {
+                      GetObjectResponse metadata = object.response();
+                      return metadata.contentType();
+                  }
+              }
+              """
+          )
+        );
+    }
 }

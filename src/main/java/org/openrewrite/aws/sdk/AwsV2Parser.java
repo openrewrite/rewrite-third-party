@@ -18,6 +18,10 @@ package org.openrewrite.aws.sdk;
 import org.openrewrite.ExecutionContext;
 import org.openrewrite.java.JavaParser;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
 final class AwsV2Parser {
 
     private AwsV2Parser() {
@@ -26,8 +30,10 @@ final class AwsV2Parser {
     /**
      * Parser for templates that produce AWS SDK v2 code, so the result is fully typed before v2-migration runs.
      */
-    static JavaParser.Builder<?, ?> parser(ExecutionContext ctx) {
-        return JavaParser.fromJavaVersion().classpathFromResources(ctx,
-                "auth-2", "identity-spi-2", "regions-2", "sdk-core-2", "utils-2", "iam-policy-builder-2");
+    static JavaParser.Builder<?, ?> parser(ExecutionContext ctx, String... additionalArtifacts) {
+        List<String> artifacts = new ArrayList<>(Arrays.asList(
+                "auth-2", "identity-spi-2", "regions-2", "sdk-core-2", "utils-2", "iam-policy-builder-2"));
+        artifacts.addAll(Arrays.asList(additionalArtifacts));
+        return JavaParser.fromJavaVersion().classpathFromResources(ctx, artifacts.toArray(new String[0]));
     }
 }
