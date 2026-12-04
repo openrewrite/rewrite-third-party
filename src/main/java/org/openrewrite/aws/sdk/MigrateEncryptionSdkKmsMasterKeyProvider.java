@@ -16,6 +16,7 @@
 package org.openrewrite.aws.sdk;
 
 import lombok.Getter;
+import org.openrewrite.Cursor;
 import org.openrewrite.ExecutionContext;
 import org.openrewrite.Preconditions;
 import org.openrewrite.Recipe;
@@ -36,7 +37,6 @@ public class MigrateEncryptionSdkKmsMasterKeyProvider extends Recipe {
     private static final String V1_PACKAGE = "com.amazonaws.encryptionsdk.kms.";
     private static final String V2_PACKAGE = "com.amazonaws.encryptionsdk.kmssdkv2.";
     private static final String V1_BUILDER = V1_PACKAGE + "KmsMasterKeyProvider.Builder";
-    private static final String V2_BUILDER = V2_PACKAGE + "KmsMasterKeyProvider.Builder";
     private static final String KMS_CLIENT = "software.amazon.awssdk.services.kms.KmsClient";
     private static final String REGION = "software.amazon.awssdk.regions.Region";
     private static final String STATIC_PROVIDER = "software.amazon.awssdk.auth.credentials.StaticCredentialsProvider";
@@ -100,13 +100,11 @@ public class MigrateEncryptionSdkKmsMasterKeyProvider extends Recipe {
                     }
 
                     private J builderCall(String call, J.MethodInvocation m, ExecutionContext ctx) {
-                        J.MethodInvocation replaced = JavaTemplate.builder("#{any(" + V2_BUILDER + ")}." + call)
+                        return JavaTemplate.builder(call)
                                 .imports(KMS_CLIENT, REGION, STATIC_PROVIDER)
                                 .javaParser(AwsV2Parser.parser(ctx, "aws-core-2", "kms-2", "aws-encryption-sdk-java"))
                                 .build()
-                                .apply(getCursor(), m.getCoordinates().replace(), m.getSelect(), m.getArguments().get(0));
-                        // Keeps the line break before the call in a chain
-                        return replaced.getPadding().withSelect(m.getPadding().getSelect());
+                                .apply(new Cursor(getCursor().getParentOrThrow(), m), m.getCoordinates().replaceMethod(), m.getArguments().get(0));
                     }
                 });
     }
