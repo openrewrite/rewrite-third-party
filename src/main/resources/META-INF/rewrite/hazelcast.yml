@@ -1,0 +1,1042 @@
+#
+# Copyright 2026 the original author or authors.
+# <p>
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+# <p>
+# https://www.apache.org/licenses/LICENSE-2.0
+# <p>
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.hazelcast.MigrateToHazelcast5
+displayName: Migrate to Hazelcast 5
+description: >-
+  Migrates applications from Hazelcast 3 to Hazelcast 5, through the API changes of Hazelcast 4.0. Upgrades the
+  Hazelcast dependencies, to 5.3, the last line that runs on Java 8, where any source set of the repository targets a
+  Java older than 17, and to the newest 5.x otherwise. Then replaces the APIs Hazelcast 4.0 removed: group
+  configuration by the cluster name, `MaxSizeConfig` by `EvictionConfig`, the lock, atomic and other CP data
+  structures of `HazelcastInstance` by those of its `CPSubsystem`, `String` UUIDs and listener registration IDs by
+  `UUID`, typed member attributes, `MapIndexConfig`, predicate constructors, `AbstractEntryProcessor`,
+  `ICompletableFuture`, merge policy names, and the Management Center URL, and the elements of `hazelcast.xml` that
+  Hazelcast 4.0 no longer accepts. It gives `EntryProcessor` its result type, casts query predicates typed apart from
+  their map, and has `module-info.java` require `com.hazelcast.core`. Finally it moves every type Hazelcast 4.0
+  relocated, such as
+  `com.hazelcast.core.IMap` to `com.hazelcast.map.IMap`. A repository that gets Hazelcast only through another
+  library, such as Spring Session or OrientDB, is left alone, as it runs the Hazelcast that library was built for.
+  So is a repository that resolves a library built for Hazelcast 3 that this doesn't upgrade, which would fail at
+  runtime on Hazelcast 5, and its build file is marked with the library.
+tags:
+  - hazelcast
+recipeList:
+  - org.openrewrite.hazelcast.FindLibrariesBuiltForHazelcast3
+  - org.openrewrite.hazelcast.MigrateHazelcastApplication
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.hazelcast.MigrateHazelcastApplication
+displayName: Migrate an application that declares Hazelcast 3 to Hazelcast 5
+description: >-
+  The changes of `MigrateToHazelcast5`, in a repository that declares a Hazelcast dependency and resolves no library
+  built for Hazelcast 3 that they don't upgrade.
+tags:
+  - hazelcast
+preconditions:
+  - org.openrewrite.hazelcast.RepositoryDeclaresHazelcast
+recipeList:
+  - org.openrewrite.hazelcast.UpgradeHazelcastDependencies
+  - org.openrewrite.hazelcast.MigrateHazelcastInstanceImplementations
+  - org.openrewrite.hazelcast.MigrateGroupConfig
+  - org.openrewrite.hazelcast.MigrateMapEvictionConfig
+  - org.openrewrite.hazelcast.RemoveManagementCenterUrl
+  - org.openrewrite.hazelcast.MigrateCPDataStructures
+  - org.openrewrite.hazelcast.MigrateUuidAccessors
+  - org.openrewrite.hazelcast.MigrateListenerRegistrationIds
+  - org.openrewrite.hazelcast.RemoveMemberAttributeChanged
+  - org.openrewrite.hazelcast.MigrateMemberAttributes
+  - org.openrewrite.hazelcast.MigrateIndexConfig
+  - org.openrewrite.hazelcast.MigratePredicates
+  - org.openrewrite.hazelcast.CastMismatchedQueryPredicates
+  - org.openrewrite.hazelcast.MigrateMigrationListeners
+  - org.openrewrite.hazelcast.MigrateICompletableFuture
+  - org.openrewrite.hazelcast.MigrateEntryProcessors
+  - org.openrewrite.hazelcast.MigrateMergePolicies
+  - org.openrewrite.hazelcast.MigrateHazelcastXmlConfig
+  - org.openrewrite.hazelcast.MigrateModuleRequires
+  # The recipes above match the Hazelcast 3 names, so these come last
+  - org.openrewrite.hazelcast.Hazelcast5MethodRenames
+  - org.openrewrite.hazelcast.Hazelcast5TypeRelocations
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.hazelcast.UpgradeHazelcastDependencies
+displayName: Upgrade Hazelcast dependencies to Hazelcast 5
+description: >-
+  Upgrades the Hazelcast dependencies to Hazelcast 5.3, the last line that runs on Java 8, where any source set of
+  the repository targets a Java older than 17, and to the newest Hazelcast 5 otherwise. Replaces `hazelcast-client`
+  and `hazelcast-all`, which Hazelcast 4.0 stopped publishing, by `hazelcast`, and adds `hazelcast-spring` and
+  `hazelcast-wm` where code uses what `hazelcast-all` bundled of them. Adds `hazelcast` itself where code uses it but
+  gets it only through another Hazelcast module, such as `hazelcast-spring`.
+tags:
+  - hazelcast
+recipeList:
+  - org.openrewrite.hazelcast.UpgradeHazelcastDependenciesForJava8
+  - org.openrewrite.hazelcast.UpgradeHazelcastDependenciesForJava17
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.hazelcast.UpgradeHazelcastDependenciesForJava8
+displayName: Upgrade Hazelcast dependencies to Hazelcast 5.3
+description: >-
+  Upgrades the Hazelcast dependencies to Hazelcast 5.3, the last line that runs on Java 8, where any source set of
+  the repository targets a Java older than 17.
+preconditions:
+  - org.openrewrite.java.search.HasMinimumJavaVersion:
+      version: "[1,17)"
+      checkTargetCompatibility: true
+recipeList:
+  # Hazelcast 4.0 folded the client and the all-in-one jar into `hazelcast`. Where a POM declares them beside it,
+  # `hazelcast` stays, with the version where the POM keeps it.
+  - org.openrewrite.hazelcast.MergeHazelcastDependencies
+  # The last release of `hazelcast-wm` for `javax.servlet`, built for Hazelcast 4 and 5. Its versions followed
+  # Hazelcast's until then, so it can share Hazelcast's version property, and gets its own before that changes.
+  - org.openrewrite.hazelcast.UpgradeHazelcastWm
+  - org.openrewrite.gradle.UpgradeDependencyVersion:
+      groupId: com.hazelcast
+      artifactId: hazelcast-wm
+      newVersion: "4.0"
+  # Hazelcast 4.0 folded the client into the member jar, and stopped publishing `hazelcast-all`
+  - org.openrewrite.java.dependencies.AddDependency:
+      groupId: com.hazelcast
+      artifactId: hazelcast-spring
+      version: 5.3.x
+      onlyIfUsing: com.hazelcast.spring..*
+      acceptTransitive: true
+  - org.openrewrite.java.dependencies.AddDependency:
+      groupId: com.hazelcast
+      artifactId: hazelcast-wm
+      version: "4.0"
+      onlyIfUsing: com.hazelcast.web..*
+      acceptTransitive: true
+  - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
+      groupId: com.hazelcast
+      artifactId: hazelcast
+      newVersion: 5.3.x
+      overrideManagedVersion: true
+  - org.openrewrite.java.dependencies.ChangeDependency:
+      oldGroupId: com.hazelcast
+      oldArtifactId: hazelcast-client
+      newArtifactId: hazelcast
+      newVersion: 5.3.x
+  - org.openrewrite.java.dependencies.ChangeDependency:
+      oldGroupId: com.hazelcast
+      oldArtifactId: hazelcast-all
+      newArtifactId: hazelcast
+      newVersion: 5.3.x
+  - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
+      groupId: com.hazelcast
+      artifactId: hazelcast-spring
+      newVersion: 5.3.x
+      overrideManagedVersion: true
+  # The last releases for Hibernate 5.2 and 5.3 to 5.6, each built for Hazelcast 4 or 5
+  - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
+      groupId: com.hazelcast
+      artifactId: hazelcast-hibernate52
+      newVersion: 2.2.x
+  - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
+      groupId: com.hazelcast
+      artifactId: hazelcast-hibernate53
+      newVersion: 2.3.x
+  # Code that uses Hazelcast through a library that brings it transitively compiles against it directly
+  - org.openrewrite.java.dependencies.AddDependency:
+      groupId: com.hazelcast
+      artifactId: hazelcast
+      version: 5.3.x
+      onlyIfUsing: com.hazelcast..*
+  # A module that got `hazelcast-client` or `hazelcast-all` from its parent's dependency management may have been
+  # given `hazelcast` a second time
+  - org.openrewrite.hazelcast.MergeHazelcastDependencies
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.hazelcast.UpgradeHazelcastDependenciesForJava17
+displayName: Upgrade Hazelcast dependencies to the newest Hazelcast 5
+description: >-
+  Upgrades the Hazelcast dependencies to the newest Hazelcast 5, which needs Java 17, where every source set of the
+  repository targets Java 17 or newer.
+preconditions:
+  - org.openrewrite.java.search.HasMinimumJavaVersion:
+      version: 17
+      checkTargetCompatibility: true
+recipeList:
+  # Hazelcast 4.0 folded the client and the all-in-one jar into `hazelcast`. Where a POM declares them beside it,
+  # `hazelcast` stays, with the version where the POM keeps it.
+  - org.openrewrite.hazelcast.MergeHazelcastDependencies
+  # The last release of `hazelcast-wm` for `javax.servlet`, built for Hazelcast 4 and 5. Its versions followed
+  # Hazelcast's until then, so it can share Hazelcast's version property, and gets its own before that changes.
+  - org.openrewrite.hazelcast.UpgradeHazelcastWm
+  - org.openrewrite.gradle.UpgradeDependencyVersion:
+      groupId: com.hazelcast
+      artifactId: hazelcast-wm
+      newVersion: "4.0"
+  # Hazelcast 4.0 folded the client into the member jar, and stopped publishing `hazelcast-all`
+  - org.openrewrite.java.dependencies.AddDependency:
+      groupId: com.hazelcast
+      artifactId: hazelcast-spring
+      version: 5.x
+      onlyIfUsing: com.hazelcast.spring..*
+      acceptTransitive: true
+  - org.openrewrite.java.dependencies.AddDependency:
+      groupId: com.hazelcast
+      artifactId: hazelcast-wm
+      version: "4.0"
+      onlyIfUsing: com.hazelcast.web..*
+      acceptTransitive: true
+  - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
+      groupId: com.hazelcast
+      artifactId: hazelcast
+      newVersion: 5.x
+      overrideManagedVersion: true
+  - org.openrewrite.java.dependencies.ChangeDependency:
+      oldGroupId: com.hazelcast
+      oldArtifactId: hazelcast-client
+      newArtifactId: hazelcast
+      newVersion: 5.x
+  - org.openrewrite.java.dependencies.ChangeDependency:
+      oldGroupId: com.hazelcast
+      oldArtifactId: hazelcast-all
+      newArtifactId: hazelcast
+      newVersion: 5.x
+  - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
+      groupId: com.hazelcast
+      artifactId: hazelcast-spring
+      newVersion: 5.x
+      overrideManagedVersion: true
+  # The last releases for Hibernate 5.2 and 5.3 to 5.6, each built for Hazelcast 4 or 5
+  - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
+      groupId: com.hazelcast
+      artifactId: hazelcast-hibernate52
+      newVersion: 2.2.x
+  - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
+      groupId: com.hazelcast
+      artifactId: hazelcast-hibernate53
+      newVersion: 2.3.x
+  # Code that uses Hazelcast through a library that brings it transitively compiles against it directly
+  - org.openrewrite.java.dependencies.AddDependency:
+      groupId: com.hazelcast
+      artifactId: hazelcast
+      version: 5.x
+      onlyIfUsing: com.hazelcast..*
+  # A module that got `hazelcast-client` or `hazelcast-all` from its parent's dependency management may have been
+  # given `hazelcast` a second time
+  - org.openrewrite.hazelcast.MergeHazelcastDependencies
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.hazelcast.Hazelcast5MethodRenames
+displayName: Rename methods Hazelcast 4.0 renamed
+description: >-
+  Hazelcast 4.0 renamed quorums to split-brain protection, `MapIndexConfig` and `MapAttributeConfig` to `IndexConfig`
+  and `AttributeConfig`, replaced `IdGenerator` by `FlakeIdGenerator`, and reports a migration's source and
+  destination rather than its old and new owner. This renames the methods that changed with them.
+tags:
+  - hazelcast
+recipeList:
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.config.Config addQuorumConfig(..)
+      newMethodName: addSplitBrainProtectionConfig
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.config.Config getQuorumConfig(..)
+      newMethodName: getSplitBrainProtectionConfig
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.config.Config getQuorumConfigs()
+      newMethodName: getSplitBrainProtectionConfigs
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.config.Config setQuorumConfigs(..)
+      newMethodName: setSplitBrainProtectionConfigs
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.config.Config findQuorumConfig(..)
+      newMethodName: findSplitBrainProtectionConfig
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.config.* setQuorumName(String)
+      newMethodName: setSplitBrainProtectionName
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.config.* getQuorumName()
+      newMethodName: getSplitBrainProtectionName
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.config.QuorumConfig setSize(int)
+      newMethodName: setMinimumClusterSize
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.config.QuorumConfig getSize()
+      newMethodName: getMinimumClusterSize
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.config.QuorumConfig setType(..)
+      newMethodName: setProtectOn
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.config.QuorumConfig getType()
+      newMethodName: getProtectOn
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.config.QuorumConfig setQuorumFunctionClassName(String)
+      newMethodName: setFunctionClassName
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.config.QuorumConfig getQuorumFunctionClassName()
+      newMethodName: getFunctionClassName
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.config.QuorumConfig setQuorumFunctionImplementation(..)
+      newMethodName: setFunctionImplementation
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.config.QuorumConfig getQuorumFunctionImplementation()
+      newMethodName: getFunctionImplementation
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.config.QuorumConfig probabilisticQuorumConfigBuilder(..)
+      newMethodName: newProbabilisticSplitBrainProtectionConfigBuilder
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.config.QuorumConfig recentlyActiveQuorumConfigBuilder(..)
+      newMethodName: newRecentlyActiveSplitBrainProtectionConfigBuilder
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.core.HazelcastInstance getQuorumService()
+      newMethodName: getSplitBrainProtectionService
+      matchOverrides: true
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.quorum.QuorumService getQuorum(String)
+      newMethodName: getSplitBrainProtection
+      matchOverrides: true
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.quorum.Quorum isPresent()
+      newMethodName: hasMinimumSize
+      matchOverrides: true
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.config.MapConfig addMapIndexConfig(..)
+      newMethodName: addIndexConfig
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.config.MapConfig getMapIndexConfigs()
+      newMethodName: getIndexConfigs
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.config.MapConfig setMapIndexConfigs(..)
+      newMethodName: setIndexConfigs
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.config.MapConfig addMapAttributeConfig(..)
+      newMethodName: addAttributeConfig
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.config.MapConfig getMapAttributeConfigs()
+      newMethodName: getAttributeConfigs
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.config.MapConfig setMapAttributeConfigs(..)
+      newMethodName: setAttributeConfigs
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.config.MapAttributeConfig setExtractor(String)
+      newMethodName: setExtractorClassName
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.config.MapAttributeConfig getExtractor()
+      newMethodName: getExtractorClassName
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.core.HazelcastInstance getIdGenerator(String)
+      newMethodName: getFlakeIdGenerator
+      matchOverrides: true
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.core.MigrationEvent getNewOwner()
+      newMethodName: getDestination
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.hazelcast.core.MigrationEvent getOldOwner()
+      newMethodName: getSource
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.hazelcast.Hazelcast5TypeRelocations
+displayName: Relocate types Hazelcast 4.0 moved
+description: >-
+  Hazelcast 4.0 moved most distributed data structure, cluster, partition and statistics types out of
+  `com.hazelcast.core` and `com.hazelcast.monitor` into per-feature packages, renamed the quorum API to split-brain
+  protection, moved the CP data structures to `com.hazelcast.cp`, and moved internal utilities under
+  `com.hazelcast.internal`, apart from the functional interfaces of `com.hazelcast.util.function`, which became
+  those of `java.util.function`. Hazelcast 5 kept those names. This changes each reference to its new name.
+recipeList:
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.config.SemaphoreConfig
+      newFullyQualifiedTypeName: com.hazelcast.config.cp.SemaphoreConfig
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.config.WanPublisherState
+      newFullyQualifiedTypeName: com.hazelcast.wan.WanPublisherState
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.AbstractIMapEvent
+      newFullyQualifiedTypeName: com.hazelcast.map.AbstractIMapEvent
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.BaseMap
+      newFullyQualifiedTypeName: com.hazelcast.map.BaseMap
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.BaseMultiMap
+      newFullyQualifiedTypeName: com.hazelcast.multimap.BaseMultiMap
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.BaseQueue
+      newFullyQualifiedTypeName: com.hazelcast.collection.BaseQueue
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.Client
+      newFullyQualifiedTypeName: com.hazelcast.client.Client
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.ClientListener
+      newFullyQualifiedTypeName: com.hazelcast.client.ClientListener
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.ClientService
+      newFullyQualifiedTypeName: com.hazelcast.client.ClientService
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.Cluster
+      newFullyQualifiedTypeName: com.hazelcast.cluster.Cluster
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.Endpoint
+      newFullyQualifiedTypeName: com.hazelcast.cluster.Endpoint
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.IAtomicLong
+      newFullyQualifiedTypeName: com.hazelcast.cp.IAtomicLong
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.IAtomicReference
+      newFullyQualifiedTypeName: com.hazelcast.cp.IAtomicReference
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.ICollection
+      newFullyQualifiedTypeName: com.hazelcast.collection.ICollection
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.ICountDownLatch
+      newFullyQualifiedTypeName: com.hazelcast.cp.ICountDownLatch
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.IList
+      newFullyQualifiedTypeName: com.hazelcast.collection.IList
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.IMap
+      newFullyQualifiedTypeName: com.hazelcast.map.IMap
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.IMapEvent
+      newFullyQualifiedTypeName: com.hazelcast.map.IMapEvent
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.IQueue
+      newFullyQualifiedTypeName: com.hazelcast.collection.IQueue
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.ISemaphore
+      newFullyQualifiedTypeName: com.hazelcast.cp.ISemaphore
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.ISet
+      newFullyQualifiedTypeName: com.hazelcast.collection.ISet
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.ITopic
+      newFullyQualifiedTypeName: com.hazelcast.topic.ITopic
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.InitialMembershipEvent
+      newFullyQualifiedTypeName: com.hazelcast.cluster.InitialMembershipEvent
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.InitialMembershipListener
+      newFullyQualifiedTypeName: com.hazelcast.cluster.InitialMembershipListener
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.ItemEvent
+      newFullyQualifiedTypeName: com.hazelcast.collection.ItemEvent
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.ItemListener
+      newFullyQualifiedTypeName: com.hazelcast.collection.ItemListener
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.MapEvent
+      newFullyQualifiedTypeName: com.hazelcast.map.MapEvent
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.MapLoader
+      newFullyQualifiedTypeName: com.hazelcast.map.MapLoader
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.MapLoaderLifecycleSupport
+      newFullyQualifiedTypeName: com.hazelcast.map.MapLoaderLifecycleSupport
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.MapStore
+      newFullyQualifiedTypeName: com.hazelcast.map.MapStore
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.MapStoreAdapter
+      newFullyQualifiedTypeName: com.hazelcast.map.MapStoreAdapter
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.MapStoreFactory
+      newFullyQualifiedTypeName: com.hazelcast.map.MapStoreFactory
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.Member
+      newFullyQualifiedTypeName: com.hazelcast.cluster.Member
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.MemberSelector
+      newFullyQualifiedTypeName: com.hazelcast.cluster.MemberSelector
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.MembershipAdapter
+      newFullyQualifiedTypeName: com.hazelcast.cluster.MembershipAdapter
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.MembershipEvent
+      newFullyQualifiedTypeName: com.hazelcast.cluster.MembershipEvent
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.MembershipListener
+      newFullyQualifiedTypeName: com.hazelcast.cluster.MembershipListener
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.Message
+      newFullyQualifiedTypeName: com.hazelcast.topic.Message
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.MessageListener
+      newFullyQualifiedTypeName: com.hazelcast.topic.MessageListener
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.MigrationListener
+      newFullyQualifiedTypeName: com.hazelcast.partition.MigrationListener
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.MultiMap
+      newFullyQualifiedTypeName: com.hazelcast.multimap.MultiMap
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.Partition
+      newFullyQualifiedTypeName: com.hazelcast.partition.Partition
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.PartitionAware
+      newFullyQualifiedTypeName: com.hazelcast.partition.PartitionAware
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.PartitionService
+      newFullyQualifiedTypeName: com.hazelcast.partition.PartitionService
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.PartitioningStrategy
+      newFullyQualifiedTypeName: com.hazelcast.partition.PartitioningStrategy
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.PostProcessingMapStore
+      newFullyQualifiedTypeName: com.hazelcast.map.PostProcessingMapStore
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.QueueStore
+      newFullyQualifiedTypeName: com.hazelcast.collection.QueueStore
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.QueueStoreFactory
+      newFullyQualifiedTypeName: com.hazelcast.collection.QueueStoreFactory
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.ReplicatedMap
+      newFullyQualifiedTypeName: com.hazelcast.replicatedmap.ReplicatedMap
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.RingbufferStore
+      newFullyQualifiedTypeName: com.hazelcast.ringbuffer.RingbufferStore
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.RingbufferStoreFactory
+      newFullyQualifiedTypeName: com.hazelcast.ringbuffer.RingbufferStoreFactory
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.TransactionalList
+      newFullyQualifiedTypeName: com.hazelcast.transaction.TransactionalList
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.TransactionalMap
+      newFullyQualifiedTypeName: com.hazelcast.transaction.TransactionalMap
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.TransactionalMultiMap
+      newFullyQualifiedTypeName: com.hazelcast.transaction.TransactionalMultiMap
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.TransactionalQueue
+      newFullyQualifiedTypeName: com.hazelcast.transaction.TransactionalQueue
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.TransactionalSet
+      newFullyQualifiedTypeName: com.hazelcast.transaction.TransactionalSet
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.instance.DefaultNodeContext
+      newFullyQualifiedTypeName: com.hazelcast.instance.impl.DefaultNodeContext
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.instance.HazelcastInstanceFactory
+      newFullyQualifiedTypeName: com.hazelcast.instance.impl.HazelcastInstanceFactory
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.instance.HazelcastInstanceImpl
+      newFullyQualifiedTypeName: com.hazelcast.instance.impl.HazelcastInstanceImpl
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.instance.HazelcastInstanceProxy
+      newFullyQualifiedTypeName: com.hazelcast.instance.impl.HazelcastInstanceProxy
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.instance.MemberImpl
+      newFullyQualifiedTypeName: com.hazelcast.cluster.impl.MemberImpl
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.instance.NodeContext
+      newFullyQualifiedTypeName: com.hazelcast.instance.impl.NodeContext
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.instance.OutOfMemoryErrorDispatcher
+      newFullyQualifiedTypeName: com.hazelcast.instance.impl.OutOfMemoryErrorDispatcher
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.map.journal.EventJournalMapEvent
+      newFullyQualifiedTypeName: com.hazelcast.map.EventJournalMapEvent
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.map.merge.PassThroughMergePolicy
+      newFullyQualifiedTypeName: com.hazelcast.spi.merge.PassThroughMergePolicy
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.monitor.LocalExecutorStats
+      newFullyQualifiedTypeName: com.hazelcast.executor.LocalExecutorStats
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.monitor.LocalIndexStats
+      newFullyQualifiedTypeName: com.hazelcast.query.LocalIndexStats
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.monitor.LocalInstanceStats
+      newFullyQualifiedTypeName: com.hazelcast.instance.LocalInstanceStats
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.monitor.LocalMapStats
+      newFullyQualifiedTypeName: com.hazelcast.map.LocalMapStats
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.monitor.LocalMultiMapStats
+      newFullyQualifiedTypeName: com.hazelcast.multimap.LocalMultiMapStats
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.monitor.LocalQueueStats
+      newFullyQualifiedTypeName: com.hazelcast.collection.LocalQueueStats
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.monitor.LocalReplicatedMapStats
+      newFullyQualifiedTypeName: com.hazelcast.replicatedmap.LocalReplicatedMapStats
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.monitor.LocalTopicStats
+      newFullyQualifiedTypeName: com.hazelcast.topic.LocalTopicStats
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.monitor.NearCacheStats
+      newFullyQualifiedTypeName: com.hazelcast.nearcache.NearCacheStats
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.nio.Address
+      newFullyQualifiedTypeName: com.hazelcast.cluster.Address
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.nio.BufferObjectDataInput
+      newFullyQualifiedTypeName: com.hazelcast.internal.nio.BufferObjectDataInput
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.nio.BufferObjectDataOutput
+      newFullyQualifiedTypeName: com.hazelcast.internal.nio.BufferObjectDataOutput
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.nio.ClassLoaderUtil
+      newFullyQualifiedTypeName: com.hazelcast.internal.nio.ClassLoaderUtil
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.nio.ClassNameFilter
+      newFullyQualifiedTypeName: com.hazelcast.nio.serialization.ClassNameFilter
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.nio.IOUtil
+      newFullyQualifiedTypeName: com.hazelcast.internal.nio.IOUtil
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.nio.serialization.Data
+      newFullyQualifiedTypeName: com.hazelcast.internal.serialization.Data
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.partition.PartitionEventListener
+      newFullyQualifiedTypeName: com.hazelcast.internal.partition.PartitionEventListener
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.quorum.HeartbeatAware
+      newFullyQualifiedTypeName: com.hazelcast.splitbrainprotection.HeartbeatAware
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.quorum.PingAware
+      newFullyQualifiedTypeName: com.hazelcast.splitbrainprotection.PingAware
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.replicatedmap.merge.PassThroughMergePolicy
+      newFullyQualifiedTypeName: com.hazelcast.spi.merge.PassThroughMergePolicy
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.spi.AbstractDistributedObject
+      newFullyQualifiedTypeName: com.hazelcast.spi.impl.AbstractDistributedObject
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.spi.AbstractWaitNotifyKey
+      newFullyQualifiedTypeName: com.hazelcast.spi.impl.operationservice.AbstractWaitNotifyKey
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.spi.BackupAwareOperation
+      newFullyQualifiedTypeName: com.hazelcast.spi.impl.operationservice.BackupAwareOperation
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.spi.EventFilter
+      newFullyQualifiedTypeName: com.hazelcast.spi.impl.eventservice.EventFilter
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.spi.EventService
+      newFullyQualifiedTypeName: com.hazelcast.spi.impl.eventservice.EventService
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.spi.InitializingObject
+      newFullyQualifiedTypeName: com.hazelcast.spi.impl.InitializingObject
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.spi.InternalCompletableFuture
+      newFullyQualifiedTypeName: com.hazelcast.spi.impl.InternalCompletableFuture
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.spi.ManagedService
+      newFullyQualifiedTypeName: com.hazelcast.internal.services.ManagedService
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.spi.MigrationAwareService
+      newFullyQualifiedTypeName: com.hazelcast.internal.partition.MigrationAwareService
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.spi.NodeEngine
+      newFullyQualifiedTypeName: com.hazelcast.spi.impl.NodeEngine
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.spi.Notifier
+      newFullyQualifiedTypeName: com.hazelcast.spi.impl.operationservice.Notifier
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.spi.Operation
+      newFullyQualifiedTypeName: com.hazelcast.spi.impl.operationservice.Operation
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.spi.OperationService
+      newFullyQualifiedTypeName: com.hazelcast.spi.impl.operationservice.OperationService
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.spi.PartitionAwareOperation
+      newFullyQualifiedTypeName: com.hazelcast.spi.impl.operationservice.PartitionAwareOperation
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.spi.PartitionMigrationEvent
+      newFullyQualifiedTypeName: com.hazelcast.internal.partition.PartitionMigrationEvent
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.spi.PartitionReplicationEvent
+      newFullyQualifiedTypeName: com.hazelcast.internal.partition.PartitionReplicationEvent
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.spi.ProxyService
+      newFullyQualifiedTypeName: com.hazelcast.spi.impl.proxyservice.ProxyService
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.spi.RemoteService
+      newFullyQualifiedTypeName: com.hazelcast.internal.services.RemoteService
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.spi.WaitNotifyKey
+      newFullyQualifiedTypeName: com.hazelcast.spi.impl.operationservice.WaitNotifyKey
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.util.Clock
+      newFullyQualifiedTypeName: com.hazelcast.internal.util.Clock
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.util.ConcurrencyUtil
+      newFullyQualifiedTypeName: com.hazelcast.internal.util.ConcurrencyUtil
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.util.ConstructorFunction
+      newFullyQualifiedTypeName: com.hazelcast.internal.util.ConstructorFunction
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.util.EmptyStatement
+      newFullyQualifiedTypeName: com.hazelcast.internal.util.EmptyStatement
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.util.QuickMath
+      newFullyQualifiedTypeName: com.hazelcast.internal.util.QuickMath
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.util.scheduler.EntryTaskScheduler
+      newFullyQualifiedTypeName: com.hazelcast.internal.util.scheduler.EntryTaskScheduler
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.util.scheduler.EntryTaskSchedulerFactory
+      newFullyQualifiedTypeName: com.hazelcast.internal.util.scheduler.EntryTaskSchedulerFactory
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.util.scheduler.ScheduleType
+      newFullyQualifiedTypeName: com.hazelcast.internal.util.scheduler.ScheduleType
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.util.scheduler.ScheduledEntry
+      newFullyQualifiedTypeName: com.hazelcast.internal.util.scheduler.ScheduledEntry
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.util.scheduler.ScheduledEntryProcessor
+      newFullyQualifiedTypeName: com.hazelcast.internal.util.scheduler.ScheduledEntryProcessor
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.config.MaxSizeConfig$MaxSizePolicy
+      newFullyQualifiedTypeName: com.hazelcast.config.MaxSizePolicy
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.config.MapConfig$EvictionPolicy
+      newFullyQualifiedTypeName: com.hazelcast.config.EvictionPolicy
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.config.EvictionConfig$MaxSizePolicy
+      newFullyQualifiedTypeName: com.hazelcast.config.MaxSizePolicy
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.config.MapIndexConfig
+      newFullyQualifiedTypeName: com.hazelcast.config.IndexConfig
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.config.MapAttributeConfig
+      newFullyQualifiedTypeName: com.hazelcast.config.AttributeConfig
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.ILock
+      newFullyQualifiedTypeName: com.hazelcast.cp.lock.FencedLock
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.IdGenerator
+      newFullyQualifiedTypeName: com.hazelcast.flakeidgen.FlakeIdGenerator
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.MigrationEvent
+      newFullyQualifiedTypeName: com.hazelcast.partition.ReplicaMigrationEvent
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.spi.properties.GroupProperty
+      newFullyQualifiedTypeName: com.hazelcast.spi.properties.ClusterProperty
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.instance.GroupProperty
+      newFullyQualifiedTypeName: com.hazelcast.spi.properties.ClusterProperty
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.instance.Node
+      newFullyQualifiedTypeName: com.hazelcast.instance.impl.Node
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.client.config.ClientAwsConfig
+      newFullyQualifiedTypeName: com.hazelcast.config.AwsConfig
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.config.cp.CPSemaphoreConfig
+      newFullyQualifiedTypeName: com.hazelcast.config.cp.SemaphoreConfig
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.query.EntryObject
+      newFullyQualifiedTypeName: com.hazelcast.query.PredicateBuilder$EntryObject
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.query.SqlPredicate
+      newFullyQualifiedTypeName: com.hazelcast.query.Predicate
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.query.TruePredicate
+      newFullyQualifiedTypeName: com.hazelcast.query.Predicate
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.query.FalsePredicate
+      newFullyQualifiedTypeName: com.hazelcast.query.Predicate
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.quorum.QuorumService
+      newFullyQualifiedTypeName: com.hazelcast.splitbrainprotection.SplitBrainProtectionService
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.quorum.QuorumEvent
+      newFullyQualifiedTypeName: com.hazelcast.splitbrainprotection.SplitBrainProtectionEvent
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.quorum.QuorumListener
+      newFullyQualifiedTypeName: com.hazelcast.splitbrainprotection.SplitBrainProtectionListener
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.quorum.QuorumType
+      newFullyQualifiedTypeName: com.hazelcast.splitbrainprotection.SplitBrainProtectionOn
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.quorum.Quorum
+      newFullyQualifiedTypeName: com.hazelcast.splitbrainprotection.SplitBrainProtection
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.quorum.QuorumException
+      newFullyQualifiedTypeName: com.hazelcast.splitbrainprotection.SplitBrainProtectionException
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.quorum.QuorumFunction
+      newFullyQualifiedTypeName: com.hazelcast.splitbrainprotection.SplitBrainProtectionFunction
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.config.QuorumConfig
+      newFullyQualifiedTypeName: com.hazelcast.config.SplitBrainProtectionConfig
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.config.QuorumListenerConfig
+      newFullyQualifiedTypeName: com.hazelcast.config.SplitBrainProtectionListenerConfig
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.config.QuorumConfigBuilder
+      newFullyQualifiedTypeName: com.hazelcast.config.SplitBrainProtectionConfigBuilder
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.config.ProbabilisticQuorumConfigBuilder
+      newFullyQualifiedTypeName: com.hazelcast.config.ProbabilisticSplitBrainProtectionConfigBuilder
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.config.RecentlyActiveQuorumConfigBuilder
+      newFullyQualifiedTypeName: com.hazelcast.config.RecentlyActiveSplitBrainProtectionConfigBuilder
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.map.merge.PutIfAbsentMapMergePolicy
+      newFullyQualifiedTypeName: com.hazelcast.spi.merge.PutIfAbsentMergePolicy
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.map.merge.HigherHitsMapMergePolicy
+      newFullyQualifiedTypeName: com.hazelcast.spi.merge.HigherHitsMergePolicy
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.map.merge.LatestUpdateMapMergePolicy
+      newFullyQualifiedTypeName: com.hazelcast.spi.merge.LatestUpdateMergePolicy
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.replicatedmap.merge.PutIfAbsentMapMergePolicy
+      newFullyQualifiedTypeName: com.hazelcast.spi.merge.PutIfAbsentMergePolicy
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.replicatedmap.merge.HigherHitsMapMergePolicy
+      newFullyQualifiedTypeName: com.hazelcast.spi.merge.HigherHitsMergePolicy
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.replicatedmap.merge.LatestUpdateMapMergePolicy
+      newFullyQualifiedTypeName: com.hazelcast.spi.merge.LatestUpdateMergePolicy
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.cache.merge.PassThroughCacheMergePolicy
+      newFullyQualifiedTypeName: com.hazelcast.spi.merge.PassThroughMergePolicy
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.cache.merge.PutIfAbsentCacheMergePolicy
+      newFullyQualifiedTypeName: com.hazelcast.spi.merge.PutIfAbsentMergePolicy
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.cache.merge.HigherHitsCacheMergePolicy
+      newFullyQualifiedTypeName: com.hazelcast.spi.merge.HigherHitsMergePolicy
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.cache.merge.LatestAccessCacheMergePolicy
+      newFullyQualifiedTypeName: com.hazelcast.spi.merge.LatestAccessMergePolicy
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.util.UuidUtil
+      newFullyQualifiedTypeName: com.hazelcast.internal.util.UuidUtil
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.util.JsonUtil
+      newFullyQualifiedTypeName: com.hazelcast.internal.util.JsonUtil
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.util.Preconditions
+      newFullyQualifiedTypeName: com.hazelcast.internal.util.Preconditions
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.util.ExceptionUtil
+      newFullyQualifiedTypeName: com.hazelcast.internal.util.ExceptionUtil
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.util.FutureUtil
+      newFullyQualifiedTypeName: com.hazelcast.internal.util.FutureUtil
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.util.StringUtil
+      newFullyQualifiedTypeName: com.hazelcast.internal.util.StringUtil
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.partition.InternalPartitionService
+      newFullyQualifiedTypeName: com.hazelcast.internal.partition.InternalPartitionService
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.partition.InternalPartition
+      newFullyQualifiedTypeName: com.hazelcast.internal.partition.InternalPartition
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.partition.MigrationEndpoint
+      newFullyQualifiedTypeName: com.hazelcast.internal.partition.MigrationEndpoint
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.query.impl.FalsePredicate
+      newFullyQualifiedTypeName: com.hazelcast.query.Predicate
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.core.ICompletableFuture
+      newFullyQualifiedTypeName: java.util.concurrent.CompletionStage
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.util.function.BiConsumer
+      newFullyQualifiedTypeName: java.util.function.BiConsumer
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.util.function.Consumer
+      newFullyQualifiedTypeName: java.util.function.Consumer
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.util.function.Function
+      newFullyQualifiedTypeName: java.util.function.Function
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.util.function.IntFunction
+      newFullyQualifiedTypeName: java.util.function.IntFunction
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.util.function.LongFunction
+      newFullyQualifiedTypeName: java.util.function.LongFunction
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.util.function.Predicate
+      newFullyQualifiedTypeName: java.util.function.Predicate
+      ignoreDefinition: true
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.hazelcast.util.function.Supplier
+      newFullyQualifiedTypeName: java.util.function.Supplier
+      ignoreDefinition: true
+  # The rest of `com.hazelcast.util` moved as it was, 87 of its 99 types
+  - org.openrewrite.java.ChangePackage:
+      oldPackageName: com.hazelcast.util
+      newPackageName: com.hazelcast.internal.util
+      recursive: true
