@@ -49,12 +49,12 @@ public final class AwsSdkV2Coordinates {
      * itself. Kinesis Client Library 1.x is deliberately absent: it pins SDK v1.
      */
     public static final List<String> NON_SDK_PACKAGES = unmodifiableList(Arrays.asList(
-            "com.amazonaws.services.lambda.runtime",
+            "com.amazonaws.encryptionsdk",
             "com.amazonaws.lambda",
-            "com.amazonaws.serverless",
             "com.amazonaws.secretsmanager.caching",
-            "com.amazonaws.xray",
-            "com.amazonaws.encryptionsdk"
+            "com.amazonaws.serverless",
+            "com.amazonaws.services.lambda.runtime",
+            "com.amazonaws.xray"
     ));
 
     /**
@@ -63,11 +63,11 @@ public final class AwsSdkV2Coordinates {
      * {@code com.amazonaws.encryptionsdk.kmssdkv2}.
      */
     public static final List<String> V1_BOUND_NON_SDK_PACKAGES = unmodifiableList(Arrays.asList(
-            "com.amazonaws.xray.handlers",
-            "com.amazonaws.encryptionsdk.kms.KmsMasterKeyProvider",
-            "com.amazonaws.encryptionsdk.kms.KmsMasterKey",
+            "com.amazonaws.encryptionsdk.kms.AwsKmsMrkAwareMasterKey",
             "com.amazonaws.encryptionsdk.kms.AwsKmsMrkAwareMasterKeyProvider",
-            "com.amazonaws.encryptionsdk.kms.AwsKmsMrkAwareMasterKey"
+            "com.amazonaws.encryptionsdk.kms.KmsMasterKey",
+            "com.amazonaws.encryptionsdk.kms.KmsMasterKeyProvider",
+            "com.amazonaws.xray.handlers"
     ));
 
     public static final List<String> KCL_V1_PACKAGES = unmodifiableList(Arrays.asList(
