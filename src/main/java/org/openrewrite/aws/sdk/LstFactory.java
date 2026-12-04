@@ -20,6 +20,8 @@ import org.openrewrite.java.JavaVisitor;
 import org.openrewrite.java.tree.*;
 import org.openrewrite.marker.Markers;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
 import static org.openrewrite.Tree.randomId;
@@ -54,29 +56,31 @@ final class LstFactory {
     }
 
     static boolean isReassigned(J.Block body, String name) {
-        boolean[] found = {false};
-        new JavaVisitor<Integer>() {
+        return new JavaVisitor<AtomicBoolean>() {
             @Override
-            public J visitAssignment(J.Assignment assignment, Integer p) {
-                found[0] |= isNamed(assignment.getVariable(), name);
-                return super.visitAssignment(assignment, p);
+            public J visitAssignment(J.Assignment assignment, AtomicBoolean found) {
+                if (isNamed(assignment.getVariable(), name)) {
+                    found.set(true);
+                }
+                return super.visitAssignment(assignment, found);
             }
 
             @Override
-            public J visitAssignmentOperation(J.AssignmentOperation assignOp, Integer p) {
-                found[0] |= isNamed(assignOp.getVariable(), name);
-                return super.visitAssignmentOperation(assignOp, p);
+            public J visitAssignmentOperation(J.AssignmentOperation assignOp, AtomicBoolean found) {
+                if (isNamed(assignOp.getVariable(), name)) {
+                    found.set(true);
+                }
+                return super.visitAssignmentOperation(assignOp, found);
             }
 
             @Override
-            public J visitUnary(J.Unary unary, Integer p) {
-                found[0] |= isNamed(unary.getExpression(), name) && unary.getOperator() != J.Unary.Type.Not &&
-                            unary.getOperator() != J.Unary.Type.Negative && unary.getOperator() != J.Unary.Type.Positive &&
-                            unary.getOperator() != J.Unary.Type.Complement;
-                return super.visitUnary(unary, p);
+            public J visitUnary(J.Unary unary, AtomicBoolean found) {
+                if (unary.getOperator().isModifying() && isNamed(unary.getExpression(), name)) {
+                    found.set(true);
+                }
+                return super.visitUnary(unary, found);
             }
-        }.visit(body, 0);
-        return found[0];
+        }.reduce(body, new AtomicBoolean()).get();
     }
 
     private static boolean isNamed(Expression e, String name) {
