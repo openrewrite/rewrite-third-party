@@ -55,6 +55,8 @@ final class LstFactory {
                 value == null ? emptyList() : singletonList(value));
     }
 
+    // By name rather than SemanticallyEqual: callers bail out when this is true, so a same-named shadowing variable or an
+    // assignment target without type attribution must count as reassigned
     static boolean isReassigned(J.Block body, String name) {
         return new JavaVisitor<AtomicBoolean>() {
             @Override
