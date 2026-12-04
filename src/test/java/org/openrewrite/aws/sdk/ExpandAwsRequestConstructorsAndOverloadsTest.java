@@ -137,6 +137,61 @@ class ExpandAwsRequestConstructorsAndOverloadsTest implements RewriteTest {
     }
 
     @Test
+    void parenthesizedConstructorJoinsItsWithers() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.amazonaws.services.sqs.model.ReceiveMessageRequest;
+              import com.amazonaws.services.sqs.model.SendMessageRequest;
+
+              class SqsProducer {
+                  SendMessageRequest send(String url, String body, String groupId) {
+                      return (new SendMessageRequest(url, body)).withMessageGroupId(groupId);
+                  }
+
+                  ReceiveMessageRequest receive(String url) {
+                      return ((new ReceiveMessageRequest())).withQueueUrl(url).withMaxNumberOfMessages(10);
+                  }
+              }
+              """,
+            """
+              import com.amazonaws.services.sqs.model.ReceiveMessageRequest;
+              import com.amazonaws.services.sqs.model.SendMessageRequest;
+
+              class SqsProducer {
+                  SendMessageRequest send(String url, String body, String groupId) {
+                      return new SendMessageRequest().withQueueUrl(url).withMessageBody(body).withMessageGroupId(groupId);
+                  }
+
+                  ReceiveMessageRequest receive(String url) {
+                      return new ReceiveMessageRequest().withQueueUrl(url).withMaxNumberOfMessages(10);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void parenthesizedNonAwsConstructorIsKept() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.amazonaws.services.sqs.model.SendMessageRequest;
+
+              class SqsProducer {
+                  SendMessageRequest send(String url) {
+                      return new SendMessageRequest().withQueueUrl((new StringBuilder(url)).append('/').toString());
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void asyncOverloadWithHandler() {
         rewriteRun(
           //language=java

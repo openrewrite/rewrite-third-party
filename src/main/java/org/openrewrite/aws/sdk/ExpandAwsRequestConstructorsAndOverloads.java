@@ -260,7 +260,7 @@ public class ExpandAwsRequestConstructorsAndOverloads extends Recipe {
         return JavaOnly.check(new UsesType<>("com.amazonaws.services..*", false), new JavaIsoVisitor<ExecutionContext>() {
             @Override
             public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
-                J.MethodInvocation m = super.visitMethodInvocation(method, ctx);
+                J.MethodInvocation m = unwrapConstructedSelect(super.visitMethodInvocation(method, ctx));
                 for (OverloadMatcher om : matchers) {
                     if (om.matcher.matches(m)) {
                         // A project's own override of the overload is project API, so calls to it must keep reaching it
@@ -318,6 +318,22 @@ public class ExpandAwsRequestConstructorsAndOverloads extends Recipe {
                 return expanded;
             }
         });
+    }
+
+    /**
+     * v2-migration only folds {@code withX} calls on a bare {@code new X()} into the builder, so {@code (new X()).withA(a).withB(b)}
+     * would leave all but the first outside it.
+     */
+    private static J.MethodInvocation unwrapConstructedSelect(J.MethodInvocation m) {
+        Expression select = m.getSelect();
+        if (!(select instanceof J.Parentheses) || !(select.unwrap() instanceof J.NewClass)) {
+            return m;
+        }
+        JavaType.FullyQualified type = TypeUtils.asFullyQualified(select.unwrap().getType());
+        if (type == null || !type.getFullyQualifiedName().startsWith("com.amazonaws.") || !type.getFullyQualifiedName().contains(".model.")) {
+            return m;
+        }
+        return m.withSelect(select.unwrap().withPrefix(select.getPrefix()));
     }
 
     private static boolean isUnknownConstructor(J.NewClass n) {
