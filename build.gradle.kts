@@ -31,6 +31,10 @@ repositories {
     }
 }
 
+tasks.named<JavaCompile>("compileJava") {
+    options.release = 17
+}
+
 val rewriteVersion = rewriteRecipe.rewriteVersion.get()
 dependencies {
     implementation(platform("org.openrewrite:rewrite-bom:$rewriteVersion"))
@@ -48,6 +52,7 @@ dependencies {
     // Required by the shaded quarkus-update-recipes, which is not resolved transitively
     runtimeOnly("org.openrewrite.recipe:rewrite-jackson:${rewriteVersion}")
     runtimeOnly("org.openrewrite.recipe:rewrite-quarkus:${rewriteVersion}")
+    runtimeOnly("org.hibernate.migration:hibernate-migration-recipes:latest.release")
 
     // Shaded into the fat jar below. Declared as `provided` (not `runtimeOnly`) so they are
     // published with `<scope>provided</scope>`: bundled here, but not re-resolved as a second
@@ -59,6 +64,11 @@ dependencies {
     "provided"("com.oracle.weblogic.rewrite:rewrite-weblogic:latest.release") { isTransitive = false }
 //    "provided"("io.liftwizard:liftwizard-rewrite:latest.release") { isTransitive = false }
     "provided"("io.quarkus:quarkus-update-recipes:latest.release") { isTransitive = false }
+    constraints {
+        "provided"("io.quarkus:quarkus-update-recipes:1.16.0") {
+            because("quarkus-consolidated.yml is generated from this release, which the proxy may not list as latest yet")
+        }
+    }
     "provided"("org.apache.camel.upgrade:camel-upgrade-recipes:latest.release") { isTransitive = false }
     "provided"("org.apache.wicket:wicket-migration:latest.release") { isTransitive = false }
     // Pinned to 4.x: axon-migration 5.x ships classes compiled for Java 21 (class file v65)
@@ -76,7 +86,6 @@ dependencies {
     testImplementation("org.openrewrite:rewrite-properties")
 
     testImplementation("tech.picnic.error-prone-support:error-prone-contrib:${rewriteVersion}:recipes")
-    testImplementation("org.junit-pioneer:junit-pioneer:latest.release")
     testImplementation("org.openrewrite.gradle.tooling:model:${rewriteVersion}")
 
     testRuntimeOnly("org.gradle:gradle-tooling-api:latest.release")
@@ -140,6 +149,7 @@ recipeDependencies {
     parserClasspath("software.amazon.awssdk:dynamodb:2.+")
     parserClasspath("software.amazon.awssdk:imds:2.+")
     parserClasspath("software.amazon.awssdk:kinesis:2.+")
+    parserClasspath("software.amazon.awssdk:kms:2.+")
     parserClasspath("software.amazon.awssdk:apache-client:2.+")
     parserClasspath("software.amazon.awssdk:auth:2.+")
     parserClasspath("software.amazon.awssdk:aws-core:2.+")
@@ -149,6 +159,7 @@ recipeDependencies {
     parserClasspath("software.amazon.awssdk:iam-policy-builder:2.+")
     parserClasspath("software.amazon.awssdk:identity-spi:2.+")
     parserClasspath("software.amazon.awssdk:netty-nio-client:2.+")
+    parserClasspath("software.amazon.awssdk:profiles:2.+")
     parserClasspath("software.amazon.awssdk:regions:2.+")
     parserClasspath("software.amazon.awssdk:s3:2.+")
     parserClasspath("software.amazon.awssdk:s3-transfer-manager:2.+")
@@ -160,6 +171,7 @@ recipeDependencies {
     parserClasspath("software.amazon.awssdk:utils:2.+")
     parserClasspath("software.amazon.kinesis:amazon-kinesis-client:2.7.+")
     parserClasspath("com.amazonaws:aws-xray-recorder-sdk-aws-sdk-v2:2.15.+")
+    parserClasspath("com.amazonaws:aws-encryption-sdk-java:2.4.+")
     // MongoDB Java driver 5.x types the MongoDB migration templates produce
     parserClasspath("org.mongodb:bson:5.+")
     parserClasspath("org.mongodb:mongodb-driver-core:5.+")
@@ -179,6 +191,7 @@ recipeDependencies {
     testParserClasspath("com.amazonaws:aws-java-sdk-kinesis:1.12.+")
     testParserClasspath("com.amazonaws:aws-java-sdk-ses:1.12.+")
     testParserClasspath("com.amazonaws:aws-java-sdk-sts:1.12.+")
+    testParserClasspath("com.amazonaws:aws-java-sdk-kms:1.12.+")
     testParserClasspath("com.amazonaws:aws-lambda-java-core:1.2.+")
     testParserClasspath("com.amazonaws:aws-lambda-java-events:2.2.+")
     testParserClasspath("com.amazonaws:aws-xray-recorder-sdk-aws-sdk:2.15.+")
@@ -233,6 +246,23 @@ tasks.withType<ShadowJar> {
     exclude("v1-v2-service-mapping-diffs.csv")
 }
 
+// Tests see the Quarkus update recipes where the shadow jar relocates them, so they load like they do for consumers
+val relocatedQuarkusUpdates = tasks.register<Sync>("relocatedQuarkusUpdates") {
+    from({
+        configurations.getByName("compileClasspath")
+            .filter { it.name.startsWith("quarkus-update-recipes-") }
+            .map { zipTree(it) }
+    }) {
+        include("quarkus-updates/**")
+        eachFile { path = path.replaceFirst("quarkus-updates/", "META-INF/rewrite/") }
+        includeEmptyDirs = false
+    }
+    into(layout.buildDirectory.dir("relocated-quarkus-updates"))
+}
+sourceSets.test {
+    runtimeClasspath += files(relocatedQuarkusUpdates)
+}
+
 tasks {
     val generateQuarkusAggregation = register<JavaExec>("generateQuarkusAggregation") {
         group = "generate"
@@ -253,20 +283,20 @@ tasks {
         args("src/main/resources/META-INF/rewrite/picnic.yml")
         finalizedBy("licenseFormat")
     }
-    // The generated recipes are not shipped from here, but copied into rewrite-migrate-java
+    // The generated recipes are not shipped from here, but copied into rewrite-migrate-java and rewrite-logging-frameworks
     val inlineMethodsOutputDir = "build/generated/META-INF/rewrite"
     val generateInlineGuavaMethods = register<JavaExec>("generateInlineGuavaMethods") {
         group = "generate"
         description = "Generate `InlineMethodCalls` recipes for `@InlineMe` methods in Guava."
         mainClass = "org.openrewrite.java.internal.parser.InlineMethodCallsRecipeGenerator"
         classpath = sourceSets.getByName("test").runtimeClasspath
-        args("guava", inlineMethodsOutputDir)
+        args("guava", "$inlineMethodsOutputDir/inline-guava-33-methods.yml")
     }
     val generateInlineLog4jMethods = register<JavaExec>("generateInlineLog4jMethods") {
         group = "generate"
         description = "Generate `InlineMethodCalls` recipes for `@InlineMe` methods in Log4j API."
         mainClass = "org.openrewrite.java.internal.parser.InlineMethodCallsRecipeGenerator"
         classpath = sourceSets.getByName("test").runtimeClasspath
-        args("log4j-api", inlineMethodsOutputDir)
+        args("log4j-api", "$inlineMethodsOutputDir/inline-log4j-api-methods.yml")
     }
 }

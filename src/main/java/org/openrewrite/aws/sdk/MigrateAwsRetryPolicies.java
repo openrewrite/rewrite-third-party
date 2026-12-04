@@ -323,7 +323,7 @@ public class MigrateAwsRetryPolicies extends Recipe {
             JavaType.FullyQualified fq = TypeUtils.asFullyQualified(paramTypes.get(i));
             String key = fq != null ? fq.getFullyQualifiedName() : String.valueOf(paramTypes.get(i));
             String accessor = PARAMETER_ACCESSORS.get(key);
-            if (accessor == null || isReassigned(md.getBody(), paramNames.get(i))) {
+            if (accessor == null || LstFactory.isReassigned(md.getBody(), paramNames.get(i))) {
                 return null;
             }
             accessors.put(paramNames.get(i), accessor);
@@ -358,27 +358,6 @@ public class MigrateAwsRetryPolicies extends Recipe {
         JavaType.FullyQualified contextType = JavaType.ShallowClass.build(V2_CONTEXT);
         return new J.Identifier(randomId(), Space.EMPTY, Markers.EMPTY, emptyList(), "context", contextType,
                 new JavaType.Variable(null, 0, "context", null, contextType, emptyList()));
-    }
-
-    private static boolean isReassigned(J.Block body, String name) {
-        boolean[] found = {false};
-        new JavaVisitor<Integer>() {
-            @Override
-            public J visitAssignment(J.Assignment assignment, Integer p) {
-                found[0] |= assignment.getVariable() instanceof J.Identifier &&
-                            name.equals(((J.Identifier) assignment.getVariable()).getSimpleName());
-                return super.visitAssignment(assignment, p);
-            }
-
-            @Override
-            public J visitUnary(J.Unary unary, Integer p) {
-                found[0] |= unary.getExpression() instanceof J.Identifier && name.equals(((J.Identifier) unary.getExpression()).getSimpleName()) &&
-                            unary.getOperator() != J.Unary.Type.Not && unary.getOperator() != J.Unary.Type.Negative &&
-                            unary.getOperator() != J.Unary.Type.Positive && unary.getOperator() != J.Unary.Type.Complement;
-                return super.visitUnary(unary, p);
-            }
-        }.visit(body, 0);
-        return found[0];
     }
 
     /**

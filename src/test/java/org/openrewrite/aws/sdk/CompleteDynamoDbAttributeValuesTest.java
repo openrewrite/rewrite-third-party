@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
 import org.openrewrite.java.JavaParser;
+import org.openrewrite.test.RecipeQualityValidation;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 import org.openrewrite.test.TypeValidation;
@@ -33,7 +34,7 @@ class CompleteDynamoDbAttributeValuesTest implements RewriteTest {
           .parser(JavaParser.fromJavaVersion()
             .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-dynamodb"))
           // v2-migration's output is attributed against v1 types, without the v2 SDK on the classpath
-          .afterTypeValidationOptions(TypeValidation.none());
+          .recipeQualityValidation(RecipeQualityValidation.builder().types(TypeValidation.none()).build());
     }
 
     @DocumentExample

@@ -41,6 +41,8 @@ public class MigrateAwsClientBuildersToV2 extends ScanningRecipe<Set<String>> {
             "netty-nio-client", "regions", "s3-2", "sdk-core", "utils"};
     private static final Pattern UNFOLDED_CLIENT_SETTING = Pattern.compile("(with|set)(MaxErrorRetry|Proxy(Host|Port|Username|Password))");
     private static final String V1_CLIENT_BASE = "com.amazonaws.AmazonWebServiceClient";
+    private static final MethodMatcher BUILDER_GETTER = new MethodMatcher("com.amazonaws.client.builder.AwsClientBuilder get*()", true);
+    private static final MethodMatcher BUILDER_FLAG_GETTER = new MethodMatcher("com.amazonaws.client.builder.AwsClientBuilder is*()", true);
 
     @Getter
     String displayName = "Migrate AWS SDK v1 client builders that v2-migration cannot convert";
@@ -50,7 +52,8 @@ public class MigrateAwsClientBuildersToV2 extends ScanningRecipe<Set<String>> {
             "`software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2` cannot do: `withEndpointConfiguration`, path-style access, " +
             "a `ClientConfiguration` with retries or a proxy, `RequestHandler2`s, or a legacy client constructor with arguments. " +
             "`RequestHandler2` subclasses that only edit the request become `ExecutionInterceptor`s. Other chains are left for " +
-            "v2-migration, so this must run before it. Sites that cannot be converted are marked.";
+            "v2-migration, so this must run before it. Sites that cannot be converted are marked, as are reads of a builder's " +
+            "settings such as `getRegion()`, which v2 builders do not have.";
 
     @Override
     public Set<String> getInitialValue(ExecutionContext ctx) {
@@ -104,6 +107,9 @@ public class MigrateAwsClientBuildersToV2 extends ScanningRecipe<Set<String>> {
             @Override
             public J visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
                 J.MethodInvocation m = (J.MethodInvocation) super.visitMethodInvocation(method, ctx);
+                if (BUILDER_GETTER.matches(m) || BUILDER_FLAG_GETTER.matches(m)) {
+                    return SearchResult.found(m, "v2 client builders have no getters: keep the value set on the builder in a variable and read that");
+                }
                 if (isChainElement(m) && !extendsChain(m)) {
                     return apply(m, parseChain(m, getCursor(), convertibleHandlers, false), ctx);
                 }

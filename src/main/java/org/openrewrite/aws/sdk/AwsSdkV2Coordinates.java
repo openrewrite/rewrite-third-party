@@ -26,7 +26,6 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
-import static java.util.Collections.singletonList;
 import static java.util.Collections.unmodifiableList;
 
 /**
@@ -50,19 +49,26 @@ public final class AwsSdkV2Coordinates {
      * itself. Kinesis Client Library 1.x is deliberately absent: it pins SDK v1.
      */
     public static final List<String> NON_SDK_PACKAGES = unmodifiableList(Arrays.asList(
-            "com.amazonaws.services.lambda.runtime",
+            "com.amazonaws.encryptionsdk",
             "com.amazonaws.lambda",
-            "com.amazonaws.serverless",
             "com.amazonaws.secretsmanager.caching",
+            "com.amazonaws.serverless",
+            "com.amazonaws.services.lambda.runtime",
             "com.amazonaws.xray"
     ));
 
     /**
-     * X-Ray packages that do instrument SDK v1 and so are remnants even though X-Ray itself is not.
+     * Packages and types of those libraries that are built on SDK v1, and so are remnants even though the library itself
+     * is not: X-Ray's SDK v1 instrumentation and the Encryption SDK's KMS master keys, which have SDK v2 counterparts in
+     * {@code com.amazonaws.encryptionsdk.kmssdkv2}.
      */
-    public static final List<String> V1_BOUND_NON_SDK_PACKAGES = singletonList(
+    public static final List<String> V1_BOUND_NON_SDK_PACKAGES = unmodifiableList(Arrays.asList(
+            "com.amazonaws.encryptionsdk.kms.AwsKmsMrkAwareMasterKey",
+            "com.amazonaws.encryptionsdk.kms.AwsKmsMrkAwareMasterKeyProvider",
+            "com.amazonaws.encryptionsdk.kms.KmsMasterKey",
+            "com.amazonaws.encryptionsdk.kms.KmsMasterKeyProvider",
             "com.amazonaws.xray.handlers"
-    );
+    ));
 
     public static final List<String> KCL_V1_PACKAGES = unmodifiableList(Arrays.asList(
             "com.amazonaws.services.kinesis.clientlibrary",
@@ -121,10 +127,8 @@ public final class AwsSdkV2Coordinates {
         if (!fqn.startsWith("com.amazonaws.")) {
             return false;
         }
-        for (String p : V1_BOUND_NON_SDK_PACKAGES) {
-            if (inPackage(fqn, p)) {
-                return true;
-            }
+        if (isV1Bound(fqn)) {
+            return true;
         }
         for (String p : NON_SDK_PACKAGES) {
             if (inPackage(fqn, p)) {
@@ -145,8 +149,16 @@ public final class AwsSdkV2Coordinates {
         String rest = name.substring("com.amazonaws.".length());
         int dot = rest.indexOf('.');
         String first = dot < 0 ? rest : rest.substring(0, dot);
-        // isV1SdkType has already admitted only the v1-bound part of X-Ray
-        return Character.isUpperCase(first.charAt(0)) || V1_SDK_ROOT_PACKAGES.contains(first) || "xray".equals(first);
+        return Character.isUpperCase(first.charAt(0)) || V1_SDK_ROOT_PACKAGES.contains(first) || isV1Bound(name);
+    }
+
+    private static boolean isV1Bound(String fqn) {
+        for (String p : V1_BOUND_NON_SDK_PACKAGES) {
+            if (inPackage(fqn, p)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static boolean isKclV1Type(String fqn) {
@@ -177,6 +189,9 @@ public final class AwsSdkV2Coordinates {
             String service = dot < 0 ? rest : rest.substring(0, dot);
             return isKnownV2Artifact(service) ? service : null;
         }
+        if (inPackage(fqn, "com.amazonaws.encryptionsdk")) {
+            return "kms";
+        }
         if (inPackage(fqn, "com.amazonaws.auth")) {
             return "auth";
         }
@@ -205,7 +220,7 @@ public final class AwsSdkV2Coordinates {
     }
 
     static boolean inPackage(String fqn, String pkg) {
-        return fqn.equals(pkg) || fqn.startsWith(pkg + ".");
+        return fqn.equals(pkg) || fqn.startsWith(pkg + ".") || fqn.startsWith(pkg + "$");
     }
 
     private static Mapping mapping() {
