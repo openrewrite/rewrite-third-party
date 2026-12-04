@@ -17,7 +17,6 @@ package org.openrewrite.aws.sdk;
 
 import lombok.Getter;
 import org.jspecify.annotations.Nullable;
-import org.openrewrite.Cursor;
 import org.openrewrite.ExecutionContext;
 import org.openrewrite.Preconditions;
 import org.openrewrite.Recipe;
@@ -32,7 +31,6 @@ import org.openrewrite.java.search.UsesMethod;
 import org.openrewrite.java.search.UsesType;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
-import org.openrewrite.java.tree.JavaCoordinates;
 import org.openrewrite.java.tree.Statement;
 import org.openrewrite.java.tree.TypeUtils;
 
@@ -88,20 +86,17 @@ public class MigrateAwsProfilesConfigFile extends Recipe {
                 }
                 J.NewClass n = (J.NewClass) j;
                 if (CONFIG_FILE_PATH.matches(n)) {
-                    return supplier("Paths.get(#{any(String)})", getCursor(), n.getCoordinates().replace(), n.getArguments().get(0), ctx);
+                    return template(supplier("Paths.get(#{any(String)})"), n, ctx, n.getArguments().get(0));
                 }
                 if (CONFIG_FILE_FILE.matches(n)) {
-                    return supplier("#{any(java.io.File)}.toPath()", getCursor(), n.getCoordinates().replace(), n.getArguments().get(0), ctx);
+                    return template(supplier("#{any(java.io.File)}.toPath()"), n, ctx, n.getArguments().get(0));
                 }
-                boolean fromPath = PROVIDER_WITH_PATH.matches(n);
-                if (fromPath) {
-                    // v1 reads the path through a ProfilesConfigFile, as if it were passed one
-                    n = n.withArguments(ListUtils.mapFirst(n.getArguments(), path -> (Expression) supplier("Paths.get(#{any(String)})",
-                            new Cursor(getCursor(), path), path.getCoordinates().replace(), path, ctx)));
-                }
-                if (fromPath || PROVIDER_WITH_FILE.matches(n)) {
+                // v1 reads the path through a ProfilesConfigFile, as if it were passed one
+                String profileFile = PROVIDER_WITH_PATH.matches(n) ? supplier("Paths.get(#{any(String)})") :
+                        PROVIDER_WITH_FILE.matches(n) ? "#{any(" + V2_SUPPLIER + ")}" : null;
+                if (profileFile != null) {
                     // A null file means the default profiles file in v2's builder too
-                    return template("ProfileCredentialsProvider.builder().profileFile(#{any(" + V2_SUPPLIER + ")})" +
+                    return template("ProfileCredentialsProvider.builder().profileFile(" + profileFile + ")" +
                                     ".profileName(#{any(String)}).build()", n, ctx,
                             n.getArguments().get(0), n.getArguments().get(1));
                 }
@@ -129,24 +124,19 @@ public class MigrateAwsProfilesConfigFile extends Recipe {
                 return b.withStatements(ListUtils.filter(b.getStatements(), s -> !isRefresh(s)));
             }
 
-            private J supplier(String path, Cursor cursor, JavaCoordinates coordinates, Expression pathArgument, ExecutionContext ctx) {
+            private String supplier(String path) {
                 maybeAddImport(V2_SUPPLIER);
                 maybeAddImport(V2_PROFILE_FILE);
                 maybeAddImport("java.nio.file.Paths");
-                return template("ProfileFileSupplier.reloadWhenModified(" + path + ", ProfileFile.Type.CREDENTIALS)", cursor,
-                        coordinates, ctx, pathArgument);
+                return "ProfileFileSupplier.reloadWhenModified(" + path + ", ProfileFile.Type.CREDENTIALS)";
             }
 
             private J template(String code, J.NewClass n, ExecutionContext ctx, Object... args) {
-                return template(code, getCursor(), n.getCoordinates().replace(), ctx, args);
-            }
-
-            private J template(String code, Cursor cursor, JavaCoordinates coordinates, ExecutionContext ctx, Object... args) {
                 return JavaTemplate.builder(code)
                         .imports(V2_SUPPLIER, V2_PROFILE_FILE, V2_PROVIDER, "java.nio.file.Paths")
                         .javaParser(AwsV2Parser.parser(ctx, "profiles-2"))
                         .build()
-                        .apply(cursor, coordinates, args);
+                        .apply(getCursor(), n.getCoordinates().replace(), args);
             }
         });
     }
