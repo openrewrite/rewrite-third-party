@@ -230,4 +230,43 @@ class MigrateAwsSdkV1BoundLibrariesTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void encryptionSdkKmsMasterKeyProviderMovesToKmsSdkV2() {
+        rewriteRun(
+          spec -> spec.parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
+            "aws-java-sdk-core", "aws-java-sdk-kms", "aws-encryption-sdk-java")),
+          mavenProject("app",
+            //language=java
+            srcMainJava(
+              java(
+                """
+                  import com.amazonaws.encryptionsdk.kms.KmsMasterKeyProvider;
+
+                  class Encryption {
+                      KmsMasterKeyProvider keyProvider(String keyArn) {
+                          return KmsMasterKeyProvider.builder().withDefaultRegion("us-east-1").buildStrict(keyArn);
+                      }
+                  }
+                  """,
+                """
+                  import com.amazonaws.encryptionsdk.kmssdkv2.KmsMasterKeyProvider;
+                  import software.amazon.awssdk.regions.Region;
+
+                  class Encryption {
+                      KmsMasterKeyProvider keyProvider(String keyArn) {
+                          return KmsMasterKeyProvider.builder().defaultRegion(Region.of("us-east-1")).buildStrict(keyArn);
+                      }
+                  }
+                  """
+              )
+            ),
+            pomXml(
+              pom(dep("com.amazonaws", "aws-encryption-sdk-java", "2.4.1")),
+              spec -> spec.after(actual -> assertThat(actual).containsPattern(Pattern.compile(
+                         "<groupId>software.amazon.awssdk</groupId>\\s*<artifactId>kms</artifactId>\\s*<version>2\\.\\d+\\.\\d+</version>")).actual())
+            )
+          )
+        );
+    }
 }

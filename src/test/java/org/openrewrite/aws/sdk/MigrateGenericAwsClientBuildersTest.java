@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
 import org.openrewrite.java.JavaParser;
+import org.openrewrite.test.RecipeQualityValidation;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 import org.openrewrite.test.TypeValidation;
@@ -145,7 +146,7 @@ class MigrateGenericAwsClientBuildersTest implements RewriteTest {
           spec -> spec.recipes(new MigrateGenericAwsClientBuilders(), new MigrateAwsClientBuildersToV2(),
               AwsTestRecipes.fromResources("org.openrewrite.aws.sdk.AwsSdkJavaV1ToV2Safe"))
             // AWS's v2-migration leaves the types it adds untyped
-            .afterTypeValidationOptions(TypeValidation.none()),
+            .recipeQualityValidation(RecipeQualityValidation.builder().types(TypeValidation.none()).build()),
           //language=java
           java(
             """

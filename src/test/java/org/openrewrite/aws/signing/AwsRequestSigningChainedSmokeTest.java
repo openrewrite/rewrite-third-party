@@ -17,6 +17,7 @@ package org.openrewrite.aws.signing;
 
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
+import org.openrewrite.test.RecipeQualityValidation;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 import org.openrewrite.test.TypeValidation;
@@ -32,7 +33,7 @@ class AwsRequestSigningChainedSmokeTest implements RewriteTest {
             "software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2")
           .parser(InterceptorStubs.java())
           // AWS's v2-migration leaves some credential types it introduces untyped
-          .afterTypeValidationOptions(TypeValidation.none());
+          .recipeQualityValidation(RecipeQualityValidation.builder().types(TypeValidation.none()).build());
     }
 
     @DocumentExample

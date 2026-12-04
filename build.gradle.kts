@@ -149,6 +149,7 @@ recipeDependencies {
     parserClasspath("software.amazon.awssdk:dynamodb:2.+")
     parserClasspath("software.amazon.awssdk:imds:2.+")
     parserClasspath("software.amazon.awssdk:kinesis:2.+")
+    parserClasspath("software.amazon.awssdk:kms:2.+")
     parserClasspath("software.amazon.awssdk:apache-client:2.+")
     parserClasspath("software.amazon.awssdk:auth:2.+")
     parserClasspath("software.amazon.awssdk:aws-core:2.+")
@@ -158,6 +159,7 @@ recipeDependencies {
     parserClasspath("software.amazon.awssdk:iam-policy-builder:2.+")
     parserClasspath("software.amazon.awssdk:identity-spi:2.+")
     parserClasspath("software.amazon.awssdk:netty-nio-client:2.+")
+    parserClasspath("software.amazon.awssdk:profiles:2.+")
     parserClasspath("software.amazon.awssdk:regions:2.+")
     parserClasspath("software.amazon.awssdk:s3:2.+")
     parserClasspath("software.amazon.awssdk:s3-transfer-manager:2.+")
@@ -169,6 +171,7 @@ recipeDependencies {
     parserClasspath("software.amazon.awssdk:utils:2.+")
     parserClasspath("software.amazon.kinesis:amazon-kinesis-client:2.7.+")
     parserClasspath("com.amazonaws:aws-xray-recorder-sdk-aws-sdk-v2:2.15.+")
+    parserClasspath("com.amazonaws:aws-encryption-sdk-java:2.4.+")
     testParserClasspath("com.amazonaws:aws-java-sdk-core:1.12.+")
     testParserClasspath("com.amazonaws:aws-java-sdk-sqs:1.12.+")
     testParserClasspath("com.amazonaws:aws-java-sdk-sns:1.12.+")
@@ -182,6 +185,7 @@ recipeDependencies {
     testParserClasspath("com.amazonaws:aws-java-sdk-kinesis:1.12.+")
     testParserClasspath("com.amazonaws:aws-java-sdk-ses:1.12.+")
     testParserClasspath("com.amazonaws:aws-java-sdk-sts:1.12.+")
+    testParserClasspath("com.amazonaws:aws-java-sdk-kms:1.12.+")
     testParserClasspath("com.amazonaws:aws-lambda-java-core:1.2.+")
     testParserClasspath("com.amazonaws:aws-lambda-java-events:2.2.+")
     testParserClasspath("com.amazonaws:aws-xray-recorder-sdk-aws-sdk:2.15.+")
@@ -279,20 +283,20 @@ tasks {
         args("src/main/resources/META-INF/rewrite/picnic.yml")
         finalizedBy("licenseFormat")
     }
-    // The generated recipes are not shipped from here, but copied into rewrite-migrate-java
+    // The generated recipes are not shipped from here, but copied into rewrite-migrate-java and rewrite-logging-frameworks
     val inlineMethodsOutputDir = "build/generated/META-INF/rewrite"
     val generateInlineGuavaMethods = register<JavaExec>("generateInlineGuavaMethods") {
         group = "generate"
         description = "Generate `InlineMethodCalls` recipes for `@InlineMe` methods in Guava."
         mainClass = "org.openrewrite.java.internal.parser.InlineMethodCallsRecipeGenerator"
         classpath = sourceSets.getByName("test").runtimeClasspath
-        args("guava", inlineMethodsOutputDir)
+        args("guava", "$inlineMethodsOutputDir/inline-guava-33-methods.yml")
     }
     val generateInlineLog4jMethods = register<JavaExec>("generateInlineLog4jMethods") {
         group = "generate"
         description = "Generate `InlineMethodCalls` recipes for `@InlineMe` methods in Log4j API."
         mainClass = "org.openrewrite.java.internal.parser.InlineMethodCallsRecipeGenerator"
         classpath = sourceSets.getByName("test").runtimeClasspath
-        args("log4j-api", inlineMethodsOutputDir)
+        args("log4j-api", "$inlineMethodsOutputDir/inline-log4j-api-methods.yml")
     }
 }

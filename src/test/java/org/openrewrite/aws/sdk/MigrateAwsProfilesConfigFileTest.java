@@ -30,9 +30,7 @@ class MigrateAwsProfilesConfigFileTest implements RewriteTest {
     public void defaults(RecipeSpec spec) {
         spec.recipe(new MigrateAwsProfilesConfigFile())
           .parser(JavaParser.fromJavaVersion()
-            .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core"))
-          // The v2 profiles module is attributed from stubs in the recipe
-          .typeValidationOptions(org.openrewrite.test.TypeValidation.none());
+            .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core"));
     }
 
     @DocumentExample
@@ -85,6 +83,47 @@ class MigrateAwsProfilesConfigFileTest implements RewriteTest {
 
                   private ProfileFileSupplier configFile() {
                       return configFile != null ? ProfileFileSupplier.reloadWhenModified(Paths.get(configFile), ProfileFile.Type.CREDENTIALS) : null;
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void profileCredentialsFromProfileNameAndPath() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.amazonaws.auth.AWSCredentialsProvider;
+              import com.amazonaws.auth.profile.ProfileCredentialsProvider;
+
+              class Credentials {
+                  AWSCredentialsProvider named(String profileName) {
+                      return new ProfileCredentialsProvider(profileName);
+                  }
+
+                  AWSCredentialsProvider fromFile(String path, String profileName) {
+                      return new ProfileCredentialsProvider(path, profileName);
+                  }
+              }
+              """,
+            """
+              import com.amazonaws.auth.AWSCredentialsProvider;
+              import software.amazon.awssdk.auth.credentials.ProfileCredentialsProvider;
+              import software.amazon.awssdk.profiles.ProfileFile;
+              import software.amazon.awssdk.profiles.ProfileFileSupplier;
+
+              import java.nio.file.Paths;
+
+              class Credentials {
+                  AWSCredentialsProvider named(String profileName) {
+                      return ProfileCredentialsProvider.create(profileName);
+                  }
+
+                  AWSCredentialsProvider fromFile(String path, String profileName) {
+                      return ProfileCredentialsProvider.builder().profileFile(ProfileFileSupplier.reloadWhenModified(Paths.get(path), ProfileFile.Type.CREDENTIALS)).profileName(profileName).build();
                   }
               }
               """

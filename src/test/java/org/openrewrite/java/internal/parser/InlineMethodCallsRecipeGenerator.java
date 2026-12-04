@@ -44,13 +44,13 @@ public class InlineMethodCallsRecipeGenerator {
 
     public static void main(String[] args) {
         if (args.length < 2) {
-            System.err.println("Usage: InlineMethodCallsRecipeGenerator <artifactId> <outputDirectory>");
+            System.err.println("Usage: InlineMethodCallsRecipeGenerator <artifactId> <outputFile>");
             System.exit(1);
         }
         generate(args[0], Path.of(args[1]));
     }
 
-    static void generate(String artifactId, Path outputDirectory) {
+    static void generate(String artifactId, Path outputFile) {
         List<InlineMeMethod> inlineMethods = new ArrayList<>();
 
         TypeTable.Reader reader = new TypeTable.Reader(new InMemoryExecutionContext());
@@ -74,7 +74,7 @@ public class InlineMethodCallsRecipeGenerator {
                 throw new IllegalStateException("No `@InlineMe` annotated methods found for " + artifactId +
                   "; is it listed as a `parserClasspath` or `testParserClasspath` dependency, and is the type table up to date?");
             }
-            generateYamlRecipes(inlineMethods, outputDirectory);
+            generateYamlRecipes(inlineMethods, outputFile);
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
@@ -298,14 +298,13 @@ public class InlineMethodCallsRecipeGenerator {
         };
     }
 
-    private static void generateYamlRecipes(List<InlineMeMethod> methods, Path outputDirectory) throws IOException {
+    private static void generateYamlRecipes(List<InlineMeMethod> methods, Path outputFile) throws IOException {
         InlineMeMethod firstMethod = methods.getFirst();
         TypeTable.GroupArtifactVersion gav = firstMethod.gav();
         String moduleName = Arrays.stream(gav.getArtifactId().split("-"))
           .map(StringUtils::capitalize)
           .collect(joining());
-        Path outputPath = outputDirectory.resolve("inline-%s-methods.yml".formatted(firstMethod.classpathResource));
-        Files.createDirectories(outputDirectory);
+        Files.createDirectories(outputFile.toAbsolutePath().getParent());
 
         StringBuilder yaml = new StringBuilder();
         yaml.append("#\n");
@@ -322,6 +321,8 @@ public class InlineMethodCallsRecipeGenerator {
         yaml.append("description: >-\n");
         yaml.append("  Automatically generated recipes to inline method calls based on `@InlineMe` annotations\n");
         yaml.append("  discovered in the type table.\n");
+        yaml.append("preconditions:\n");
+        yaml.append("  - org.openrewrite.Singleton\n");
         yaml.append("recipeList:\n");
 
         methods.sort(comparing(InlineMeMethod::methodPattern));
@@ -348,8 +349,8 @@ public class InlineMethodCallsRecipeGenerator {
             yaml.append("        - '").append(escapeYaml(method.classpathResource)).append("'\n");
         }
 
-        Files.writeString(outputPath, yaml);
-        IO.println("Generated " + methods.size() + " inline recipes to " + outputPath);
+        Files.writeString(outputFile, yaml);
+        IO.println("Generated " + methods.size() + " inline recipes to " + outputFile);
     }
 
     private static String escapeYaml(String value) {
