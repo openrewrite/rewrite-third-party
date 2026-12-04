@@ -674,4 +674,31 @@ class MigrateAwsClientBuildersToV2Test implements RewriteTest {
             );
         }
     }
+
+    @Test
+    void builderGetterIsMarked() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.amazonaws.services.s3.AmazonS3ClientBuilder;
+
+              class Regions {
+                  String region(AmazonS3ClientBuilder builder) {
+                      return builder.getRegion();
+                  }
+              }
+              """,
+            """
+              import com.amazonaws.services.s3.AmazonS3ClientBuilder;
+
+              class Regions {
+                  String region(AmazonS3ClientBuilder builder) {
+                      return /*~~(v2 client builders have no getters: keep the value set on the builder in a variable and read that)~~>*/builder.getRegion();
+                  }
+              }
+              """
+          )
+        );
+    }
 }

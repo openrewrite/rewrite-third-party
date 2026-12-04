@@ -43,13 +43,32 @@ public class CompleteS3ObjectMigration extends Recipe {
             "responses, transfers and ACLs to names v2 does not have. `waitForCompletion()` on a transfer becomes " +
             "`completionFuture().join()` and `isDone()` becomes `completionFuture().isDone()`, `ratioTransferred()` standing for v1's " +
             "percentage becomes one again, v2-migration's note on an `eTag()` whose quotes it already strips is dropped, `userMetadata()` on a response becomes `metadata()`, `Download.getObjectMetadata()` reads the " +
-            "completed download's response, `grantsAsList()` and `Grantee.identifier()` become `grants()` and `id()`, grants added to " +
+            "completed download's response, `grantsAsList()` and `Grantee.identifier()` become `grants()` and `id()`, `objectSummaries()` on a listing becomes " +
+            "`contents()`, a local `HeadObjectResponse` holding a `getObject` response becomes a `GetObjectResponse`, grants added to " +
             "an `AccessControlPolicy` rebuild it, a grantee built from a v1 `CanonicalGrantee` gets its `CANONICAL_USER` type, `setObjectTagging` becomes `putObjectTagging`, and `setBucketAcl`/`setObjectAcl` become `putBucketAcl`/`putObjectAcl`.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
         return Preconditions.check(Preconditions.or(new UsesType<>(V2_MODEL + "*", true), new UsesType<>("software.amazon.awssdk.transfer.s3..*", true)),
                 new JavaVisitor<ExecutionContext>() {
+
+                    @Override
+                    public J visitVariableDeclarations(J.VariableDeclarations multiVariable, ExecutionContext ctx) {
+                        J.VariableDeclarations v = (J.VariableDeclarations) super.visitVariableDeclarations(multiVariable, ctx);
+                        // v2-migration types v1's ObjectMetadata as HeadObjectResponse, also where it holds a GET's response
+                        if (!(v.getTypeExpression() instanceof J.Identifier) ||
+                            !TypeUtils.isOfClassType(v.getType(), V2_MODEL + "HeadObjectResponse") ||
+                            !v.getVariables().stream().allMatch(var -> isGetObjectResponse(var.getInitializer()))) {
+                            return v;
+                        }
+                        JavaType.ShallowClass getObjectResponse = JavaType.ShallowClass.build(V2_MODEL + "GetObjectResponse");
+                        maybeRemoveImport(V2_MODEL + "HeadObjectResponse");
+                        maybeAddImport(V2_MODEL + "GetObjectResponse");
+                        return v.withTypeExpression(((J.Identifier) v.getTypeExpression())
+                                        .withSimpleName("GetObjectResponse").withType(getObjectResponse))
+                                .withVariables(ListUtils.map(v.getVariables(), var -> var.withType(getObjectResponse)
+                                        .withName(var.getName().withType(getObjectResponse))));
+                    }
 
                     @Override
                     public J visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
@@ -117,6 +136,10 @@ public class CompleteS3ObjectMigration extends Recipe {
                         if (noArgs && "userMetadata".equals(name) &&
                             (fqn.equals(V2_MODEL + "GetObjectResponse") || fqn.equals(V2_MODEL + "HeadObjectResponse"))) {
                             return rename(m, "metadata");
+                        }
+                        if (noArgs && "objectSummaries".equals(name) &&
+                            (fqn.equals(V2_MODEL + "ListObjectsResponse") || fqn.equals(V2_MODEL + "ListObjectsV2Response"))) {
+                            return rename(m, "contents");
                         }
                         if (noArgs && "grantsAsList".equals(name) && fqn.equals(V2_MODEL + "AccessControlPolicy")) {
                             return rename(m, "grants");
@@ -220,6 +243,16 @@ public class CompleteS3ObjectMigration extends Recipe {
         J.MethodInvocation builder = (J.MethodInvocation) select;
         return "builder".equals(builder.getSimpleName()) && builder.getSelect() != null &&
                TypeUtils.isOfClassType(builder.getSelect().getType(), V2_MODEL + "Grantee");
+    }
+
+    private static boolean isGetObjectResponse(@Nullable Expression initializer) {
+        if (!(initializer instanceof J.MethodInvocation)) {
+            return false;
+        }
+        J.MethodInvocation m = (J.MethodInvocation) initializer;
+        return m.getMethodType() != null &&
+               TypeUtils.isOfClassType(m.getMethodType().getDeclaringType(), "software.amazon.awssdk.core.ResponseInputStream") &&
+               TypeUtils.isOfClassType(m.getMethodType().getReturnType(), V2_MODEL + "GetObjectResponse");
     }
 
     private static J.MethodInvocation rename(J.MethodInvocation m, String name) {

@@ -91,4 +91,45 @@ class MigrateAwsProfilesConfigFileTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void profileCredentialsFromProfileNameAndPath() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.amazonaws.auth.AWSCredentialsProvider;
+              import com.amazonaws.auth.profile.ProfileCredentialsProvider;
+
+              class Credentials {
+                  AWSCredentialsProvider named(String profileName) {
+                      return new ProfileCredentialsProvider(profileName);
+                  }
+
+                  AWSCredentialsProvider fromFile(String path, String profileName) {
+                      return new ProfileCredentialsProvider(path, profileName);
+                  }
+              }
+              """,
+            """
+              import com.amazonaws.auth.AWSCredentialsProvider;
+              import software.amazon.awssdk.auth.credentials.ProfileCredentialsProvider;
+              import software.amazon.awssdk.profiles.ProfileFile;
+              import software.amazon.awssdk.profiles.ProfileFileSupplier;
+
+              import java.nio.file.Paths;
+
+              class Credentials {
+                  AWSCredentialsProvider named(String profileName) {
+                      return ProfileCredentialsProvider.create(profileName);
+                  }
+
+                  AWSCredentialsProvider fromFile(String path, String profileName) {
+                      return ProfileCredentialsProvider.builder().profileFile(ProfileFileSupplier.reloadWhenModified(Paths.get(path), ProfileFile.Type.CREDENTIALS)).profileName(profileName).build();
+                  }
+              }
+              """
+          )
+        );
+    }
 }

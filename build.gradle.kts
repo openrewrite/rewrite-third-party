@@ -182,6 +182,8 @@ recipeDependencies {
     testParserClasspath("com.amazonaws:aws-java-sdk-kinesis:1.12.+")
     testParserClasspath("com.amazonaws:aws-java-sdk-ses:1.12.+")
     testParserClasspath("com.amazonaws:aws-java-sdk-sts:1.12.+")
+    testParserClasspath("com.amazonaws:aws-java-sdk-kms:1.12.+")
+    testParserClasspath("com.amazonaws:aws-encryption-sdk-java:2.4.+")
     testParserClasspath("com.amazonaws:aws-lambda-java-core:1.2.+")
     testParserClasspath("com.amazonaws:aws-lambda-java-events:2.2.+")
     testParserClasspath("com.amazonaws:aws-xray-recorder-sdk-aws-sdk:2.15.+")

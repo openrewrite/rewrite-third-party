@@ -21,7 +21,8 @@ description: >-
   Runs before `software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2`. Moves libraries that require or bring in AWS SDK for
   Java v1 to their releases built on SDK v2, so that v2-migration's retyping of the clients passed to them lines up:
   Amazon SQS Java Messaging Library 1.x to 2.x, X-Ray's v1 SDK instrumentation to the v2 instrumentation, Secrets Manager
-  caching 1.x to 2.x, `aws-lambda-java-events` before 3 to 3.x, and Kinesis Producer Library 0.x to 1.x. Kinesis Client
+  caching 1.x to 2.x, `aws-lambda-java-events` before 3 to 3.x, Kinesis Producer Library 0.x to 1.x, and the AWS Encryption
+  SDK's KMS master key provider to its SDK v2 package. Kinesis Client
   Library 1.x consumers are ported to KCL 2.x where they only use the mapped APIs; other uses and their dependency are marked
   for a hand port.
 tags:
@@ -37,6 +38,7 @@ recipeList:
       newVersion: 2.x
   - org.openrewrite.aws.sdk.MigrateLambdaEventsTo3
   - org.openrewrite.aws.sdk.MigrateKinesisProducerLibraryTo1
+  - org.openrewrite.aws.sdk.MigrateEncryptionSdkToKmsSdkV2
   - org.openrewrite.aws.sdk.MigrateKinesisClientLibraryToV2:
       generateHelpers: false
   - org.openrewrite.aws.sdk.MarkKinesisClientLibraryV1
@@ -158,3 +160,19 @@ recipeList:
       newGroupId: software.amazon.kinesis
       newArtifactId: amazon-kinesis-producer
       newVersion: 1.x
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.aws.sdk.MigrateEncryptionSdkToKmsSdkV2
+displayName: Move the AWS Encryption SDK's KMS master key provider to AWS SDK v2
+description: >-
+  The AWS Encryption SDK's `com.amazonaws.encryptionsdk.kms` master key provider takes AWS SDK v1 credentials and clients.
+  From 2.4.0 the Encryption SDK also ships `com.amazonaws.encryptionsdk.kmssdkv2`, built on the v2 KMS client, which only
+  3.x declares as a required dependency.
+recipeList:
+  - org.openrewrite.java.dependencies.AddDependency:
+      groupId: software.amazon.awssdk
+      artifactId: kms
+      version: 2.x
+      onlyIfUsing: com.amazonaws.encryptionsdk.kms.KmsMasterKeyProvider
+      acceptTransitive: true
+  - org.openrewrite.aws.sdk.MigrateEncryptionSdkKmsMasterKeyProvider

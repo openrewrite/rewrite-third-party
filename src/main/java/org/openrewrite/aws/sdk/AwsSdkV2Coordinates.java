@@ -26,7 +26,6 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
-import static java.util.Collections.singletonList;
 import static java.util.Collections.unmodifiableList;
 
 /**
@@ -54,15 +53,22 @@ public final class AwsSdkV2Coordinates {
             "com.amazonaws.lambda",
             "com.amazonaws.serverless",
             "com.amazonaws.secretsmanager.caching",
-            "com.amazonaws.xray"
+            "com.amazonaws.xray",
+            "com.amazonaws.encryptionsdk"
     ));
 
     /**
-     * X-Ray packages that do instrument SDK v1 and so are remnants even though X-Ray itself is not.
+     * Packages and types of those libraries that are built on SDK v1, and so are remnants even though the library itself
+     * is not: X-Ray's SDK v1 instrumentation and the Encryption SDK's KMS master keys, which have SDK v2 counterparts in
+     * {@code com.amazonaws.encryptionsdk.kmssdkv2}.
      */
-    public static final List<String> V1_BOUND_NON_SDK_PACKAGES = singletonList(
-            "com.amazonaws.xray.handlers"
-    );
+    public static final List<String> V1_BOUND_NON_SDK_PACKAGES = unmodifiableList(Arrays.asList(
+            "com.amazonaws.xray.handlers",
+            "com.amazonaws.encryptionsdk.kms.KmsMasterKeyProvider",
+            "com.amazonaws.encryptionsdk.kms.KmsMasterKey",
+            "com.amazonaws.encryptionsdk.kms.AwsKmsMrkAwareMasterKeyProvider",
+            "com.amazonaws.encryptionsdk.kms.AwsKmsMrkAwareMasterKey"
+    ));
 
     public static final List<String> KCL_V1_PACKAGES = unmodifiableList(Arrays.asList(
             "com.amazonaws.services.kinesis.clientlibrary",
