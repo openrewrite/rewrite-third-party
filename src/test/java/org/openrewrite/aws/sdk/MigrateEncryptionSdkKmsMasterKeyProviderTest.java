@@ -15,6 +15,7 @@
  */
 package org.openrewrite.aws.sdk;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
@@ -30,7 +31,8 @@ class MigrateEncryptionSdkKmsMasterKeyProviderTest implements RewriteTest {
     public void defaults(RecipeSpec spec) {
         spec.recipe(new MigrateEncryptionSdkKmsMasterKeyProvider())
           .parser(JavaParser.fromJavaVersion()
-            .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-kms", "aws-encryption-sdk-java"));
+            .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-kms", "aws-encryption-sdk-java",
+              "aws-core-2", "kms-2", "regions-2", "sdk-core-2", "utils-2"));
     }
 
     @DocumentExample
@@ -123,11 +125,63 @@ class MigrateEncryptionSdkKmsMasterKeyProviderTest implements RewriteTest {
 
               class Encryption {
                   KmsMasterKeyProvider keyProvider(AWSKMSClientBuilder kms, String keyArn) {
-                      return /*~~(The Encryption SDK's v2 KmsMasterKeyProvider takes a `builderSupplier` of a v2 KmsClientBuilder or a `customRegionalClientSupplier` returning a v2 KmsClient)~~>*/KmsMasterKeyProvider.builder().withClientBuilder(kms).buildStrict(keyArn);
+                      return /*~~(The Encryption SDK's v2 KmsMasterKeyProvider takes a `builderSupplier` of a v2 KmsClientBuilder or a `customRegionalClientSupplier` returning a v2 KmsClient for a Region)~~>*/KmsMasterKeyProvider.builder().withClientBuilder(kms).buildStrict(keyArn);
                   }
               }
               """
           )
         );
+    }
+
+    @Test
+    void regionalClientSupplierImplementationIsMarked() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.amazonaws.encryptionsdk.kms.KmsMasterKeyProvider;
+              import com.amazonaws.services.kms.AWSKMS;
+
+              class Clients implements KmsMasterKeyProvider.RegionalClientSupplier {
+                  public AWSKMS getClient(String region) {
+                      return null;
+                  }
+              }
+              """,
+            """
+              import com.amazonaws.encryptionsdk.kmssdkv2.RegionalClientSupplier;
+              import com.amazonaws.services.kms.AWSKMS;
+
+              /*~~(The Encryption SDK's v2 KmsMasterKeyProvider takes a `builderSupplier` of a v2 KmsClientBuilder or a `customRegionalClientSupplier` returning a v2 KmsClient for a Region)~~>*/class Clients implements RegionalClientSupplier {
+                  public AWSKMS getClient(String region) {
+                      return null;
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Nested
+    class NoChange {
+
+        @Test
+        void alreadyOnKmsSdkV2() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import com.amazonaws.encryptionsdk.kmssdkv2.KmsMasterKeyProvider;
+                  import software.amazon.awssdk.regions.Region;
+
+                  class Encryption {
+                      KmsMasterKeyProvider keyProvider(String keyArn) {
+                          return KmsMasterKeyProvider.builder().defaultRegion(Region.of("us-east-1")).buildStrict(keyArn);
+                      }
+                  }
+                  """
+              )
+            );
+        }
     }
 }

@@ -25,8 +25,10 @@ import org.openrewrite.java.ChangeType;
 import org.openrewrite.java.JavaTemplate;
 import org.openrewrite.java.JavaVisitor;
 import org.openrewrite.java.MethodMatcher;
+import org.openrewrite.java.search.UsesMethod;
 import org.openrewrite.java.search.UsesType;
 import org.openrewrite.java.tree.J;
+import org.openrewrite.java.tree.TypeUtils;
 import org.openrewrite.marker.SearchResult;
 
 import java.util.Arrays;
@@ -37,9 +39,13 @@ public class MigrateEncryptionSdkKmsMasterKeyProvider extends Recipe {
     private static final String V1_PACKAGE = "com.amazonaws.encryptionsdk.kms.";
     private static final String V2_PACKAGE = "com.amazonaws.encryptionsdk.kmssdkv2.";
     private static final String V1_BUILDER = V1_PACKAGE + "KmsMasterKeyProvider.Builder";
+    private static final String V1_CLIENT_SUPPLIER = V1_PACKAGE + "KmsMasterKeyProvider$RegionalClientSupplier";
     private static final String KMS_CLIENT = "software.amazon.awssdk.services.kms.KmsClient";
     private static final String REGION = "software.amazon.awssdk.regions.Region";
     private static final String STATIC_PROVIDER = "software.amazon.awssdk.auth.credentials.StaticCredentialsProvider";
+
+    private static final String CLIENT_SUPPLIER_MESSAGE = "The Encryption SDK's v2 KmsMasterKeyProvider takes a `builderSupplier` " +
+            "of a v2 KmsClientBuilder or a `customRegionalClientSupplier` returning a v2 KmsClient for a Region";
 
     private static final MethodMatcher WITH_CREDENTIALS_PROVIDER = new MethodMatcher(V1_BUILDER + " withCredentials(com.amazonaws.auth.AWSCredentialsProvider)");
     private static final MethodMatcher WITH_CREDENTIALS = new MethodMatcher(V1_BUILDER + " withCredentials(com.amazonaws.auth.AWSCredentials)");
@@ -47,28 +53,37 @@ public class MigrateEncryptionSdkKmsMasterKeyProvider extends Recipe {
     private static final MethodMatcher WITH_CLIENT_FACTORY = new MethodMatcher(V1_BUILDER + " with*Client*(..)");
 
     @Getter
-    final String displayName = "Move the AWS Encryption SDK's KMS master key provider to AWS SDK v2";
+    final String displayName = "Migrate the AWS Encryption SDK's `KmsMasterKeyProvider` builder to its `kmssdkv2` package";
 
     @Getter
     final String description = "Runs before `software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2`, which retypes the credentials " +
             "passed to the AWS Encryption SDK's `com.amazonaws.encryptionsdk.kms.KmsMasterKeyProvider` builder to v2 types it does " +
             "not accept. The provider and its master keys move to the `com.amazonaws.encryptionsdk.kmssdkv2` package, which the " +
             "Encryption SDK ships from 2.4.0 on: `withCredentials` becomes a `builderSupplier` of a `KmsClient` builder with those " +
-            "credentials, and `withDefaultRegion` becomes `defaultRegion`. A custom client builder or factory is marked, as the " +
-            "v2 provider takes a supplier of a v2 client builder instead.";
+            "credentials, and `withDefaultRegion` becomes `defaultRegion`. A custom client builder or factory, and implementations of " +
+            "`RegionalClientSupplier`, are marked, as the v2 provider takes a supplier of a v2 client builder or of a v2 client for a `Region` instead.";
 
     @Override
     public List<Recipe> getRecipeList() {
         return Arrays.asList(
+                new ChangeType(V1_CLIENT_SUPPLIER, V2_PACKAGE + "RegionalClientSupplier", true),
                 new ChangeType(V1_PACKAGE + "KmsMasterKeyProvider", V2_PACKAGE + "KmsMasterKeyProvider", true),
                 new ChangeType(V1_PACKAGE + "KmsMasterKey", V2_PACKAGE + "KmsMasterKey", true));
     }
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
-        return JavaOnly.check(Preconditions.or(new UsesType<>(V1_PACKAGE + "KmsMasterKeyProvider", true),
-                        new UsesType<>(V1_PACKAGE + "KmsMasterKey", false)),
+        return JavaOnly.check(Preconditions.or(new UsesMethod<>(V1_BUILDER + " with*(..)"), new UsesType<>(V1_CLIENT_SUPPLIER, false)),
                 new JavaVisitor<ExecutionContext>() {
+                    @Override
+                    public J visitClassDeclaration(J.ClassDeclaration classDecl, ExecutionContext ctx) {
+                        J.ClassDeclaration c = (J.ClassDeclaration) super.visitClassDeclaration(classDecl, ctx);
+                        if (TypeUtils.isAssignableTo(V1_CLIENT_SUPPLIER, c.getType())) {
+                            return SearchResult.found(c, CLIENT_SUPPLIER_MESSAGE);
+                        }
+                        return c;
+                    }
+
                     @Override
                     public J visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
                         J j = super.visitMethodInvocation(method, ctx);
@@ -76,9 +91,6 @@ public class MigrateEncryptionSdkKmsMasterKeyProvider extends Recipe {
                             return j;
                         }
                         J.MethodInvocation m = (J.MethodInvocation) j;
-                        if (m.getSelect() == null) {
-                            return m;
-                        }
                         if (WITH_CREDENTIALS_PROVIDER.matches(m)) {
                             maybeAddImport(KMS_CLIENT);
                             return builderCall("builderSupplier(() -> KmsClient.builder().credentialsProvider(#{any()}))", m, ctx);
@@ -93,8 +105,7 @@ public class MigrateEncryptionSdkKmsMasterKeyProvider extends Recipe {
                             return builderCall("defaultRegion(Region.of(#{any(String)}))", m, ctx);
                         }
                         if (WITH_CLIENT_FACTORY.matches(m)) {
-                            return SearchResult.found(m, "The Encryption SDK's v2 KmsMasterKeyProvider takes a `builderSupplier` of a v2 " +
-                                                         "KmsClientBuilder or a `customRegionalClientSupplier` returning a v2 KmsClient");
+                            return SearchResult.found(m, CLIENT_SUPPLIER_MESSAGE);
                         }
                         return m;
                     }
