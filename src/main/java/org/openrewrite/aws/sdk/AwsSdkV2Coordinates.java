@@ -151,8 +151,9 @@ public final class AwsSdkV2Coordinates {
         String rest = name.substring("com.amazonaws.".length());
         int dot = rest.indexOf('.');
         String first = dot < 0 ? rest : rest.substring(0, dot);
-        // isV1SdkType has already admitted only the v1-bound part of X-Ray
-        return Character.isUpperCase(first.charAt(0)) || V1_SDK_ROOT_PACKAGES.contains(first) || "xray".equals(first);
+        // isV1SdkType has already admitted only the v1-bound parts of X-Ray and the Encryption SDK
+        return Character.isUpperCase(first.charAt(0)) || V1_SDK_ROOT_PACKAGES.contains(first) || "xray".equals(first) ||
+               "encryptionsdk".equals(first);
     }
 
     public static boolean isKclV1Type(String fqn) {
@@ -183,6 +184,9 @@ public final class AwsSdkV2Coordinates {
             String service = dot < 0 ? rest : rest.substring(0, dot);
             return isKnownV2Artifact(service) ? service : null;
         }
+        if (inPackage(fqn, "com.amazonaws.encryptionsdk")) {
+            return "kms";
+        }
         if (inPackage(fqn, "com.amazonaws.auth")) {
             return "auth";
         }
@@ -211,7 +215,7 @@ public final class AwsSdkV2Coordinates {
     }
 
     static boolean inPackage(String fqn, String pkg) {
-        return fqn.equals(pkg) || fqn.startsWith(pkg + ".");
+        return fqn.equals(pkg) || fqn.startsWith(pkg + ".") || fqn.startsWith(pkg + "$");
     }
 
     private static Mapping mapping() {
