@@ -165,9 +165,9 @@ type: specs.openrewrite.org/v1beta/recipe
 name: org.openrewrite.aws.sdk.MigrateEncryptionSdkToKmsSdkV2
 displayName: Move the AWS Encryption SDK's KMS master key provider to AWS SDK v2
 description: >-
-  The AWS Encryption SDK's `com.amazonaws.encryptionsdk.kms` master key provider takes AWS SDK v1 credentials and clients.
-  From 2.4.0 the Encryption SDK also ships `com.amazonaws.encryptionsdk.kmssdkv2`, built on the v2 KMS client, which only
-  3.x declares as a required dependency.
+  Moves the AWS Encryption SDK's `KmsMasterKeyProvider` and `KmsMasterKey` from `com.amazonaws.encryptionsdk.kms`, built on
+  AWS SDK v1, to `com.amazonaws.encryptionsdk.kmssdkv2`, built on the v2 KMS client, which Encryption SDK 2.4.0 and later
+  ship. Adds `software.amazon.awssdk:kms`, which only Encryption SDK 3.x declares as a required dependency.
 recipeList:
   - org.openrewrite.java.dependencies.AddDependency:
       groupId: software.amazon.awssdk
