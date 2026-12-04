@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
 import org.openrewrite.java.JavaParser;
+import org.openrewrite.test.RecipeQualityValidation;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 import org.openrewrite.test.TypeValidation;
@@ -42,7 +43,7 @@ class CompleteS3ObjectMigrationTest implements RewriteTest {
             "identity-spi"))
           // The input holds the v1 method names v2-migration left behind, which do not resolve
           .typeValidationOptions(TypeValidation.none())
-          .afterTypeValidationOptions(TypeValidation.none());
+          .recipeQualityValidation(RecipeQualityValidation.builder().types(TypeValidation.none()).build());
     }
 
     @DocumentExample
@@ -262,7 +263,7 @@ class CompleteS3ObjectMigrationTest implements RewriteTest {
             .parser(JavaParser.fromJavaVersion()
               .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-s3"))
             // v2-migration's output is attributed against v1 types, without the v2 SDK on the classpath
-            .afterTypeValidationOptions(TypeValidation.none()),
+            .recipeQualityValidation(RecipeQualityValidation.builder().types(TypeValidation.none()).build()),
           //language=java
           java(
             """
@@ -293,6 +294,71 @@ class CompleteS3ObjectMigrationTest implements RewriteTest {
                               .build();
                       s3.putObject(PutObjectRequest.builder().bucket("b").key("k").contentLength((long) bytes.length)
                               .build(), RequestBody.fromInputStream(new ByteArrayInputStream(bytes), bytes.length));
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void objectSummariesBecomeContents() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import software.amazon.awssdk.services.s3.S3Client;
+              import software.amazon.awssdk.services.s3.model.ListObjectsRequest;
+              import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
+
+              class Listings {
+                  int count(S3Client s3) {
+                      return s3.listObjects(ListObjectsRequest.builder().bucket("b").build()).objectSummaries().size() +
+                             s3.listObjectsV2(ListObjectsV2Request.builder().bucket("b").build()).objectSummaries().size();
+                  }
+              }
+              """,
+            """
+              import software.amazon.awssdk.services.s3.S3Client;
+              import software.amazon.awssdk.services.s3.model.ListObjectsRequest;
+              import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
+
+              class Listings {
+                  int count(S3Client s3) {
+                      return s3.listObjects(ListObjectsRequest.builder().bucket("b").build()).contents().size() +
+                             s3.listObjectsV2(ListObjectsV2Request.builder().bucket("b").build()).contents().size();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void localObjectMetadataOfGetObjectResponse() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import software.amazon.awssdk.core.ResponseInputStream;
+              import software.amazon.awssdk.services.s3.model.GetObjectResponse;
+              import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
+
+              class Objects {
+                  String contentType(ResponseInputStream<GetObjectResponse> object) {
+                      HeadObjectResponse metadata = object.response();
+                      return metadata.contentType();
+                  }
+              }
+              """,
+            """
+              import software.amazon.awssdk.core.ResponseInputStream;
+              import software.amazon.awssdk.services.s3.model.GetObjectResponse;
+
+              class Objects {
+                  String contentType(ResponseInputStream<GetObjectResponse> object) {
+                      GetObjectResponse metadata = object.response();
+                      return metadata.contentType();
                   }
               }
               """

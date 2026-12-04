@@ -16,8 +16,11 @@
 package org.openrewrite.aws.sdk;
 
 import org.jspecify.annotations.Nullable;
+import org.openrewrite.java.JavaVisitor;
 import org.openrewrite.java.tree.*;
 import org.openrewrite.marker.Markers;
+
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
@@ -50,5 +53,39 @@ final class LstFactory {
     static JavaType.Parameterized completableFutureOf(@Nullable JavaType value) {
         return new JavaType.Parameterized(null, JavaType.ShallowClass.build("java.util.concurrent.CompletableFuture"),
                 value == null ? emptyList() : singletonList(value));
+    }
+
+    // By name rather than SemanticallyEqual: callers bail out when this is true, so a same-named shadowing variable or an
+    // assignment target without type attribution must count as reassigned
+    static boolean isReassigned(J.Block body, String name) {
+        return new JavaVisitor<AtomicBoolean>() {
+            @Override
+            public J visitAssignment(J.Assignment assignment, AtomicBoolean found) {
+                if (isNamed(assignment.getVariable(), name)) {
+                    found.set(true);
+                }
+                return super.visitAssignment(assignment, found);
+            }
+
+            @Override
+            public J visitAssignmentOperation(J.AssignmentOperation assignOp, AtomicBoolean found) {
+                if (isNamed(assignOp.getVariable(), name)) {
+                    found.set(true);
+                }
+                return super.visitAssignmentOperation(assignOp, found);
+            }
+
+            @Override
+            public J visitUnary(J.Unary unary, AtomicBoolean found) {
+                if (unary.getOperator().isModifying() && isNamed(unary.getExpression(), name)) {
+                    found.set(true);
+                }
+                return super.visitUnary(unary, found);
+            }
+        }.reduce(body, new AtomicBoolean()).get();
+    }
+
+    private static boolean isNamed(Expression e, String name) {
+        return e instanceof J.Identifier && name.equals(((J.Identifier) e).getSimpleName());
     }
 }
