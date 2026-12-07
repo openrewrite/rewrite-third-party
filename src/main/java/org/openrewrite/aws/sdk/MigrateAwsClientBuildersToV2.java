@@ -62,7 +62,7 @@ public class MigrateAwsClientBuildersToV2 extends ScanningRecipe<Set<String>> {
 
     @Override
     public TreeVisitor<?, ExecutionContext> getScanner(Set<String> convertibleHandlers) {
-        return new JavaIsoVisitor<ExecutionContext>() {
+        return new JavaIsoVisitor<>() {
             @Override
             public J.ClassDeclaration visitClassDeclaration(J.ClassDeclaration classDecl, ExecutionContext ctx) {
                 if (classDecl.getType() != null && RequestHandlerToInterceptor.convertibleBeforeExecution(classDecl) != null) {

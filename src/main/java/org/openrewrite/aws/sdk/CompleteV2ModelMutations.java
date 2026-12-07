@@ -20,8 +20,9 @@ import org.jspecify.annotations.Nullable;
 import org.openrewrite.Cursor;
 import org.openrewrite.ExecutionContext;
 import org.openrewrite.ScanningRecipe;
-import org.openrewrite.aws.sdk.table.AwsSdkV1Remnants;
+import org.openrewrite.Tree;
 import org.openrewrite.TreeVisitor;
+import org.openrewrite.aws.sdk.table.AwsSdkV1Remnants;
 import org.openrewrite.internal.ListUtils;
 import org.openrewrite.java.AnnotationMatcher;
 import org.openrewrite.java.JavaIsoVisitor;
@@ -35,6 +36,7 @@ import org.openrewrite.trait.Comments;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 
 import static java.util.Collections.*;
@@ -63,7 +65,8 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
             "that set fields of a v1 request parameter does the same with its callers anywhere in the repository; a caller that " +
             "passes an expression rather than a variable is marked, since there is nothing to store the rebuilt value in. A " +
             "rebuild of a for-each variable, a lambda parameter or a parameter the callers cannot get back would be lost, so it " +
-            "is left as a call without the reassignment, which does not compile, and is marked.";
+            "is left as a call without the reassignment, which does not compile, and is marked. Where the variable is read again, " +
+            "the rebuild is right for those reads, so it stays and is marked.";
 
     private static final Pattern V1_MODEL = Pattern.compile("com\\.amazonaws\\.services\\.[a-z0-9]+\\.model\\..*");
 
@@ -71,6 +74,7 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
 
     @Getter
     final transient AwsSdkV1Remnants remnants = new AwsSdkV1Remnants(this);
+
     private static final AnnotationMatcher OVERRIDE = new AnnotationMatcher("@java.lang.Override");
 
     public static class Accumulator {
@@ -95,7 +99,7 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
      */
     @Override
     public TreeVisitor<?, ExecutionContext> getScanner(Accumulator acc) {
-        return new JavaIsoVisitor<ExecutionContext>() {
+        return new JavaIsoVisitor<>() {
             @Override
             public J.MethodDeclaration visitMethodDeclaration(J.MethodDeclaration method, ExecutionContext ctx) {
                 J.MethodDeclaration md = super.visitMethodDeclaration(method, ctx);
@@ -191,6 +195,9 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                 if (!(c.getParentTreeCursor().getValue() instanceof J.Block)) {
                     return false;
                 }
+                if (isLostRebuild(c.getValue())) {
+                    return true;
+                }
                 while (root instanceof J.MethodInvocation) {
                     root = ((J.MethodInvocation) root).getSelect();
                 }
@@ -219,7 +226,7 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                     @Override
                     public J visitAssignment(J.Assignment assignment, ExecutionContext ctx) {
                         String name = rebuiltVariable(assignment, getCursor());
-                        return name != null && params.contains(name) ?
+                        return name != null && params.contains(name) && !isLostRebuild(assignment) ?
                                 discardRebuild(assignment, "a parameter, whose caller keeps the object v1 changed in place", getCursor(), ctx) :
                                 super.visitAssignment(assignment, ctx);
                     }
@@ -234,25 +241,32 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                 }
                 J.Assignment a = (J.Assignment) j;
                 String name = rebuiltVariable(a, getCursor());
-                String scope = name == null ? null : discardingScope(name, getCursor());
+                String scope = name == null || isLostRebuild(a) ? null : discardingScope(name, getCursor());
                 return scope == null ? a : discardRebuild(a, scope, getCursor(), ctx);
             }
 
             /**
-             * {@code x = x.toBuilder().a(v).build();} becomes {@code x.a(v);}: there is nothing that would see the rebuilt model.
+             * {@code x = x.toBuilder().a(v).build();} becomes {@code x.a(v);} where nothing would see the rebuilt model, so it is
+             * not silently lost. Where the variable is read again, the rebuild is right for those reads and stays.
              */
             private J discardRebuild(J.Assignment a, String scope, Cursor cursor, ExecutionContext ctx) {
                 J.MethodInvocation build = (J.MethodInvocation) a.getAssignment();
-                Cursor parent = cursor.getParentOrThrow();
-                String message = LOST_REBUILD + " `" + a.getVariable().printTrimmed(parent) + "`, " + scope +
-                                 ", does not reach the object v1 changed in place: rebuild the object that holds it instead";
-                remnants.insertRow(ctx, new AwsSdkV1Remnants.Row(cursor.firstEnclosingOrThrow(JavaSourceFile.class).getSourcePath().toString(),
-                        "code", a.printTrimmed(parent), AwsSdkV1Remnants.UNMIGRATABLE, message));
+                String message = lostRebuild(a, a.getVariable(), scope, cursor, ctx);
                 if (!(build.getSelect() instanceof J.MethodInvocation) ||
-                    "toBuilder".equals(((J.MethodInvocation) build.getSelect()).getSimpleName())) {
+                    "toBuilder".equals(((J.MethodInvocation) build.getSelect()).getSimpleName()) ||
+                    readElsewhere(((J.Identifier) a.getVariable()).getSimpleName(), a, cursor)) {
                     return SearchResult.found(a, message);
                 }
                 return SearchResult.found(withoutToBuilder((J.MethodInvocation) build.getSelect()).withPrefix(a.getPrefix()), message);
+            }
+
+            private String lostRebuild(Statement statement, Expression variable, String scope, Cursor cursor, ExecutionContext ctx) {
+                Cursor parent = cursor.getParentOrThrow();
+                String message = LOST_REBUILD + " `" + variable.printTrimmed(parent) + "`, " + scope +
+                                 ", does not reach the object v1 changed in place: rebuild the object that holds it instead";
+                remnants.insertRow(ctx, new AwsSdkV1Remnants.Row(cursor.firstEnclosingOrThrow(JavaSourceFile.class).getSourcePath().toString(),
+                        "code", statement.printTrimmed(parent), AwsSdkV1Remnants.UNMIGRATABLE, message));
+                return message;
             }
 
             private J.MethodInvocation withoutToBuilder(J.MethodInvocation link) {
@@ -290,8 +304,12 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                     return stored;
                 }
                 // Already left as is, as a rebuild there would be lost
-                if (m.getMarkers().findAll(SearchResult.class).stream().anyMatch(r -> r.getDescription() != null && r.getDescription().startsWith(LOST_REBUILD))) {
+                if (isLostRebuild(m)) {
                     return m;
+                }
+                J lost = lostWithers(method, m, ctx);
+                if (lost != null) {
+                    return lost;
                 }
                 J chained = chainedSetters(method, ctx);
                 if (chained != null) {
@@ -318,6 +336,51 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                     return JavaTemplate.apply("#{any()}.toBuilder()." + property + "(#{any()}).build()", getCursor(), method.getCoordinates().replace(), select, m.getArguments().get(0));
                 }
                 return m;
+            }
+
+            /**
+             * Wither statements on a for-each variable or lambda parameter, which v2-migration left as builder-only calls. They are
+             * rebuilt where the variable is read again, and are marked either way, as the rebuild does not reach the element.
+             */
+            private @Nullable J lostWithers(J.MethodInvocation original, J.MethodInvocation m, ExecutionContext ctx) {
+                if (!(getCursor().getParentTreeCursor().getValue() instanceof J.Block) || V2MigrationScope.isMockitoStubbedOrVerified(getCursor())) {
+                    return null;
+                }
+                List<J.MethodInvocation> links = new ArrayList<>();
+                Expression e = m;
+                while (e instanceof J.MethodInvocation) {
+                    J.MethodInvocation link = (J.MethodInvocation) e;
+                    if (link.getArguments().size() != 1 || link.getArguments().get(0) instanceof J.Empty ||
+                        MODEL_METHODS.contains(link.getSimpleName())) {
+                        return null;
+                    }
+                    links.add(0, link);
+                    e = link.getSelect();
+                }
+                if (!(e instanceof J.Identifier) || !isV2Model(e)) {
+                    return null;
+                }
+                String scope = discardingScope(((J.Identifier) e).getSimpleName(), getCursor());
+                if (scope == null) {
+                    return null;
+                }
+                String message = lostRebuild(m, e, scope, getCursor(), ctx);
+                String variable = ((J.Identifier) e).getSimpleName();
+                // a final or captured variable can't take the reassignment
+                if (!readElsewhere(variable, original, getCursor()) || !reassignable(variable, getCursor())) {
+                    return SearchResult.found(m, message);
+                }
+                StringBuilder code = new StringBuilder("#{any()} = #{any()}.toBuilder()");
+                List<Object> args = new ArrayList<>(Arrays.asList(e, e));
+                for (J.MethodInvocation link : links) {
+                    code.append('.').append(property(link.getSimpleName())).append("(#{any()})");
+                    args.add(link.getArguments().get(0));
+                }
+                J rebuilt = JavaTemplate.builder(code.append(".build()").toString())
+                        .contextSensitive()
+                        .build()
+                        .apply(getCursor(), original.getCoordinates().replace(), args.toArray());
+                return SearchResult.found(rebuilt, message);
             }
 
             /**
@@ -625,6 +688,93 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
             }
         }
         return null;
+    }
+
+    private static boolean isLostRebuild(J j) {
+        return j.getMarkers().findAll(SearchResult.class).stream()
+                .anyMatch(r -> r.getDescription() != null && r.getDescription().startsWith(LOST_REBUILD));
+    }
+
+    /**
+     * Whether the for-each variable, lambda parameter or method parameter is read anywhere in its scope besides this statement.
+     */
+    private static boolean readElsewhere(String name, Statement statement, Cursor cursor) {
+        J scope = null;
+        for (Cursor c = cursor.getParent(); c != null && scope == null; c = c.getParent()) {
+            Object v = c.getValue();
+            if (v instanceof J.ForEachLoop && ((J.ForEachLoop) v).getControl().getVariable() instanceof J.VariableDeclarations &&
+                declares((J.VariableDeclarations) ((J.ForEachLoop) v).getControl().getVariable(), name) ||
+                v instanceof J.Lambda || v instanceof J.MethodDeclaration) {
+                scope = (J) v;
+            }
+        }
+        if (scope == null) {
+            return true;
+        }
+        AtomicBoolean read = new AtomicBoolean();
+        new JavaIsoVisitor<Integer>() {
+            @Override
+            public @Nullable J visit(@Nullable Tree tree, Integer p) {
+                return read.get() || tree != null && tree.getId().equals(statement.getId()) ? (J) tree : super.visit(tree, p);
+            }
+
+            @Override
+            public J.Identifier visitIdentifier(J.Identifier identifier, Integer p) {
+                Object parent = getCursor().getParentTreeCursor().getValue();
+                if (name.equals(identifier.getSimpleName()) && identifier.getFieldType() != null &&
+                    !(parent instanceof J.VariableDeclarations.NamedVariable) && !(parent instanceof J.Lambda.Parameters) &&
+                    !(parent instanceof J.FieldAccess && ((J.FieldAccess) parent).getName() == identifier)) {
+                    read.set(true);
+                }
+                return identifier;
+            }
+        }.visit(scope, 0);
+        return read.get();
+    }
+
+    /**
+     * Whether the for-each variable, lambda parameter or method parameter is neither final nor used in a lambda or
+     * anonymous class within its scope.
+     */
+    private static boolean reassignable(String name, Cursor cursor) {
+        J scope = null;
+        J.VariableDeclarations declaration = null;
+        for (Cursor c = cursor.getParent(); c != null && scope == null; c = c.getParent()) {
+            Object v = c.getValue();
+            if (v instanceof J.ForEachLoop && ((J.ForEachLoop) v).getControl().getVariable() instanceof J.VariableDeclarations &&
+                declares((J.VariableDeclarations) ((J.ForEachLoop) v).getControl().getVariable(), name)) {
+                scope = (J) v;
+                declaration = (J.VariableDeclarations) ((J.ForEachLoop) v).getControl().getVariable();
+            } else if (v instanceof J.Lambda || v instanceof J.MethodDeclaration) {
+                scope = (J) v;
+                List<J> params = v instanceof J.Lambda ? ((J.Lambda) v).getParameters().getParameters() :
+                        new ArrayList<>(((J.MethodDeclaration) v).getParameters());
+                for (J param : params) {
+                    if (param instanceof J.VariableDeclarations && declares((J.VariableDeclarations) param, name)) {
+                        declaration = (J.VariableDeclarations) param;
+                    }
+                }
+            }
+        }
+        if (scope == null || declaration != null && declaration.hasModifier(J.Modifier.Type.Final)) {
+            return false;
+        }
+        AtomicBoolean captured = new AtomicBoolean();
+        J declaringScope = scope;
+        new JavaIsoVisitor<Integer>() {
+            @Override
+            public J.Identifier visitIdentifier(J.Identifier identifier, Integer p) {
+                if (name.equals(identifier.getSimpleName()) && identifier.getFieldType() != null) {
+                    for (Cursor c = getCursor().getParent(); c != null && c.getValue() != declaringScope; c = c.getParent()) {
+                        if (c.getValue() instanceof J.Lambda || c.getValue() instanceof J.NewClass && ((J.NewClass) c.getValue()).getBody() != null) {
+                            captured.set(true);
+                        }
+                    }
+                }
+                return identifier;
+            }
+        }.visit(scope, 0, cursor.getParentOrThrow());
+        return !captured.get();
     }
 
     private static boolean declares(J.VariableDeclarations declarations, String name) {

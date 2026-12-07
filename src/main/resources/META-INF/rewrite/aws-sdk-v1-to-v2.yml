@@ -57,6 +57,7 @@ recipeList:
   - org.openrewrite.aws.sdk.ExpandAwsRequestConstructorsAndOverloads
   # After the constructors are expanded into `withX` calls, so that it sees every way a chain sets a map
   - org.openrewrite.aws.sdk.MergeAwsModelMapEntryAdders
+  - org.openrewrite.aws.sdk.UseV2StringSettersOfEnumProperties
   # Before PrepareAwsAsyncClientCalls, which would otherwise treat the buffered client as a plain async client
   - org.openrewrite.aws.sdk.MigrateAwsSdkV1CloudFrontAndSqsBuffered
   - org.openrewrite.aws.sdk.PrepareAwsAsyncClientCalls:

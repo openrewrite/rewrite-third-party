@@ -34,8 +34,13 @@ class MigrateZipkinSqsMessageTracingTest implements RewriteTest {
     public void defaults(RecipeSpec spec) {
         spec.recipes(AwsTestRecipes.fromResources("org.openrewrite.aws.sdk.AwsSdkJavaV1ToV2Safe"), new MigrateZipkinSqsMessageTracing(null))
           .parser(JavaParser.fromJavaVersion()
-            .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-sqs", "sqs-2", "regions",
-              "sdk-core", "aws-core")
+            .classpathFromResources(new InMemoryExecutionContext(),
+              "aws-java-sdk-core",
+              "aws-java-sdk-sqs",
+              "sqs-2",
+              "regions",
+              "sdk-core",
+              "aws-core")
             .dependsOn(
               """
                 package brave;
@@ -107,6 +112,55 @@ class MigrateZipkinSqsMessageTracingTest implements RewriteTest {
                   .contains("public ExecutionInterceptor executionInterceptor()")
                   .contains("public SdkRequest modifyRequest(Context.ModifyRequest context, ExecutionAttributes executionAttributes)")
                   .actual())
+            )
+          )
+        );
+    }
+    @Test
+    void handlerTheMigrationCannotMoveIsMarked() {
+        rewriteRun(
+          srcMainJava(
+            //language=java
+            java(
+              """
+                package com.acme.queue;
+
+                import brave.Tracing;
+                import brave.instrumentation.aws.sqs.SqsMessageTracing;
+                import com.amazonaws.handlers.RequestHandler2;
+                import com.amazonaws.services.sqs.AmazonSQSAsync;
+                import com.amazonaws.services.sqs.AmazonSQSAsyncClientBuilder;
+
+                class QueueConfig {
+                    AmazonSQSAsync client(RequestHandler2 metrics) {
+                        return AmazonSQSAsyncClientBuilder.standard()
+                                .withRegion("eu-west-1")
+                                .withRequestHandlers(SqsMessageTracing.create(Tracing.current()).requestHandler(), metrics)
+                                .build();
+                    }
+                }
+                """,
+              """
+                package com.acme.queue;
+
+                import brave.Tracing;
+                import com.amazonaws.handlers.RequestHandler2;
+                import software.amazon.awssdk.regions.Region;
+                import software.amazon.awssdk.services.sqs.SqsAsyncClient;
+
+                class QueueConfig {
+                    SqsAsyncClient client(RequestHandler2 metrics) {
+                        return SqsAsyncClient.builder()
+                                .region(Region.of("eu-west-1"))
+                                .requestHandlers(/*~~(zipkin-aws' request handler is now an AWS SDK v2 `ExecutionInterceptor`, which this call cannot take: add it to the client's `ClientOverrideConfiguration`)~~>*/SqsMessageTracing.create(Tracing.current()).executionInterceptor(), metrics)
+                                .build();
+                    }
+                }
+                """
+            ),
+            java(
+              null,
+              spec -> spec.path("com/acme/queue/SqsMessageTracing.java").after(actual -> actual)
             )
           )
         );

@@ -18,6 +18,7 @@ package org.openrewrite.aws.sdk;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.Cursor;
 import org.openrewrite.Tree;
+import org.openrewrite.internal.StringUtils;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.MethodMatcher;
 import org.openrewrite.java.tree.*;
@@ -60,6 +61,7 @@ final class AwsClientChain {
     // Sources of generated types the template refers to
     final List<String> dependencies = new ArrayList<>();
     final List<Statement> foldedStatements = new ArrayList<>();
+
     @Nullable String warning;
 
     private AwsClientChain(String v2Client, Cursor cursor, boolean kotlin) {
@@ -536,7 +538,7 @@ final class AwsClientChain {
     }
 
     // The value is read twice, once per getter
-    private static boolean isSideEffectFree(Expression e) {
+    static boolean isSideEffectFree(Expression e) {
         return e instanceof J.Identifier || e instanceof J.FieldAccess && ((J.FieldAccess) e).getTarget() instanceof J.Identifier ||
                e instanceof J.MethodInvocation && arguments((J.MethodInvocation) e).isEmpty() &&
                (((J.MethodInvocation) e).getSelect() == null || ((J.MethodInvocation) e).getSelect() instanceof J.Identifier);
@@ -615,7 +617,7 @@ final class AwsClientChain {
     private static boolean isNullOrBlank(Expression e) {
         if (e instanceof J.Literal) {
             Object value = ((J.Literal) e).getValue();
-            return value == null || value instanceof String && ((String) value).trim().isEmpty();
+            return value == null || value instanceof String && StringUtils.isBlank((String) value);
         }
         return false;
     }

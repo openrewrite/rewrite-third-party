@@ -278,13 +278,13 @@ public class MigrateAwsSdkV1Kotlin extends Recipe {
                 });
     }
 
-    /**
-     * The v2 name of a v1 client, credentials or region type; null for types this recipe does not rename.
-     */
     // v1 base exceptions such as AmazonDynamoDBException are renamed in v2, so only the service-specific ones keep their name
     private static final java.util.regex.Pattern V1_SERVICE_EXCEPTION =
             java.util.regex.Pattern.compile("com\\.amazonaws\\.services\\.[a-z0-9.]+\\.model\\.(?!Amazon|AWS)[A-Za-z0-9]+Exception");
 
+    /**
+     * The v2 name of a v1 client, credentials or region type; null for types this recipe does not rename.
+     */
     static @org.jspecify.annotations.Nullable String v2Type(String v1) {
         String credentials = KotlinAwsCredentialMappings.TYPES.get(v1);
         if (credentials != null) {

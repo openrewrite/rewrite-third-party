@@ -26,7 +26,6 @@ import org.openrewrite.test.RewriteTest;
 import org.openrewrite.test.TypeValidation;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.openrewrite.java.Assertions.java;
 
@@ -311,6 +310,197 @@ class CompleteV2ModelMutationsTest implements RewriteTest {
                       Tag tag = source;
                       tag = tag.toBuilder().value("v").build();
                       return tag;
+                  }
+              }
+              """
+          )
+        );
+    }
+    @Test
+    void rebuildsOfVariablesReadAgainStayAndAreMarked() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import software.amazon.awssdk.services.s3.model.Tag;
+
+              import java.util.List;
+
+              class Tags {
+                  void loop(List<Tag> tags, List<Tag> out) {
+                      for (Tag tag : tags) {
+                          tag = tag.toBuilder().value("v").build();
+                          out.add(tag);
+                      }
+                  }
+
+                  public void parameter(Tag tag, List<Tag> out) {
+                      tag = tag.toBuilder().value("v").build();
+                      out.add(tag);
+                  }
+              }
+              """,
+            """
+              import software.amazon.awssdk.services.s3.model.Tag;
+
+              import java.util.List;
+
+              class Tags {
+                  void loop(List<Tag> tags, List<Tag> out) {
+                      for (Tag tag : tags) {
+                          /*~~(v2 models are immutable, and rebuilding `tag`, a for-each variable, does not reach the object v1 changed in place: rebuild the object that holds it instead)~~>*/tag = tag.toBuilder().value("v").build();
+                          out.add(tag);
+                      }
+                  }
+
+                  public void parameter(Tag tag, List<Tag> out) {
+                      /*~~(v2 models are immutable, and rebuilding `tag`, a parameter, whose caller keeps the object v1 changed in place, does not reach the object v1 changed in place: rebuild the object that holds it instead)~~>*/tag = tag.toBuilder().value("v").build();
+                      out.add(tag);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void witherStatementsOnLoopVariablesAreMarked() {
+        rewriteRun(
+          spec -> spec.dataTable(AwsSdkV1Remnants.Row.class, rows -> assertThat(rows)
+            .extracting(AwsSdkV1Remnants.Row::getReason)
+            .containsOnly(AwsSdkV1Remnants.UNMIGRATABLE)
+            .hasSize(3)),
+          //language=java
+          java(
+            """
+              import software.amazon.awssdk.services.s3.model.Tag;
+
+              import java.util.List;
+
+              class Tags {
+                  void loop(List<Tag> tags) {
+                      for (Tag tag : tags) {
+                          tag.value("v");
+                      }
+                  }
+
+                  void lambda(List<Tag> tags) {
+                      tags.forEach(tag -> {
+                          tag.key("k").value("v");
+                      });
+                  }
+
+                  void readAgain(List<Tag> tags, List<Tag> out) {
+                      for (Tag tag : tags) {
+                          tag.value("v");
+                          out.add(tag);
+                      }
+                  }
+              }
+              """,
+            """
+              import software.amazon.awssdk.services.s3.model.Tag;
+
+              import java.util.List;
+
+              class Tags {
+                  void loop(List<Tag> tags) {
+                      for (Tag tag : tags) {
+                          /*~~(v2 models are immutable, and rebuilding `tag`, a for-each variable, does not reach the object v1 changed in place: rebuild the object that holds it instead)~~>*/tag.value("v");
+                      }
+                  }
+
+                  void lambda(List<Tag> tags) {
+                      tags.forEach(tag -> {
+                          /*~~(v2 models are immutable, and rebuilding `tag`, a lambda parameter, does not reach the object v1 changed in place: rebuild the object that holds it instead)~~>*/tag.key("k").value("v");
+                      });
+                  }
+
+                  void readAgain(List<Tag> tags, List<Tag> out) {
+                      for (Tag tag : tags) {
+                          /*~~(v2 models are immutable, and rebuilding `tag`, a for-each variable, does not reach the object v1 changed in place: rebuild the object that holds it instead)~~>*/tag = tag.toBuilder().value("v").build();
+                          out.add(tag);
+                      }
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void finalOrCapturedLoopVariablesAreOnlyMarked() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import software.amazon.awssdk.services.s3.model.Tag;
+
+              import java.util.List;
+              import java.util.concurrent.Executor;
+
+              class Tags {
+                  void finalVariable(List<Tag> tags, List<Tag> out) {
+                      for (final Tag tag : tags) {
+                          tag.value("v");
+                          out.add(tag);
+                      }
+                  }
+
+                  void captured(List<Tag> tags, List<Tag> out, Executor executor) {
+                      for (Tag tag : tags) {
+                          tag.value("v");
+                          executor.execute(() -> out.add(tag));
+                      }
+                  }
+              }
+              """,
+            """
+              import software.amazon.awssdk.services.s3.model.Tag;
+
+              import java.util.List;
+              import java.util.concurrent.Executor;
+
+              class Tags {
+                  void finalVariable(List<Tag> tags, List<Tag> out) {
+                      for (final Tag tag : tags) {
+                          /*~~(v2 models are immutable, and rebuilding `tag`, a for-each variable, does not reach the object v1 changed in place: rebuild the object that holds it instead)~~>*/tag.value("v");
+                          out.add(tag);
+                      }
+                  }
+
+                  void captured(List<Tag> tags, List<Tag> out, Executor executor) {
+                      for (Tag tag : tags) {
+                          /*~~(v2 models are immutable, and rebuilding `tag`, a for-each variable, does not reach the object v1 changed in place: rebuild the object that holds it instead)~~>*/tag.value("v");
+                          executor.execute(() -> out.add(tag));
+                      }
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void discardedChainedParameterRebuildStaysAsIs() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import software.amazon.awssdk.services.s3.model.Tag;
+
+              class Tags {
+                  public void parameter(Tag tag) {
+                      tag = tag.toBuilder().key("k").value("v").build();
+                  }
+              }
+              """,
+            """
+              import software.amazon.awssdk.services.s3.model.Tag;
+
+              class Tags {
+                  public void parameter(Tag tag) {
+                      /*~~(v2 models are immutable, and rebuilding `tag`, a parameter, whose caller keeps the object v1 changed in place, does not reach the object v1 changed in place: rebuild the object that holds it instead)~~>*/tag.key("k").value("v");
                   }
               }
               """

@@ -142,6 +142,29 @@ class MigrateAwsEndpointConfigurationValuesTest implements RewriteTest {
         }
 
         @Test
+        void valueGivenToChainFoldingCannotConvert() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import com.amazonaws.ClientConfiguration;
+                  import com.amazonaws.client.builder.AwsClientBuilder;
+                  import com.amazonaws.services.sqs.AmazonSQS;
+                  import com.amazonaws.services.sqs.AmazonSQSClientBuilder;
+
+                  class Config {
+                      AwsClientBuilder.EndpointConfiguration endpoint = new AwsClientBuilder.EndpointConfiguration("http://localhost:4576", "us-east-1");
+
+                      AmazonSQS sqs(ClientConfiguration cc) {
+                          return AmazonSQSClientBuilder.standard().withEndpointConfiguration(endpoint).withClientConfiguration(cc).build();
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
         void inlineBuilderEndpointIsLeftForFolding() {
             rewriteRun(
               //language=java
@@ -162,5 +185,30 @@ class MigrateAwsEndpointConfigurationValuesTest implements RewriteTest {
               )
             );
         }
+    }
+    @Test
+    void valueFoldingCannotReadLeavesProjectAlone() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              package com.example.config;
+
+              import com.amazonaws.client.builder.AwsClientBuilder;
+              import com.amazonaws.services.sqs.AmazonSQS;
+              import com.amazonaws.services.sqs.AmazonSQSClientBuilder;
+
+              class SqsConfig {
+                  AwsClientBuilder.EndpointConfiguration endpointFor(String region) {
+                      return new AwsClientBuilder.EndpointConfiguration("http://localhost:4576", region);
+                  }
+
+                  AmazonSQS sqs() {
+                      return AmazonSQSClientBuilder.standard().withEndpointConfiguration(endpointFor("us-east-1")).build();
+                  }
+              }
+              """
+          )
+        );
     }
 }

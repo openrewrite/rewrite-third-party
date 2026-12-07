@@ -36,6 +36,7 @@ final class RecordingAwsClientBuilderShim {
                "import software.amazon.awssdk.awscore.client.builder.AwsSyncClientBuilder;\n" +
                "import software.amazon.awssdk.core.SdkClient;\n" +
                "import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;\n" +
+               "import software.amazon.awssdk.core.exception.SdkClientException;\n" +
                "import software.amazon.awssdk.http.SdkHttpClient;\n" +
                "import software.amazon.awssdk.identity.spi.AwsCredentialsIdentity;\n" +
                "import software.amazon.awssdk.identity.spi.IdentityProvider;\n" +
@@ -108,7 +109,7 @@ final class RecordingAwsClientBuilderShim {
                "            return b.endpoint == null ? null : new EndpointConfiguration(b.endpoint.toString(), b.region == null ? null : b.region.id());\n" +
                "        }\n" +
                "        AwsServiceClientConfiguration c = configurationOf(builder);\n" +
-               "        return c.endpointOverride()\n" +
+               "        return c == null ? null : c.endpointOverride()\n" +
                "                .map(e -> new EndpointConfiguration(e.toString(), c.region() == null ? null : c.region().id()))\n" +
                "                .orElse(null);\n" +
                "    }\n\n" +
@@ -116,22 +117,36 @@ final class RecordingAwsClientBuilderShim {
                "     * v1 {@code AwsClientBuilder.getRegion()}.\n" +
                "     */\n" +
                "    public static String regionOf(Object builder) {\n" +
-               "        Region region = builder instanceof " + SHIM + " ? ((" + SHIM + ") builder).region : configurationOf(builder).region();\n" +
-               "        return region == null ? null : region.id();\n" +
+               "        if (builder instanceof " + SHIM + ") {\n" +
+               "            Region region = ((" + SHIM + ") builder).region;\n" +
+               "            return region == null ? null : region.id();\n" +
+               "        }\n" +
+               "        AwsServiceClientConfiguration c = configurationOf(builder);\n" +
+               "        return c == null || c.region() == null ? null : c.region().id();\n" +
                "    }\n\n" +
                "    /**\n" +
-               "     * v1 {@code AwsClientBuilder.getCredentials()}.\n" +
+               "     * v1 {@code AwsClientBuilder.getCredentials()}. Where none was set on a v2 builder, this is the default chain,\n" +
+               "     * where v1 returned null.\n" +
                "     */\n" +
                "    public static AwsCredentialsProvider credentialsOf(Object builder) {\n" +
-               "        return (AwsCredentialsProvider) (builder instanceof " + SHIM + " ? ((" + SHIM + ") builder).credentialsProvider :\n" +
-               "                configurationOf(builder).credentialsProvider());\n" +
+               "        IdentityProvider<? extends AwsCredentialsIdentity> provider;\n" +
+               "        if (builder instanceof " + SHIM + ") {\n" +
+               "            provider = ((" + SHIM + ") builder).credentialsProvider;\n" +
+               "        } else {\n" +
+               "            AwsServiceClientConfiguration c = configurationOf(builder);\n" +
+               "            provider = c == null ? null : c.credentialsProvider();\n" +
+               "        }\n" +
+               "        return provider instanceof AwsCredentialsProvider ? (AwsCredentialsProvider) provider : null;\n" +
                "    }\n\n" +
                "    /**\n" +
-               "     * A v2 SDK builder has no getters, so it is built to read its configuration, which needs a region.\n" +
+               "     * A v2 SDK builder has no getters, so it is built to read its configuration. That needs a region, so without one\n" +
+               "     * null stands in for the configuration, as v1 returned null for a region that was not set.\n" +
                "     */\n" +
                "    private static AwsServiceClientConfiguration configurationOf(Object builder) {\n" +
                "        try (SdkClient client = (SdkClient) ((SdkBuilder<?, ?>) builder).build()) {\n" +
                "            return (AwsServiceClientConfiguration) client.serviceClientConfiguration();\n" +
+               "        } catch (SdkClientException e) {\n" +
+               "            return null;\n" +
                "        }\n" +
                "    }\n\n" +
                "    public static final class EndpointConfiguration {\n" +

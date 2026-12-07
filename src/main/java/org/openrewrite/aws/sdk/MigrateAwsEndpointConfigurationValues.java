@@ -33,6 +33,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import static java.util.Collections.emptyList;
+import static java.util.Collections.emptySet;
 
 /**
  * A v1 {@code EndpointConfiguration} kept as a value, such as a Spring bean, has no v2 type to become. Builder folding only
@@ -124,7 +125,8 @@ public class MigrateAwsEndpointConfigurationValues extends ScanningRecipe<Migrat
                                 Expression arg = method.getArguments().get(0);
                                 // Folding reads a value of the generated class through its getters, but only on a service builder
                                 if (method.getArguments().size() != 1 || !(arg instanceof J.NewClass) &&
-                                    (method.getSelect() == null || AwsClientChain.v2ClientForV1Builder(method.getSelect().getType()) == null)) {
+                                    (method.getSelect() == null || AwsClientChain.v2ClientForV1Builder(method.getSelect().getType()) == null ||
+                                     !AwsClientChain.isSideEffectFree(arg) || !folds(method))) {
                                     acc.excludedProjects.add(project);
                                 }
                             }
@@ -134,6 +136,24 @@ public class MigrateAwsEndpointConfigurationValues extends ScanningRecipe<Migrat
                             acc.reference(project, mt.getDeclaringType().getFullyQualifiedName());
                         }
                         return super.visitMethodInvocation(method, ctx);
+                    }
+
+                    // an inline chain folding leaves on v1 would be given the generated class, which its setter doesn't take
+                    private boolean folds(J.MethodInvocation method) {
+                        Cursor c = getCursor();
+                        J.MethodInvocation outermost = method;
+                        while (c.getParentTreeCursor().getValue() instanceof J.MethodInvocation &&
+                               ((J.MethodInvocation) c.getParentTreeCursor().getValue()).getSelect() == c.getValue() &&
+                               AwsClientChain.isChainElement(c.getParentTreeCursor().getValue())) {
+                            c = c.getParentTreeCursor();
+                            outermost = c.getValue();
+                        }
+                        Expression root = outermost;
+                        while (root instanceof J.MethodInvocation && !AwsClientChain.isRoot((J.MethodInvocation) root)) {
+                            root = ((J.MethodInvocation) root).getSelect();
+                        }
+                        // a builder variable's statements are folded together elsewhere
+                        return !(root instanceof J.MethodInvocation) || AwsClientChain.parseChain(outermost, c, emptySet(), false).chain != null;
                     }
                 }.visit(cu, ctx);
                 if (value[0]) {
