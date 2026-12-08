@@ -42,53 +42,16 @@ name: org.openrewrite.allegrograph.UpgradeAllegroGraphClientModules_5
 displayName: Migrate the modules that use AllegroGraph Java client to 5.0
 description: >-
   Migrate each module that depends on `com.franz:agraph-java-client` to client 5.0, RDF4J 5.1, Jena 5.1 and Java 21.
+  The RDF4J 2.x types and methods that RDF4J 5 removed are replaced: `URI` with `IRI`, `ValueFactory.createURI` with
+  `createIRI`, `ValueFactoryImpl` with `SimpleValueFactory`, `DatasetImpl` with `SimpleDataset`, `OpenRDFException`
+  and `org.eclipse.rdf4j.RDF4JException` with `org.eclipse.rdf4j.common.exception.RDF4JException`,
+  `Repository.initialize()` with `init()`, `XMLSchema` with `XSD`, and `Iteration<T, X>`/`CloseableIteration<T, X>`
+  with `CloseableIteration<T>`. Jena 5 moved `GraphMaker` and `ModelMaker` to `org.apache.jena.ontology.models`, where
+  `AGGraphMaker` implements `GraphMaker` from AllegroGraph client 5.0 on.
 preconditions:
   - org.openrewrite.java.dependencies.search.ModuleHasDependency:
       groupIdPattern: com.franz
       artifactIdPattern: agraph-java-client
-recipeList:
-  - org.openrewrite.allegrograph.MigrateRdf4j_5
-  - org.openrewrite.allegrograph.MigrateJena_5
-  - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
-      groupId: com.franz
-      artifactId: agraph-java-client
-      newVersion: 5.0.x
-  - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
-      groupId: org.eclipse.rdf4j
-      artifactId: "*"
-      newVersion: 5.1.x
-  - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
-      groupId: org.apache.jena
-      artifactId: "*"
-      newVersion: 5.1.x
-  - org.openrewrite.java.migrate.UpgradeToJava21
----
-type: specs.openrewrite.org/v1beta/recipe
-name: org.openrewrite.allegrograph.UpdateMavenWrapperForAllegroGraphClient_5
-displayName: Update the Maven wrapper of a repository that uses AllegroGraph Java client
-description: >-
-  Move an existing Maven wrapper to Maven 3.9, which the compiler plugin that the Java 21 upgrade brings needs. The
-  wrapper belongs to the whole repository, so this applies when any module of it depends on `com.franz:agraph-java-client`.
-preconditions:
-  - org.openrewrite.java.dependencies.search.RepositoryHasDependency:
-      groupIdPattern: com.franz
-      artifactIdPattern: agraph-java-client
-recipeList:
-  - org.openrewrite.maven.UpdateMavenWrapper:
-      distributionVersion: 3.9.x
-      addIfMissing: false
----
-type: specs.openrewrite.org/v1beta/recipe
-name: org.openrewrite.allegrograph.MigrateRdf4j_5
-displayName: Migrate RDF4J 2.x API usages to RDF4J 5
-description: >-
-  Replace RDF4J 2.x types and methods that were removed by RDF4J 5 with their replacements: `URI` with `IRI`,
-  `ValueFactory.createURI` with `createIRI`, `ValueFactoryImpl` with `SimpleValueFactory`, `DatasetImpl` with
-  `SimpleDataset`, `OpenRDFException` and `org.eclipse.rdf4j.RDF4JException` with
-  `org.eclipse.rdf4j.common.exception.RDF4JException`, `Repository.initialize()` with `init()`, `XMLSchema` with `XSD`,
-  and `Iteration<T, X>`/`CloseableIteration<T, X>` with `CloseableIteration<T>`.
-tags:
-  - rdf4j
 recipeList:
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.eclipse.rdf4j.model.URI
@@ -121,22 +84,40 @@ recipeList:
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.eclipse.rdf4j.common.iteration.Iteration
       newFullyQualifiedTypeName: org.eclipse.rdf4j.common.iteration.CloseableIteration
----
-type: specs.openrewrite.org/v1beta/recipe
-name: org.openrewrite.allegrograph.MigrateJena_5
-displayName: Migrate Jena 3 API usages to Jena 5
-description: >-
-  Move the Jena types that Jena 5 relocated, `GraphMaker` and `ModelMaker`, to `org.apache.jena.ontology.models`.
-  `AGGraphMaker` implements the relocated `GraphMaker` from AllegroGraph client 5.0 on.
-tags:
-  - jena
-recipeList:
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.apache.jena.graph.GraphMaker
       newFullyQualifiedTypeName: org.apache.jena.ontology.models.GraphMaker
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.apache.jena.rdf.model.ModelMaker
       newFullyQualifiedTypeName: org.apache.jena.ontology.models.ModelMaker
+  - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
+      groupId: com.franz
+      artifactId: agraph-java-client
+      newVersion: 5.0.x
+  - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
+      groupId: org.eclipse.rdf4j
+      artifactId: "*"
+      newVersion: 5.1.x
+  - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
+      groupId: org.apache.jena
+      artifactId: "*"
+      newVersion: 5.1.x
+  - org.openrewrite.java.migrate.UpgradeToJava21
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.allegrograph.UpdateMavenWrapperForAllegroGraphClient_5
+displayName: Update the Maven wrapper of a repository that uses AllegroGraph Java client
+description: >-
+  Move an existing Maven wrapper to Maven 3.9, which the compiler plugin that the Java 21 upgrade brings needs. The
+  wrapper belongs to the whole repository, so this applies when any module of it depends on `com.franz:agraph-java-client`.
+preconditions:
+  - org.openrewrite.java.dependencies.search.RepositoryHasDependency:
+      groupIdPattern: com.franz
+      artifactIdPattern: agraph-java-client
+recipeList:
+  - org.openrewrite.maven.UpdateMavenWrapper:
+      distributionVersion: 3.9.x
+      addIfMissing: false
 ---
 type: specs.openrewrite.org/v1beta/recipe
 name: org.openrewrite.allegrograph.FindAllegroGraphClient5ManualMigrations
