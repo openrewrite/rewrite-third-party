@@ -29,8 +29,8 @@ import org.openrewrite.java.tree.J;
 
 public class ReplaceValueFactoryImplConstructor extends Recipe {
 
-    private static final MethodMatcher CONSTRUCTOR =
-            new MethodMatcher("org.eclipse.rdf4j.model.impl.ValueFactoryImpl <constructor>()");
+    private static final String VALUE_FACTORY_IMPL = "org.eclipse.rdf4j.model.impl.ValueFactoryImpl";
+    private static final MethodMatcher CONSTRUCTOR = new MethodMatcher(VALUE_FACTORY_IMPL + " <constructor>()");
 
     private static final String SIMPLE_VALUE_FACTORY = "org.eclipse.rdf4j.model.impl.SimpleValueFactory";
 
@@ -46,22 +46,17 @@ public class ReplaceValueFactoryImplConstructor extends Recipe {
         return Preconditions.check(new UsesMethod<>(CONSTRUCTOR), new JavaVisitor<ExecutionContext>() {
             @Override
             public J visitNewClass(J.NewClass newClass, ExecutionContext ctx) {
-                J j = super.visitNewClass(newClass, ctx);
                 // An anonymous subclass keeps its constructor; SimpleValueFactory's protected one is reachable from it
-                if (!(j instanceof J.NewClass)) {
-                    return j;
+                if (!CONSTRUCTOR.matches(newClass) || newClass.getBody() != null) {
+                    return super.visitNewClass(newClass, ctx);
                 }
-                J.NewClass nc = (J.NewClass) j;
-                if (!CONSTRUCTOR.matches(nc) || nc.getBody() != null) {
-                    return nc;
-                }
-                maybeRemoveImport("org.eclipse.rdf4j.model.impl.ValueFactoryImpl");
+                maybeRemoveImport(VALUE_FACTORY_IMPL);
                 maybeAddImport(SIMPLE_VALUE_FACTORY);
                 return JavaTemplate.builder("SimpleValueFactory.getInstance()")
                         .imports(SIMPLE_VALUE_FACTORY)
                         .javaParser(JavaParser.fromJavaVersion().dependsOn(Rdf4jStubs.SIMPLE_VALUE_FACTORY))
                         .build()
-                        .apply(getCursor(), nc.getCoordinates().replace());
+                        .apply(getCursor(), newClass.getCoordinates().replace());
             }
         });
     }
