@@ -15,6 +15,7 @@
  */
 package org.openrewrite.allegrograph;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
@@ -170,24 +171,6 @@ class UpgradeAllegroGraphClient5Test implements RewriteTest {
     }
 
     @Test
-    void keepAnonymousValueFactorySubclass() {
-        rewriteRun(
-          spec -> spec.recipe(new ReplaceValueFactoryImplConstructor()),
-          //language=java
-          java(
-            """
-              import org.eclipse.rdf4j.model.impl.ValueFactoryImpl;
-
-              class Factories {
-                  Object vf = new ValueFactoryImpl() {
-                  };
-              }
-              """
-          )
-        );
-    }
-
-    @Test
     void relocateJenaMakers() {
         rewriteRun(
           //language=java
@@ -292,32 +275,53 @@ class UpgradeAllegroGraphClient5Test implements RewriteTest {
         );
     }
 
-    @Test
-    void leaveProjectsWithoutTheClientAlone() {
-        rewriteRun(
-          spec -> spec.recipeFromResources("org.openrewrite.allegrograph.UpgradeAllegroGraphClient_5"),
-          mavenProject("demo",
-            //language=xml
-            pomXml(
-              """
-                <project>
-                    <modelVersion>4.0.0</modelVersion>
-                    <groupId>com.example</groupId>
-                    <artifactId>demo</artifactId>
-                    <version>1.0.0</version>
-                    <properties>
-                        <java.version>1.8</java.version>
-                    </properties>
-                </project>
+    @Nested
+    class NoChange {
+        @Test
+        void keepAnonymousValueFactorySubclass() {
+            rewriteRun(
+              spec -> spec.recipe(new ReplaceValueFactoryImplConstructor()),
+              //language=java
+              java(
                 """
-            ),
-            properties(
-              """
-                distributionUrl=https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.6.1/apache-maven-3.6.1-bin.zip
-                """,
-              spec -> spec.path(".mvn/wrapper/maven-wrapper.properties")
-            )
-          )
-        );
+                  import org.eclipse.rdf4j.model.impl.ValueFactoryImpl;
+
+                  class Factories {
+                      Object vf = new ValueFactoryImpl() {
+                      };
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void leaveProjectsWithoutTheClientAlone() {
+            rewriteRun(
+              spec -> spec.recipeFromResources("org.openrewrite.allegrograph.UpgradeAllegroGraphClient_5"),
+              mavenProject("demo",
+                //language=xml
+                pomXml(
+                  """
+                    <project>
+                        <modelVersion>4.0.0</modelVersion>
+                        <groupId>com.example</groupId>
+                        <artifactId>demo</artifactId>
+                        <version>1.0.0</version>
+                        <properties>
+                            <java.version>1.8</java.version>
+                        </properties>
+                    </project>
+                    """
+                ),
+                properties(
+                  """
+                    distributionUrl=https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.6.1/apache-maven-3.6.1-bin.zip
+                    """,
+                  spec -> spec.path(".mvn/wrapper/maven-wrapper.properties")
+                )
+              )
+            );
+        }
     }
 }
