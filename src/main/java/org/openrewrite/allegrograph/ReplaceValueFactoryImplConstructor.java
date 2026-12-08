@@ -54,7 +54,14 @@ public class ReplaceValueFactoryImplConstructor extends Recipe {
                 maybeAddImport(SIMPLE_VALUE_FACTORY);
                 return JavaTemplate.builder("SimpleValueFactory.getInstance()")
                         .imports(SIMPLE_VALUE_FACTORY)
-                        .javaParser(JavaParser.fromJavaVersion().dependsOn(Rdf4jStubs.SIMPLE_VALUE_FACTORY))
+                        .javaParser(JavaParser.fromJavaVersion().dependsOn(
+                                "package org.eclipse.rdf4j.model;\n" +
+                                "public interface ValueFactory {}",
+                                "package org.eclipse.rdf4j.model.impl;\n" +
+                                "public class SimpleValueFactory implements org.eclipse.rdf4j.model.ValueFactory {\n" +
+                                "    protected SimpleValueFactory() {}\n" +
+                                "    public static SimpleValueFactory getInstance() { return null; }\n" +
+                                "}"))
                         .build()
                         .apply(getCursor(), newClass.getCoordinates().replace());
             }
