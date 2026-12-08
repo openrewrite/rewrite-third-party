@@ -16,6 +16,7 @@
 package org.openrewrite.allegrograph;
 
 import lombok.Getter;
+import org.jspecify.annotations.Nullable;
 import org.openrewrite.ExecutionContext;
 import org.openrewrite.Preconditions;
 import org.openrewrite.Recipe;
@@ -26,16 +27,12 @@ import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaType;
 import org.openrewrite.java.tree.TypeUtils;
 
-import java.util.Arrays;
-import java.util.List;
-
 import static java.util.Collections.singletonList;
 
 public class RemoveIterationExceptionTypeParameter extends Recipe {
 
-    private static final List<String> ITERATIONS = Arrays.asList(
-            "org.eclipse.rdf4j.common.iteration.Iteration",
-            "org.eclipse.rdf4j.common.iteration.CloseableIteration");
+    private static final String ITERATION = "org.eclipse.rdf4j.common.iteration.Iteration";
+    private static final String CLOSEABLE_ITERATION = "org.eclipse.rdf4j.common.iteration.CloseableIteration";
 
     @Getter
     final String displayName = "Remove the exception type argument of RDF4J iterations";
@@ -48,7 +45,7 @@ public class RemoveIterationExceptionTypeParameter extends Recipe {
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
         return Preconditions.check(
-                Preconditions.or(new UsesType<>(ITERATIONS.get(0), false), new UsesType<>(ITERATIONS.get(1), false)),
+                Preconditions.or(new UsesType<>(ITERATION, false), new UsesType<>(CLOSEABLE_ITERATION, false)),
                 new JavaIsoVisitor<ExecutionContext>() {
                     @Override
                     public J.ParameterizedType visitParameterizedType(J.ParameterizedType type, ExecutionContext ctx) {
@@ -70,12 +67,7 @@ public class RemoveIterationExceptionTypeParameter extends Recipe {
                 });
     }
 
-    private static boolean isIteration(JavaType type) {
-        for (String iteration : ITERATIONS) {
-            if (TypeUtils.isOfClassType(type, iteration)) {
-                return true;
-            }
-        }
-        return false;
+    private static boolean isIteration(@Nullable JavaType type) {
+        return TypeUtils.isOfClassType(type, ITERATION) || TypeUtils.isOfClassType(type, CLOSEABLE_ITERATION);
     }
 }
