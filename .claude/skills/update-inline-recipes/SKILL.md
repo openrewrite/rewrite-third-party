@@ -14,7 +14,7 @@ description: Regenerate the `@InlineMe` `InlineMethodCalls` recipes for Guava an
 
 Each task writes a file to `build/generated/META-INF/rewrite/`, named as it is under `src/main/resources/META-INF/rewrite/` in its target. The generated file is the whole recipe and gets overwritten on every run. Anything only one target needs, such as the guard that keeps the Log4j replacements away from modules on log4j-api older than 2.18, belongs in a hand-written recipe in that target that lists the generated one.
 
-One run produces up to three PRs: the refreshed type tables here, and one per target whose recipes changed.
+One run produces up to three PRs: one per target whose recipes changed, and the refreshed type tables here when it opens a target PR.
 
 ## 1. Branch from a fresh `main`
 
@@ -79,7 +79,7 @@ Add a test case for every new entry that shows it fires on a realistic call site
 
 ## 6. Open the PRs
 
-Open the type table PR here, together with any generator change from step 3, if `git status` shows changes outside `build/`.
+Open the type table PR here when you open a target PR or changed the generator in step 3, and `git status` shows changes outside `build/`. When no target's recipes changed, a type table refresh alone isn't worth a PR, even when `createTypeTable` moved other versions: discard it with `git checkout .`.
 
 ```bash
 git add src/main/resources/META-INF/rewrite/classpath.tsv.gz src/test/resources/META-INF/rewrite/classpath.tsv.gz  # only those with moved versions
