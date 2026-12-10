@@ -41,8 +41,6 @@ public class MigrateAwsClientBuildersToV2 extends ScanningRecipe<Set<String>> {
             "netty-nio-client", "regions", "s3-2", "sdk-core", "utils"};
     private static final Pattern UNFOLDED_CLIENT_SETTING = Pattern.compile("(with|set)(MaxErrorRetry|Proxy(Host|Port|Username|Password))");
     private static final String V1_CLIENT_BASE = "com.amazonaws.AmazonWebServiceClient";
-    private static final MethodMatcher BUILDER_GETTER = new MethodMatcher("com.amazonaws.client.builder.AwsClientBuilder get*()", true);
-    private static final MethodMatcher BUILDER_FLAG_GETTER = new MethodMatcher("com.amazonaws.client.builder.AwsClientBuilder is*()", true);
 
     @Getter
     String displayName = "Migrate AWS SDK v1 client builders that v2-migration cannot convert";
@@ -107,7 +105,7 @@ public class MigrateAwsClientBuildersToV2 extends ScanningRecipe<Set<String>> {
             @Override
             public J visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
                 J.MethodInvocation m = (J.MethodInvocation) super.visitMethodInvocation(method, ctx);
-                if (BUILDER_GETTER.matches(m) || BUILDER_FLAG_GETTER.matches(m)) {
+                if (isBuilderGetter(m)) {
                     return SearchResult.found(m, "v2 client builders have no getters: keep the value set on the builder in a variable and read that");
                 }
                 if (isChainElement(m) && !extendsChain(m)) {
@@ -200,6 +198,17 @@ public class MigrateAwsClientBuildersToV2 extends ScanningRecipe<Set<String>> {
                 return chain.warning == null ? result : SearchResult.found(result, chain.warning);
             }
         });
+    }
+
+    /**
+     * Includes getters only a service builder declares, such as {@code AmazonS3Builder.isPathStyleAccessEnabled()}.
+     */
+    private static boolean isBuilderGetter(J.MethodInvocation m) {
+        JavaType.Method mt = m.getMethodType();
+        String name = m.getSimpleName();
+        return mt != null && mt.getParameterTypes().isEmpty() &&
+               (name.startsWith("get") || name.startsWith("is")) &&
+               TypeUtils.isAssignableTo(V1_CLIENT_BUILDER, mt.getDeclaringType());
     }
 
     private static @Nullable JavaType rootReturnType(J.MethodInvocation m) {
