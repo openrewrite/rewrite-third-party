@@ -63,10 +63,11 @@ dependencies {
     }
     "provided"("com.oracle.weblogic.rewrite:rewrite-weblogic:latest.release") { isTransitive = false }
 //    "provided"("io.liftwizard:liftwizard-rewrite:latest.release") { isTransitive = false }
-    "provided"("io.quarkus:quarkus-update-recipes:latest.release") { isTransitive = false }
-    constraints {
-        "provided"("io.quarkus:quarkus-update-recipes:1.16.0") {
-            because("quarkus-consolidated.yml is generated from this release, which the proxy may not list as latest yet")
+    "provided"("io.quarkus:quarkus-update-recipes") {
+        isTransitive = false
+        version {
+            strictly("1.16.1")
+            because("1.16.3 ships ModuleStillOnJackson2 compiled against a ModuleHasDependency constructor rewrite-java-dependencies no longer has")
         }
     }
     "provided"("org.apache.camel.upgrade:camel-upgrade-recipes:latest.release") { isTransitive = false }
