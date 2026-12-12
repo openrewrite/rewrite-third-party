@@ -425,6 +425,7 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
             return pom;
         }
         String version = version();
+        boolean mainUsesService = mainUsesService(pom, required);
 
         Xml.Document doc = (Xml.Document) new XmlVisitor<ExecutionContext>() {
             @Override
@@ -447,6 +448,14 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
                 }
                 if (BOM_ARTIFACT_ID.equals(a)) {
                     return managed ? alignMavenBom(t, resolved, path, ctx) : t;
+                }
+                if (!managed && mainUsesService && isCoreArtifact(a) &&
+                    "test".equals(resolved.getValue(t.getChildValue("scope").orElse(null)))) {
+                    // a test scope on a direct dependency wins over the compile scope it has through the service artifact,
+                    // and would take it off the main classpath
+                    changes.insertRow(ctx, new AwsSdkV2DependencyChanges.Row(path, "removed", g + ":" + a + " (test)",
+                            "Main code uses a v2 service artifact, which brings it in at compile scope"));
+                    return null;
                 }
                 if (!managed && isUnusedConversion(a, module, acc)) {
                     changes.insertRow(ctx, new AwsSdkV2DependencyChanges.Row(path, "removed-unused", g + ":" + a,
@@ -533,6 +542,30 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
         for (ResolvedDependency d : mrr.getDependencies().getOrDefault(Scope.Compile, emptyList())) {
             if (GROUP_ID.equals(d.getGroupId()) && artifact.equals(d.getArtifactId())) {
                 return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether main code of the module uses, or the module declares outside the test scope, a v2 service artifact, which
+     * depends on the core artifacts at compile scope.
+     */
+    private static boolean mainUsesService(Xml.Document pom, Map<String, Boolean> required) {
+        for (Map.Entry<String, Boolean> e : required.entrySet()) {
+            if (!e.getValue() && !isCoreArtifact(e.getKey()) && !"apache-client".equals(e.getKey())) {
+                return true;
+            }
+        }
+        Xml.Tag deps = pom.getRoot().getChild("dependencies").orElse(null);
+        if (deps != null) {
+            for (Xml.Tag d : deps.getChildren("dependency")) {
+                String a = d.getChildValue("artifactId").orElse(null);
+                String scope = d.getChildValue("scope").orElse("compile");
+                if (GROUP_ID.equals(d.getChildValue("groupId").orElse(null)) && a != null && !isCoreArtifact(a) &&
+                    !BOM_ARTIFACT_ID.equals(a) && !"apache-client".equals(a) && ("compile".equals(scope) || "provided".equals(scope))) {
+                    return true;
+                }
             }
         }
         return false;

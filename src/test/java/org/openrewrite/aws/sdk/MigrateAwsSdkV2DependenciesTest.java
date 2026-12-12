@@ -119,6 +119,73 @@ class MigrateAwsSdkV2DependenciesTest implements RewriteTest {
     }
 
     @Test
+    void testScopedCoreArtifactDoesNotHideItFromMainCode() {
+        rewriteRun(
+          mavenProject("app",
+            //language=java
+            srcMainJava(
+              java(
+                """
+                  import com.amazonaws.services.s3.AmazonS3;
+
+                  class Clients {
+                      AmazonS3 s3;
+                  }
+                  """
+              )
+            ),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <groupId>com.example</groupId>
+                    <artifactId>app</artifactId>
+                    <version>1.0</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.amazonaws</groupId>
+                            <artifactId>aws-java-sdk-s3</artifactId>
+                            <version>1.12.700</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>software.amazon.awssdk</groupId>
+                            <artifactId>utils</artifactId>
+                            <version>%1$s</version>
+                            <scope>test</scope>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """.formatted(V),
+              """
+                <project>
+                    <groupId>com.example</groupId>
+                    <artifactId>app</artifactId>
+                    <version>1.0</version>
+                    <dependencyManagement>
+                        <dependencies>
+                            <dependency>
+                                <groupId>software.amazon.awssdk</groupId>
+                                <artifactId>bom</artifactId>
+                                <version>%1$s</version>
+                                <type>pom</type>
+                                <scope>import</scope>
+                            </dependency>
+                        </dependencies>
+                    </dependencyManagement>
+                    <dependencies>
+                        <dependency>
+                            <groupId>software.amazon.awssdk</groupId>
+                            <artifactId>s3</artifactId>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """.formatted(V)
+            )
+          )
+        );
+    }
+
+    @Test
     void springBootParentsOlderHttpComponentsAreRaisedForApache5Client() {
         rewriteRun(
           mavenProject("app",
