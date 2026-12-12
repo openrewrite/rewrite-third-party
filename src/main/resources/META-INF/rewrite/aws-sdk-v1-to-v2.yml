@@ -100,6 +100,8 @@ recipeList:
   # After CompleteV2ModelMutations, which turns setters into builder calls, and the null checks, which key on a bare `bs()`
   - org.openrewrite.aws.sdk.CompleteDynamoDbBinaryAttributeValues
   - org.openrewrite.aws.sdk.RemoveUnusedAwsSdkV1Imports
+  # v2-migration imports v2 types by simple name, also where the file already has a type of that name
+  - org.openrewrite.aws.sdk.QualifyCollidingAwsSdkV2Types
   - org.openrewrite.aws.sdk.MigrateAwsSdkV2Dependencies
   - org.openrewrite.aws.sdk.ShieldDynamoDbLockClient:
       restore: true
