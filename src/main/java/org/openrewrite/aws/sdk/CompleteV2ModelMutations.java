@@ -60,7 +60,9 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
     @Getter
     final String description = "Runs after `software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2`. A v1 `withX(..)` or `setX(..)` " +
             "statement on a request or model object becomes `r = r.toBuilder().x(..).build()`, and a `withX(..)` inside an " +
-            "expression becomes `r.toBuilder().x(..).build()`. A private void method that rebuilds a parameter it was given returns " +
+            "expression becomes `r.toBuilder().x(..).build()`. A setter on a model reached through getters, `r.a().setX(..)`, rebuilds " +
+            "every model on the way, and a `r.xs().forEach(x -> ..)` whose body rebuilds the element maps the rebuilt elements " +
+            "into a new list stored back into `r`. A private void method that rebuilds a parameter it was given returns " +
             "the rebuilt value, and its callers in the class store it back, so the change still reaches them. A non-private method " +
             "that set fields of a v1 request parameter does the same with its callers anywhere in the repository; a caller that " +
             "passes an expression rather than a variable is marked, since there is nothing to store the rebuilt value in. A " +
@@ -71,6 +73,8 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
     private static final Pattern V1_MODEL = Pattern.compile("com\\.amazonaws\\.services\\.[a-z0-9]+\\.model\\..*");
 
     private static final String LOST_REBUILD = "v2 models are immutable, and rebuilding";
+
+    private static final String LIFTED_ELEMENT = "LIFTED_FOR_EACH_ELEMENT";
 
     @Getter
     final transient AwsSdkV1Remnants remnants = new AwsSdkV1Remnants(this);
@@ -294,11 +298,18 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
 
             @Override
             public J visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
+                String element = liftableForEach(method, getCursor());
+                if (element != null) {
+                    getCursor().putMessage(LIFTED_ELEMENT, element);
+                }
                 J j = super.visitMethodInvocation(method, ctx);
                 if (!(j instanceof J.MethodInvocation)) {
                     return j;
                 }
                 J.MethodInvocation m = (J.MethodInvocation) j;
+                if (element != null) {
+                    return liftForEach(method, m, element);
+                }
                 J stored = storeResult(m);
                 if (stored != null) {
                     return stored;
@@ -331,6 +342,12 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                             .contextSensitive()
                             .build()
                             .apply(getCursor(), method.getCoordinates().replace(), select, select, m.getArguments().get(0));
+                }
+                if (statement && select instanceof J.MethodInvocation) {
+                    J nested = nestedSetter(method, m, property, ctx);
+                    if (nested != null) {
+                        return nested;
+                    }
                 }
                 if (!statement && !inDiscardedStatement()) {
                     return JavaTemplate.apply("#{any()}.toBuilder()." + property + "(#{any()}).build()", getCursor(), method.getCoordinates().replace(), select, m.getArguments().get(0));
@@ -381,6 +398,82 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                         .build()
                         .apply(getCursor(), original.getCoordinates().replace(), args.toArray());
                 return SearchResult.found(rebuilt, message);
+            }
+
+            /**
+             * A v1 setter on a model reached through getters, such as {@code r.getA().setB(v);}, which v2-migration leaves as
+             * {@code r.a().setB(v);}, rebuilds every model on the way: {@code r = r.toBuilder().a(r.a().toBuilder().b(v).build()).build();}.
+             */
+            private @Nullable J nestedSetter(J.MethodInvocation original, J.MethodInvocation m, String property, ExecutionContext ctx) {
+                List<Expression> chain = new ArrayList<>();
+                Expression e = m.getSelect();
+                while (e instanceof J.MethodInvocation) {
+                    J.MethodInvocation getter = (J.MethodInvocation) e;
+                    if (!(getter.getArguments().isEmpty() || getter.getArguments().get(0) instanceof J.Empty) ||
+                        MODEL_METHODS.contains(getter.getSimpleName()) || !isV2ModelType(getter.getType())) {
+                        return null;
+                    }
+                    chain.add(0, getter);
+                    e = getter.getSelect();
+                }
+                if (!(e instanceof J.Identifier || e instanceof J.FieldAccess) || !isV2Model(e) ||
+                    V2MigrationScope.isMockitoStubbedOrVerified(getCursor())) {
+                    return null;
+                }
+                chain.add(0, e);
+                String code = "#{any()}.toBuilder()." + property + "(#{any()}).build()";
+                List<Object> args = new ArrayList<>(Arrays.asList(chain.get(chain.size() - 1), m.getArguments().get(0)));
+                for (int i = chain.size() - 1; i > 0; i--) {
+                    code = "#{any()}.toBuilder()." + getterProperty(((J.MethodInvocation) chain.get(i)).getSimpleName()) + "(" + code + ").build()";
+                    args.add(0, chain.get(i - 1));
+                }
+                args.add(0, e);
+                String scope = e instanceof J.Identifier ? discardingScope(((J.Identifier) e).getSimpleName(), getCursor()) : null;
+                if (scope != null) {
+                    String message = lostRebuild(m, e, scope, getCursor(), ctx);
+                    String variable = ((J.Identifier) e).getSimpleName();
+                    if (!readElsewhere(variable, original, getCursor()) || !reassignable(variable, getCursor())) {
+                        return SearchResult.found(m, message);
+                    }
+                    return SearchResult.found(JavaTemplate.builder("#{any()} = " + code).contextSensitive().build()
+                            .apply(getCursor(), original.getCoordinates().replace(), args.toArray()), message);
+                }
+                return JavaTemplate.builder("#{any()} = " + code)
+                        .contextSensitive()
+                        .build()
+                        .apply(getCursor(), original.getCoordinates().replace(), args.toArray());
+            }
+
+            /**
+             * {@code r.xs().forEach(x -> { ... })} where the body rebuilds {@code x}: v1 changed each element of the list in place,
+             * so the rebuilt elements are mapped into a new list that is stored back into a rebuilt {@code r}.
+             */
+            private J liftForEach(J.MethodInvocation original, J.MethodInvocation m, String element) {
+                J.Lambda lambda = (J.Lambda) m.getArguments().get(0);
+                J.Block body = (J.Block) lambda.getBody();
+                boolean rebuilt = false;
+                for (Statement st : body.getStatements()) {
+                    rebuilt |= st instanceof J.Assignment && ((J.Assignment) st).getVariable() instanceof J.Identifier &&
+                               element.equals(((J.Identifier) ((J.Assignment) st).getVariable()).getSimpleName()) &&
+                               rebuilds(((J.Assignment) st).getAssignment());
+                }
+                if (!rebuilt) {
+                    return m;
+                }
+                J.Identifier ref = new J.Identifier(randomId(), Space.SINGLE_SPACE, Markers.EMPTY, emptyList(), element,
+                        ((J.VariableDeclarations) lambda.getParameters().getParameters().get(0)).getVariables().get(0).getType(), null);
+                Statement last = body.getStatements().get(body.getStatements().size() - 1);
+                body = body.withStatements(ListUtils.concat(body.getStatements(),
+                        new J.Return(randomId(), last.getPrefix(), Markers.EMPTY, ref)));
+                J.MethodInvocation getter = (J.MethodInvocation) Objects.requireNonNull(m.getSelect());
+                Expression model = Objects.requireNonNull(getter.getSelect());
+                maybeAddImport("java.util.stream.Collectors");
+                return JavaTemplate.builder("#{any()} = #{any()}.toBuilder()." + getterProperty(getter.getSimpleName()) +
+                                            "(#{any()}.stream().map(#{any()}).collect(Collectors.toList())).build()")
+                        .contextSensitive()
+                        .imports("java.util.stream.Collectors")
+                        .build()
+                        .apply(getCursor(), original.getCoordinates().replace(), model, model, getter, lambda.withBody(body));
             }
 
             /**
@@ -572,7 +665,7 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
             int j = i + 1;
             for (; j < statements.size(); j++) {
                 J.MethodInvocation link = rebuildOf(statements.get(j), var.getSimpleName());
-                if (link == null) {
+                if (link == null || readsVariable(link.getArguments(), var.getSimpleName())) {
                     break;
                 }
                 if ("bucket".equals(link.getSimpleName()) && TypeUtils.isOfClassType(decl.getType(), "software.amazon.awssdk.services.s3.model.S3Object")) {
@@ -594,6 +687,20 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
             i = j - 1;
         }
         return result;
+    }
+
+    private static boolean readsVariable(List<Expression> expressions, String name) {
+        AtomicBoolean reads = new AtomicBoolean();
+        for (Expression x : expressions) {
+            new JavaIsoVisitor<Integer>() {
+                @Override
+                public J.Identifier visitIdentifier(J.Identifier identifier, Integer p) {
+                    reads.compareAndSet(false, name.equals(identifier.getSimpleName()) && identifier.getFieldType() != null);
+                    return identifier;
+                }
+            }.visit(x, 0);
+        }
+        return reads.get();
     }
 
     /**
@@ -680,7 +787,9 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                 for (J p : ((J.Lambda) v).getParameters().getParameters()) {
                     if (p instanceof J.VariableDeclarations && declares((J.VariableDeclarations) p, name) ||
                         p instanceof J.Identifier && name.equals(((J.Identifier) p).getSimpleName())) {
-                        return "a lambda parameter";
+                        // Its rebuilds are mapped into the list the model holds, or returned
+                        return name.equals(c.getParentTreeCursor().getMessage(LIFTED_ELEMENT)) ||
+                               returns((J.Lambda) v, name) ? null : "a lambda parameter";
                     }
                 }
             } else if (v instanceof J.MethodDeclaration || v instanceof J.ClassDeclaration) {
@@ -688,6 +797,54 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
             }
         }
         return null;
+    }
+
+    /**
+     * The element of a {@code r.xs().forEach(x -> { ... });} statement, where {@code r} is a v2 model variable or field and
+     * {@code xs()} one of its lists of models, so that the rebuilds of {@code x} can be mapped into a list stored back into {@code r}.
+     */
+    private static @Nullable String liftableForEach(J.MethodInvocation m, Cursor cursor) {
+        if (!"forEach".equals(m.getSimpleName()) || m.getArguments().size() != 1 || !(m.getArguments().get(0) instanceof J.Lambda) ||
+            !(cursor.getParentTreeCursor().getValue() instanceof J.Block) || !(m.getSelect() instanceof J.MethodInvocation)) {
+            return null;
+        }
+        J.Lambda lambda = (J.Lambda) m.getArguments().get(0);
+        J.MethodInvocation getter = (J.MethodInvocation) m.getSelect();
+        Expression model = getter.getSelect();
+        if (!(lambda.getBody() instanceof J.Block) || ((J.Block) lambda.getBody()).getStatements().isEmpty() ||
+            lambda.getParameters().getParameters().size() != 1 ||
+            !(lambda.getParameters().getParameters().get(0) instanceof J.VariableDeclarations) ||
+            !(getter.getArguments().isEmpty() || getter.getArguments().get(0) instanceof J.Empty) ||
+            !TypeUtils.isAssignableTo("java.util.List", getter.getType()) ||
+            !(model instanceof J.Identifier || model instanceof J.FieldAccess) || !isV2Model(model) ||
+            model instanceof J.Identifier && discardingScope(((J.Identifier) model).getSimpleName(), cursor) != null) {
+            return null;
+        }
+        J.VariableDeclarations param = (J.VariableDeclarations) lambda.getParameters().getParameters().get(0);
+        if (param.getVariables().size() != 1 || !isV2ModelType(param.getVariables().get(0).getType())) {
+            return null;
+        }
+        return param.getVariables().get(0).getSimpleName();
+    }
+
+    private static boolean returns(J.Lambda lambda, String name) {
+        if (!(lambda.getBody() instanceof J.Block) || ((J.Block) lambda.getBody()).getStatements().isEmpty()) {
+            return false;
+        }
+        List<Statement> statements = ((J.Block) lambda.getBody()).getStatements();
+        Statement last = statements.get(statements.size() - 1);
+        return last instanceof J.Return && ((J.Return) last).getExpression() instanceof J.Identifier &&
+               name.equals(((J.Identifier) ((J.Return) last).getExpression()).getSimpleName());
+    }
+
+    /**
+     * The builder method of the property a getter reads: v2's {@code a()}, or a v1 {@code getA()} v2-migration left.
+     */
+    private static String getterProperty(String getter) {
+        if (getter.startsWith("get") && getter.length() > 3 && Character.isUpperCase(getter.charAt(3))) {
+            return Character.toLowerCase(getter.charAt(3)) + getter.substring(4);
+        }
+        return getter;
     }
 
     private static boolean isLostRebuild(J j) {
