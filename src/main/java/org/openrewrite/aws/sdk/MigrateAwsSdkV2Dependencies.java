@@ -48,6 +48,7 @@ import org.openrewrite.maven.tree.GroupArtifactVersion;
 import org.openrewrite.maven.tree.ManagedDependency;
 import org.openrewrite.maven.tree.MavenRepository;
 import org.openrewrite.maven.tree.MavenResolutionResult;
+import org.openrewrite.maven.tree.Pom;
 import org.openrewrite.maven.tree.ResolvedDependency;
 import org.openrewrite.maven.tree.ResolvedPom;
 import org.openrewrite.maven.tree.Scope;
@@ -422,7 +423,8 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
         ResolvedPom resolved = mrr.getPom();
         Map<String, Boolean> required = required(module, acc);
         if (!wasOnV1(module, required, acc)) {
-            return pom;
+            // a module that gets v2 from another module of the project needs a matching apache5-client stack as well
+            return dependsOnMigratedModule(mrr, module, acc) ? alignApache5ClientStack(pom, mrr, version(), path, ctx) : pom;
         }
         String version = version();
         boolean mainUsesService = mainUsesService(pom, required);
@@ -594,6 +596,36 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
             }
         }
         return false;
+    }
+
+    /**
+     * Whether another module of the project that this module needs at runtime, directly or transitively, migrates to a
+     * v2 service artifact. Its {@code apache5-client} comes along, but this module's own dependency management decides
+     * the httpclient5 version it runs with.
+     */
+    private boolean dependsOnMigratedModule(MavenResolutionResult mrr, Path module, Accumulator acc) {
+        Map<String, Path> projectModules = new HashMap<>();
+        for (Map.Entry<Path, Pom> project : mrr.getProjectPoms().entrySet()) {
+            Path dir = project.getKey().getParent();
+            projectModules.put(project.getValue().getGav().getGroupId() + ":" + project.getValue().getGav().getArtifactId(),
+                    dir == null ? Paths.get("") : dir);
+        }
+        return !mrr.findDependencies(d -> {
+            Path dir = projectModules.get(d.getGroupId() + ":" + d.getArtifactId());
+            if (dir == null || dir.equals(module)) {
+                return false;
+            }
+            Map<String, Boolean> required = required(dir, acc);
+            if (!wasOnV1(dir, required, acc)) {
+                return false;
+            }
+            for (String artifact : required.keySet()) {
+                if (!isCoreArtifact(artifact)) {
+                    return true;
+                }
+            }
+            return false;
+        }, Scope.Runtime).isEmpty();
     }
 
     /**

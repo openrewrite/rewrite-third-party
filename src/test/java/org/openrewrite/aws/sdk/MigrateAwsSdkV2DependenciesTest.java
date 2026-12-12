@@ -235,6 +235,95 @@ class MigrateAwsSdkV2DependenciesTest implements RewriteTest {
     }
 
     @Test
+    void moduleThatGetsV2FromAnotherModuleRaisesItsOlderHttpComponents() {
+        rewriteRun(
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <parent>
+                      <groupId>org.springframework.boot</groupId>
+                      <artifactId>spring-boot-starter-parent</artifactId>
+                      <version>3.1.12</version>
+                  </parent>
+                  <groupId>com.example</groupId>
+                  <artifactId>parent</artifactId>
+                  <version>1.0</version>
+                  <packaging>pom</packaging>
+                  <modules>
+                      <module>dao</module>
+                      <module>app</module>
+                  </modules>
+              </project>
+              """
+          ),
+          mavenProject("dao",
+            //language=java
+            srcMainJava(
+              java(
+                """
+                  import com.amazonaws.services.s3.AmazonS3;
+
+                  class Clients {
+                      AmazonS3 s3;
+                  }
+                  """
+              )
+            ),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <parent>
+                        <groupId>com.example</groupId>
+                        <artifactId>parent</artifactId>
+                        <version>1.0</version>
+                    </parent>
+                    <artifactId>dao</artifactId>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.amazonaws</groupId>
+                            <artifactId>aws-java-sdk-s3</artifactId>
+                            <version>1.12.700</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(actual -> assertThat(actual)
+                .contains("<artifactId>s3</artifactId>", "<artifactId>httpclient5</artifactId>")
+                .actual())
+            )
+          ),
+          // the app runs with the dao's apache5-client, but its own dependency management picks httpclient5
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <parent>
+                      <groupId>com.example</groupId>
+                      <artifactId>parent</artifactId>
+                      <version>1.0</version>
+                  </parent>
+                  <artifactId>app</artifactId>
+                  <dependencies>
+                      <dependency>
+                          <groupId>com.example</groupId>
+                          <artifactId>dao</artifactId>
+                          <version>1.0</version>
+                      </dependency>
+                  </dependencies>
+              </project>
+              """,
+            spec -> spec.path("app/pom.xml").after(actual -> assertThat(actual)
+              .containsPattern("<groupId>org.apache.httpcomponents.client5</groupId>\\s*<artifactId>httpclient5</artifactId>\\s*<version>5\\.([4-9]|\\d{2,})\\.")
+              .containsPattern("<artifactId>httpcore5</artifactId>\\s*<version>5\\.([3-9]|\\d{2,})\\.")
+              .doesNotContain("com.amazonaws", "software.amazon.awssdk")
+              .actual())
+          )
+        );
+    }
+
+    @Test
     void springBootParentsHttpComponentsThatApache5ClientLinksAgainstAreLeftAlone() {
         rewriteRun(
           mavenProject("app",
