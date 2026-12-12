@@ -90,6 +90,7 @@ recipeList:
   - org.openrewrite.aws.sdk.CompleteAwsServiceExceptionConstructors
   - org.openrewrite.aws.sdk.CompleteAwsAsyncClientCalls
   - org.openrewrite.aws.sdk.CompleteS3ObjectMigration
+  - org.openrewrite.aws.sdk.CompleteV2GetterMethodReferences
   - org.openrewrite.aws.sdk.CompleteV2ModelMutations
   - org.openrewrite.aws.sdk.CompleteV2MockitoStubs
   - org.openrewrite.aws.sdk.MigrateXRayTracingHandler
