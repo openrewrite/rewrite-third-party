@@ -2315,7 +2315,8 @@ public final class DynamoDbDocumentApi {
         }
 
         public QuerySpec withExclusiveStartKey(KeyAttribute... exclusiveStartKey) {
-            return withExclusiveStartKey(new PrimaryKey(exclusiveStartKey));
+            // as v1, null clears the start key
+            return withExclusiveStartKey(exclusiveStartKey == null ? null : new PrimaryKey(exclusiveStartKey));
         }
 
         ItemCollection<QueryOutcome> run(DynamoDbClient client, String tableName, String indexName) {
@@ -2558,7 +2559,8 @@ public final class DynamoDbDocumentApi {
         }
 
         public ScanSpec withExclusiveStartKey(KeyAttribute... exclusiveStartKey) {
-            return withExclusiveStartKey(new PrimaryKey(exclusiveStartKey));
+            // as v1, null clears the start key
+            return withExclusiveStartKey(exclusiveStartKey == null ? null : new PrimaryKey(exclusiveStartKey));
         }
 
         ItemCollection<ScanOutcome> run(DynamoDbClient client, String tableName, String indexName) {

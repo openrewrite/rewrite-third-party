@@ -152,7 +152,8 @@ class DynamoDbDocumentApiShimTest {
               out.add(items.getAccumulatedScannedCount());
 
               // a result limit below the page size asks for no more than it
-              ItemCollection<ScanOutcome> limited = table.scan(new ScanSpec().withMaxResultSize(1).withMaxPageSize(10));
+              ItemCollection<ScanOutcome> limited = table.scan(new ScanSpec().withMaxResultSize(1).withMaxPageSize(10)
+                  .withExclusiveStartKey((KeyAttribute[]) null));
               List<String> limitedIds = new ArrayList<>();
               for (Item item : limited) {
                   limitedIds.add(item.getString("PK"));
@@ -221,6 +222,8 @@ class DynamoDbDocumentApiShimTest {
         ScanRequest scan = requests.stream().filter(ScanRequest.class::isInstance)
           .map(ScanRequest.class::cast).findFirst().orElseThrow();
         assertThat(scan.limit()).isEqualTo(1);
+        // a null start key, as callers pass when there is none, sends none
+        assertThat(scan.hasExclusiveStartKey()).isFalse();
         assertThat(requests.stream().filter(ScanRequest.class::isInstance)).hasSize(1);
 
         UpdateItemRequest update = requests.stream().filter(UpdateItemRequest.class::isInstance)
