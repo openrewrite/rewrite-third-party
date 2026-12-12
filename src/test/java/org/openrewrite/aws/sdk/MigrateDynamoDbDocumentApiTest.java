@@ -218,4 +218,175 @@ class MigrateDynamoDbDocumentApiTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void expressionBuilderAndPagesMoveToGeneratedClass() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              package com.example;
+
+              import com.amazonaws.services.dynamodbv2.document.*;
+              import com.amazonaws.services.dynamodbv2.document.spec.QuerySpec;
+              import com.amazonaws.services.dynamodbv2.document.spec.UpdateItemSpec;
+              import com.amazonaws.services.dynamodbv2.xspec.Condition;
+              import com.amazonaws.services.dynamodbv2.xspec.ExpressionSpecBuilder;
+              import com.amazonaws.services.dynamodbv2.xspec.UpdateAction;
+
+              import java.util.Iterator;
+              import java.util.List;
+
+              import static com.amazonaws.services.dynamodbv2.xspec.ExpressionSpecBuilder.*;
+
+              class People {
+                  String find(Table table, String id) {
+                      ItemCollection<QueryOutcome> items = table.getIndex("gsi").query(new QuerySpec()
+                          .withHashKey("namespacedId", id)
+                          .withExpressionSpec(new ExpressionSpecBuilder()
+                              .withCondition(S("SK").eq("Namespace#a"))
+                              .addProjection("PK")
+                              .buildForQuery()));
+                      Iterator<Page<Item, QueryOutcome>> pages = items.pages().iterator();
+                      return pages.hasNext() ? pages.next().getLowLevelResult().getItems().get(0).getString("PK") : null;
+                  }
+
+                  void delete(Table table, PrimaryKey key, List<Condition> conditions, UpdateAction action) {
+                      Condition condition = conditions.stream().reduce(Condition::and).orElse(null);
+                      table.updateItem(new UpdateItemSpec()
+                          .withPrimaryKey(key)
+                          .withExpressionSpec(new ExpressionSpecBuilder()
+                              .addUpdate(action)
+                              .addUpdate(S("status").set("DELETED"))
+                              .withCondition(attribute_exists("PK").and(condition))
+                              .buildForUpdate()));
+                  }
+              }
+              """,
+            """
+              package com.example;
+
+              import java.util.Iterator;
+              import java.util.List;
+
+              import static com.example.DynamoDbDocumentApi.ExpressionSpecBuilder.*;
+
+              class People {
+                  String find(DynamoDbDocumentApi.Table table, String id) {
+                      DynamoDbDocumentApi.ItemCollection<DynamoDbDocumentApi.QueryOutcome> items = table.getIndex("gsi").query(new DynamoDbDocumentApi.QuerySpec()
+                          .withHashKey("namespacedId", id)
+                          .withExpressionSpec(new DynamoDbDocumentApi.ExpressionSpecBuilder()
+                              .withCondition(S("SK").eq("Namespace#a"))
+                              .addProjection("PK")
+                              .buildForQuery()));
+                      Iterator<DynamoDbDocumentApi.Page<DynamoDbDocumentApi.Item, DynamoDbDocumentApi.QueryOutcome>> pages = items.pages().iterator();
+                      return pages.hasNext() ? pages.next().getLowLevelResult().getItems().get(0).getString("PK") : null;
+                  }
+
+                  void delete(DynamoDbDocumentApi.Table table, DynamoDbDocumentApi.PrimaryKey key, List<DynamoDbDocumentApi.Condition> conditions, DynamoDbDocumentApi.UpdateAction action) {
+                      DynamoDbDocumentApi.Condition condition = conditions.stream().reduce(DynamoDbDocumentApi.Condition::and).orElse(null);
+                      table.updateItem(new DynamoDbDocumentApi.UpdateItemSpec()
+                          .withPrimaryKey(key)
+                          .withExpressionSpec(new DynamoDbDocumentApi.ExpressionSpecBuilder()
+                              .addUpdate(action)
+                              .addUpdate(S("status").set("DELETED"))
+                              .withCondition(attribute_exists("PK").and(condition))
+                              .buildForUpdate()));
+                  }
+              }
+              """
+          ),
+          java(
+            doesNotExist(),
+            """
+              package com.example;
+              """,
+            spec -> spec.path("com/example/DynamoDbDocumentApi.java")
+              .after(actual -> assertThat(actual).contains("public static final class ExpressionSpecBuilder",
+                "public QuerySpec withExpressionSpec(QueryExpressionSpec xspec)", "public static class Page<T, R>").actual())
+          )
+        );
+    }
+
+    @Test
+    void batchOperationsAndIteratorsMoveToGeneratedClass() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              package com.example;
+
+              import com.amazonaws.services.dynamodbv2.document.*;
+              import com.amazonaws.services.dynamodbv2.document.internal.IteratorSupport;
+              import com.amazonaws.services.dynamodbv2.document.spec.BatchWriteItemSpec;
+
+              import java.util.List;
+              import java.util.Map;
+
+              class Batches {
+                  int count(ItemCollection<QueryOutcome> items) {
+                      IteratorSupport<Item, QueryOutcome> iterator = items.iterator();
+                      while (iterator.hasNext()) {
+                          iterator.next();
+                      }
+                      return items.getAccumulatedScannedCount();
+                  }
+
+                  Map<String, List<Item>> get(DynamoDB dynamoDB, String table, String id) {
+                      TableKeysAndAttributes keys = new TableKeysAndAttributes(table).withConsistentRead(true)
+                          .addHashOnlyPrimaryKey("id", id);
+                      BatchGetItemOutcome outcome = dynamoDB.batchGetItem(keys);
+                      return outcome.getTableItems();
+                  }
+
+                  void write(DynamoDB dynamoDB, TableWriteItems items) {
+                      BatchWriteItemOutcome outcome = dynamoDB.batchWriteItem(new BatchWriteItemSpec().withTableWriteItems(items));
+                      while (!outcome.getUnprocessedItems().isEmpty()) {
+                          outcome = dynamoDB.batchWriteItem(new BatchWriteItemSpec().withUnprocessedItems(outcome.getUnprocessedItems()));
+                      }
+                  }
+              }
+              """,
+            """
+              package com.example;
+
+              import java.util.List;
+              import java.util.Map;
+
+              class Batches {
+                  int count(DynamoDbDocumentApi.ItemCollection<DynamoDbDocumentApi.QueryOutcome> items) {
+                      DynamoDbDocumentApi.IteratorSupport<DynamoDbDocumentApi.Item, DynamoDbDocumentApi.QueryOutcome> iterator = items.iterator();
+                      while (iterator.hasNext()) {
+                          iterator.next();
+                      }
+                      return items.getAccumulatedScannedCount();
+                  }
+
+                  Map<String, List<DynamoDbDocumentApi.Item>> get(DynamoDbDocumentApi.DynamoDB dynamoDB, String table, String id) {
+                      DynamoDbDocumentApi.TableKeysAndAttributes keys = new DynamoDbDocumentApi.TableKeysAndAttributes(table).withConsistentRead(true)
+                          .addHashOnlyPrimaryKey("id", id);
+                      DynamoDbDocumentApi.BatchGetItemOutcome outcome = dynamoDB.batchGetItem(keys);
+                      return outcome.getTableItems();
+                  }
+
+                  void write(DynamoDbDocumentApi.DynamoDB dynamoDB, DynamoDbDocumentApi.TableWriteItems items) {
+                      DynamoDbDocumentApi.BatchWriteItemOutcome outcome = dynamoDB.batchWriteItem(new DynamoDbDocumentApi.BatchWriteItemSpec().withTableWriteItems(items));
+                      while (!outcome.getUnprocessedItems().isEmpty()) {
+                          outcome = dynamoDB.batchWriteItem(new DynamoDbDocumentApi.BatchWriteItemSpec().withUnprocessedItems(outcome.getUnprocessedItems()));
+                      }
+                  }
+              }
+              """
+          ),
+          java(
+            doesNotExist(),
+            """
+              package com.example;
+              """,
+            spec -> spec.path("com/example/DynamoDbDocumentApi.java")
+              .after(actual -> assertThat(actual).contains("public static class TableKeysAndAttributes",
+                "public static class BatchWriteItemSpec", "public static class IteratorSupport<T, R>").actual())
+          )
+        );
+    }
 }
