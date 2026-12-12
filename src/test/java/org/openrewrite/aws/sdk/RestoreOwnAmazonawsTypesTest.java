@@ -123,4 +123,53 @@ class RestoreOwnAmazonawsTypesTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void ownBaseClassAndItsSubclassKeepTheirNames() {
+        rewriteRun(
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().types(TypeValidation.none()).build()),
+          //language=java
+          java(
+            """
+              package com.amazonaws.services.dynamodbv2.streamsadapter.ddblocal;
+
+              import com.amazonaws.services.sqs.AmazonSQS;
+
+              public abstract class DynamoDBStreamsLocalTestBase {
+                  protected AmazonSQS sqs;
+              }
+              """,
+            """
+              package com.amazonaws.services.dynamodbv2.streamsadapter.ddblocal;
+
+              import software.amazon.awssdk.services.sqs.SqsClient;
+
+              public abstract class DynamoDBStreamsLocalTestBase {
+                  protected SqsClient sqs;
+              }
+              """
+          ),
+          //language=java
+          java(
+            """
+              package com.amazonaws.services.dynamodbv2.streamsadapter.ddblocal;
+
+              import com.amazonaws.services.sqs.AmazonSQS;
+
+              public class DynamoDBStreamsKinesisAdapterIntegrationTest extends DynamoDBStreamsLocalTestBase {
+                  AmazonSQS other;
+              }
+              """,
+            """
+              package com.amazonaws.services.dynamodbv2.streamsadapter.ddblocal;
+
+              import software.amazon.awssdk.services.sqs.SqsClient;
+
+              public class DynamoDBStreamsKinesisAdapterIntegrationTest extends DynamoDBStreamsLocalTestBase {
+                  SqsClient other;
+              }
+              """
+          )
+        );
+    }
 }
