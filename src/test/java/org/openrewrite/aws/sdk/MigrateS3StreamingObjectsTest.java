@@ -108,6 +108,52 @@ class MigrateS3StreamingObjectsTest implements RewriteTest {
     }
 
     @Test
+    void uploadWithTheModelImportedOnDemand() {
+        rewriteRun(
+          // v2-migration's putObject templates leave RequestBody and the request builder without types
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().types(TypeValidation.none()).build()),
+          //language=java
+          java(
+            """
+              import com.amazonaws.services.s3.AmazonS3;
+              import com.amazonaws.services.s3.model.*;
+
+              import java.io.ByteArrayInputStream;
+
+              class Uploads {
+                  AmazonS3 s3Client;
+
+                  void put(String bucket, String key, byte[] bytes) {
+                      ObjectMetadata objectMetadata = new ObjectMetadata();
+                      objectMetadata.setContentLength(bytes.length);
+                      PutObjectRequest putObjectRequest = new PutObjectRequest(bucket, key, new ByteArrayInputStream(bytes), objectMetadata);
+                      s3Client.putObject(putObjectRequest);
+                  }
+              }
+              """,
+            """
+              import software.amazon.awssdk.core.sync.RequestBody;
+              import software.amazon.awssdk.services.s3.S3Client;
+              import software.amazon.awssdk.services.s3.model.*;
+
+              import java.io.ByteArrayInputStream;
+
+              class Uploads {
+                  S3Client s3Client;
+
+                  void put(String bucket, String key, byte[] bytes) {
+                      HeadObjectResponse objectMetadata = HeadObjectResponse.builder()
+                              .build();
+                      s3Client.putObject(PutObjectRequest.builder().bucket(bucket).key(key).contentLength((long) bytes.length)
+                              .build(), RequestBody.fromInputStream(new ByteArrayInputStream(bytes), bytes.length));
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void requestUsedTwiceIsLeftToV2Migration() {
         rewriteRun(
           spec -> spec.recipe(new PrepareS3StreamingRequests()),

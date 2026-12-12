@@ -282,11 +282,24 @@ public class CompleteS3ObjectMigration extends Recipe {
             }
             if ((type == null || type instanceof JavaType.Unknown) && e instanceof J.Identifier && cu != null) {
                 // an untyped builder chain starts from the model class, which the import identifies
+                String name = ((J.Identifier) e).getSimpleName();
+                boolean onDemand = false;
+                boolean imported = false;
                 for (J.Import i : cu.getImports()) {
-                    if (!i.isStatic() && i.getClassName().equals(((J.Identifier) e).getSimpleName()) &&
-                        i.getTypeName().startsWith(V2_MODEL)) {
-                        return true;
+                    if (i.isStatic()) {
+                        continue;
                     }
+                    if (i.getClassName().equals(name)) {
+                        if (i.getTypeName().startsWith(V2_MODEL)) {
+                            return true;
+                        }
+                        imported = true;
+                    } else if ("*".equals(i.getQualid().getSimpleName()) && (i.getPackageName() + ".").equals(V2_MODEL)) {
+                        onDemand = true;
+                    }
+                }
+                if (onDemand && !imported && Character.isUpperCase(name.charAt(0))) {
+                    return true;
                 }
             }
         }
