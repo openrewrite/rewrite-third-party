@@ -84,6 +84,7 @@ recipeList:
   - org.openrewrite.aws.sdk.RestoreOwnAmazonawsTypes
   # Post: these key on the v2 types v2-migration leaves behind. First, as the others cannot template a call named `null`
   - org.openrewrite.aws.sdk.CompleteDynamoDbAttributeValues
+  - org.openrewrite.aws.sdk.MigrateAwsClientShutdown
   - org.openrewrite.aws.sdk.CompleteAwsServiceExceptionConstructors
   - org.openrewrite.aws.sdk.CompleteAwsAsyncClientCalls
   - org.openrewrite.aws.sdk.CompleteS3ObjectMigration
