@@ -18,13 +18,16 @@ package org.openrewrite.aws.sdk.search;
 import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.*;
+import org.openrewrite.aws.sdk.AwsSdkV2Coordinates;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaType;
+import org.openrewrite.java.tree.TypeUtils;
 import org.openrewrite.marker.SearchResult;
 
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class FindAwsSdkV1MigrationTargets extends ScanningRecipe<Set<String>> {
 
@@ -32,7 +35,7 @@ public class FindAwsSdkV1MigrationTargets extends ScanningRecipe<Set<String>> {
     final String displayName = "Find inputs to AWS's SDK v1 to v2 migration";
 
     @Getter
-    final String description = "Marks Java sources that use `com.amazonaws` types, and the Maven and Gradle build files that declare " +
+    final String description = "Marks Java sources that use `com.amazonaws` types other than the DynamoDB Lock Client's, and the Maven and Gradle build files that declare " +
             "`com.amazonaws` artifacts the migration renames. Types the repository declares itself in `com.amazonaws` packages, as " +
             "the DynamoDB Streams Kinesis Adapter does, do not count, since AWS's recipes would rename them as if they were SDK " +
             "types. Used as a precondition because AWS's recipes fail or half-migrate on other languages and " +
@@ -67,7 +70,9 @@ public class FindAwsSdkV1MigrationTargets extends ScanningRecipe<Set<String>> {
                 SourceFile sf = (SourceFile) tree;
                 String path = sf.getSourcePath().toString().replace('\\', '/');
                 if (tree instanceof J.CompilationUnit && path.endsWith(".java")) {
-                    return usesForeignAmazonawsType((J.CompilationUnit) tree, declared) ? SearchResult.found(tree) : tree;
+                    J.CompilationUnit cu = (J.CompilationUnit) tree;
+                    return usesForeignAmazonawsType(cu, declared) && usesMoreThanDynamoDbLockClient(cu, declared) ?
+                            SearchResult.found(tree) : tree;
                 }
                 // AWS's type changes otherwise make invisible edits to build files without SDK v1, which never stabilize
                 return isBuildFile(path) && sf.printAll().contains("com.amazonaws") ? SearchResult.found(tree) : tree;
@@ -122,6 +127,64 @@ public class FindAwsSdkV1MigrationTargets extends ScanningRecipe<Set<String>> {
 
     private static boolean isForeign(String fqn, Set<String> declared) {
         return fqn.startsWith("com.amazonaws.") && !declared.contains(fqn);
+    }
+
+    /**
+     * The DynamoDB Lock Client shares SDK v1's packages, but from 1.2.0 on is built on SDK v2 under the same names, so a
+     * source that only uses it has nothing to migrate.
+     */
+    private static boolean usesMoreThanDynamoDbLockClient(J.CompilationUnit cu, Set<String> declared) {
+        // What the code refers to, rather than the types in use, which also hold the parameter types of the lock client's
+        // methods: SDK v1 types before 1.2.0
+        AtomicBoolean found = new AtomicBoolean();
+        new JavaIsoVisitor<AtomicBoolean>() {
+            @Override
+            public @Nullable J visit(@Nullable Tree tree, AtomicBoolean f) {
+                return f.get() ? (J) tree : super.visit(tree, f);
+            }
+
+            @Override
+            public J.Import visitImport(J.Import anImport, AtomicBoolean f) {
+                if (isV1OutsideLockClient(anImport.getTypeName(), declared)) {
+                    f.set(true);
+                }
+                return anImport;
+            }
+
+            @Override
+            public J.Identifier visitIdentifier(J.Identifier identifier, AtomicBoolean f) {
+                check(identifier.getType(), f);
+                return identifier;
+            }
+
+            @Override
+            public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, AtomicBoolean f) {
+                if (method.getMethodType() != null) {
+                    check(method.getMethodType().getDeclaringType(), f);
+                }
+                return super.visitMethodInvocation(method, f);
+            }
+
+            @Override
+            public J.MemberReference visitMemberReference(J.MemberReference memberRef, AtomicBoolean f) {
+                if (memberRef.getMethodType() != null) {
+                    check(memberRef.getMethodType().getDeclaringType(), f);
+                }
+                return super.visitMemberReference(memberRef, f);
+            }
+
+            private void check(@Nullable JavaType type, AtomicBoolean f) {
+                JavaType.FullyQualified fq = TypeUtils.asFullyQualified(type);
+                if (fq != null && isV1OutsideLockClient(fq.getFullyQualifiedName(), declared)) {
+                    f.set(true);
+                }
+            }
+        }.visit(cu, found);
+        return found.get();
+    }
+
+    private static boolean isV1OutsideLockClient(String fqn, Set<String> declared) {
+        return isForeign(fqn, declared) && !AwsSdkV2Coordinates.isDynamoDbLockClientType(fqn);
     }
 
     static boolean isBuildFile(String path) {

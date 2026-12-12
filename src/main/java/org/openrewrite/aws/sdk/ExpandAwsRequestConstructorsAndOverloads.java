@@ -361,7 +361,8 @@ public class ExpandAwsRequestConstructorsAndOverloads extends Recipe {
             return false;
         }
         String declaring = mt.getDeclaringType().getFullyQualifiedName();
-        if (!declaring.startsWith("com.amazonaws.services.") || declaring.startsWith("com.amazonaws.services.s3.")) {
+        if (!declaring.startsWith("com.amazonaws.services.") || declaring.startsWith("com.amazonaws.services.s3.") ||
+            AwsSdkV2Coordinates.isDynamoDbLockClientType(declaring)) {
             return false;
         }
         // Only the client interfaces and classes at the service root, e.g. com.amazonaws.services.sqs.AmazonSQS
