@@ -450,6 +450,57 @@ class MigrateAwsSdkV2DependenciesTest implements RewriteTest {
         );
     }
 
+    // A direct test-scoped dependency would win over the compile-scoped one dynamodb-enhanced brings in, and take the
+    // service off the main classpath
+    @Test
+    void testUsageOfArtifactAlreadyOnCompileClasspathAddsNothing() {
+        rewriteRun(
+          spec -> spec.parser(JavaParser.fromJavaVersion()
+            .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-dynamodb")),
+          mavenProject("app",
+            //language=java
+            srcTestJava(
+              java(
+                """
+                  import com.amazonaws.services.dynamodbv2.model.AttributeValue;
+
+                  class TableTest {
+                      AttributeValue value;
+                  }
+                  """
+              )
+            ),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <groupId>com.example</groupId>
+                    <artifactId>app</artifactId>
+                    <version>1.0</version>
+                    <dependencyManagement>
+                        <dependencies>
+                            <dependency>
+                                <groupId>software.amazon.awssdk</groupId>
+                                <artifactId>bom</artifactId>
+                                <version>%s</version>
+                                <type>pom</type>
+                                <scope>import</scope>
+                            </dependency>
+                        </dependencies>
+                    </dependencyManagement>
+                    <dependencies>
+                        <dependency>
+                            <groupId>software.amazon.awssdk</groupId>
+                            <artifactId>dynamodb-enhanced</artifactId>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """.formatted(V)
+            )
+          )
+        );
+    }
+
     @Test
     void deletesV1LoggingKeys() {
         rewriteRun(

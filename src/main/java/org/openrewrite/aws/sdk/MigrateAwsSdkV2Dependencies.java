@@ -48,7 +48,9 @@ import org.openrewrite.maven.tree.GroupArtifactVersion;
 import org.openrewrite.maven.tree.ManagedDependency;
 import org.openrewrite.maven.tree.MavenRepository;
 import org.openrewrite.maven.tree.MavenResolutionResult;
+import org.openrewrite.maven.tree.ResolvedDependency;
 import org.openrewrite.maven.tree.ResolvedPom;
+import org.openrewrite.maven.tree.Scope;
 import org.openrewrite.properties.PropertiesVisitor;
 import org.openrewrite.properties.tree.Properties;
 import org.openrewrite.semver.LatestRelease;
@@ -478,7 +480,7 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
         }
         for (Map.Entry<String, Boolean> e : required.entrySet()) {
             String artifact = e.getKey();
-            if (inheritsMavenDependency(resolved, artifact)) {
+            if (inheritsMavenDependency(resolved, artifact) || e.getValue() && onCompileClasspath(mrr, artifact)) {
                 continue;
             }
             Xml.Document before = doc;
@@ -517,6 +519,19 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
     private static boolean inheritsMavenDependency(ResolvedPom resolved, String artifact) {
         for (Dependency d : resolved.getRequestedDependencies()) {
             if (GROUP_ID.equals(resolved.getValue(d.getGroupId())) && artifact.equals(resolved.getValue(d.getArtifactId()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether another dependency already brings the artifact in at compile scope. Tests see it there too, and a direct
+     * test-scoped declaration would win over it and take it off the main classpath.
+     */
+    private static boolean onCompileClasspath(MavenResolutionResult mrr, String artifact) {
+        for (ResolvedDependency d : mrr.getDependencies().getOrDefault(Scope.Compile, emptyList())) {
+            if (GROUP_ID.equals(d.getGroupId()) && artifact.equals(d.getArtifactId())) {
                 return true;
             }
         }
