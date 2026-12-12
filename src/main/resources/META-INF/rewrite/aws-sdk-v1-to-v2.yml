@@ -80,6 +80,8 @@ recipeList:
       methodPattern: com.amazonaws.services.dynamodbv2.model.AttributeValue setNULL(java.lang.Boolean)
       newMethodName: withNULL
   - org.openrewrite.aws.sdk.AwsSdkJavaV1ToV2Safe
+  # Right after v2-migration, which renamed the repository's own types in `com.amazonaws.services` packages
+  - org.openrewrite.aws.sdk.RestoreOwnAmazonawsTypes
   # Post: these key on the v2 types v2-migration leaves behind. First, as the others cannot template a call named `null`
   - org.openrewrite.aws.sdk.CompleteDynamoDbAttributeValues
   - org.openrewrite.aws.sdk.CompleteAwsServiceExceptionConstructors
