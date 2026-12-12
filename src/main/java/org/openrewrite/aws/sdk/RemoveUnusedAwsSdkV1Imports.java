@@ -26,6 +26,7 @@ import org.openrewrite.java.search.UsesType;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaType;
 
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -56,7 +57,8 @@ public class RemoveUnusedAwsSdkV1Imports extends Recipe {
 
                     @Override
                     public J.Identifier visitIdentifier(J.Identifier identifier, Set<String> names) {
-                        names.add(identifier.getSimpleName());
+                        // v2-migration writes some parameterized types as one identifier, `ResponseInputStream<GetObjectResponse>`
+                        names.addAll(Arrays.asList(identifier.getSimpleName().split("[^\\w$]+")));
                         return identifier;
                     }
                 }.reduce(cu, new HashSet<>());
