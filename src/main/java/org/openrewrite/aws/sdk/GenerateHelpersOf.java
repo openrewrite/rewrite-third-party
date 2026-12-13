@@ -82,7 +82,7 @@ public class GenerateHelpersOf<T> extends ScanningRecipe<GenerateHelpersOf.Accum
             @Override
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
                 if (tree instanceof SourceFile) {
-                    acc.scope.scan((SourceFile) tree);
+                    acc.scope.scan((SourceFile) tree, ctx);
                     if (scanner.isAcceptable((SourceFile) tree, ctx)) {
                         scanner.visit(tree, ctx, getCursor());
                     }

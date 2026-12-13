@@ -30,6 +30,7 @@ import org.openrewrite.gradle.marker.GradleProject;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.tree.*;
 import org.openrewrite.marker.SearchResult;
+import org.openrewrite.maven.MavenExecutionContextView;
 import org.openrewrite.maven.UpdateMavenModel;
 import org.openrewrite.maven.tree.MavenResolutionResult;
 import org.openrewrite.maven.tree.Pom;
@@ -108,13 +109,13 @@ public class FindAwsSdkV1Remnants extends ScanningRecipe<FindAwsSdkV1Remnants.Ac
                 }
                 if (tree instanceof Xml.Document && ((Xml.Document) tree).getMarkers().findFirst(MavenResolutionResult.class).isPresent()) {
                     acc.pomsBefore.put(((Xml.Document) tree).getSourcePath(), ((Xml.Document) tree).printAll().hashCode());
-                    MavenResolutionResult mrr = ((Xml.Document) tree).getMarkers().findFirst(MavenResolutionResult.class).get();
+                    MavenResolutionResult mrr = MavenExecutionContextView.view(ctx).getResolutionResult((Xml.Document) tree).get();
                     acc.modules.add(mrr.getPom().getGroupId() + ":" + mrr.getPom().getArtifactId());
-                    recordTransitives(singletonList(directs((Xml.Document) tree)), acc);
+                    recordTransitives(singletonList(directs((Xml.Document) tree, ctx)), acc);
                 } else if (tree instanceof JavaSourceFile && ((JavaSourceFile) tree).getMarkers().findFirst(GradleProject.class).isPresent()) {
                     GradleProject gp = ((JavaSourceFile) tree).getMarkers().findFirst(GradleProject.class).get();
                     acc.modules.add(gp.getGroup() + ":" + gp.getName());
-                    recordTransitives(singletonList(directs((JavaSourceFile) tree)), acc);
+                    recordTransitives(singletonList(directs((JavaSourceFile) tree, ctx)), acc);
                 }
                 return tree;
             }
@@ -307,6 +308,7 @@ public class FindAwsSdkV1Remnants extends ScanningRecipe<FindAwsSdkV1Remnants.Ac
      * refreshed here, are resolved again. Parents are visited before their modules.
      */
     private static MavenResolutionResult currentResolution(Xml.Document pom, Accumulator acc, ExecutionContext ctx) {
+        // Keep the marker as the baseline for explicitly reparenting this document below.
         MavenResolutionResult mrr = pom.getMarkers().findFirst(MavenResolutionResult.class).get();
         MavenResolutionResult parent = mrr.getParent() == null ? null : withRefreshedAncestors(mrr.getParent(), acc);
         if (parent == mrr.getParent() && !editedInThisRun(pom, acc)) {
@@ -315,7 +317,7 @@ public class FindAwsSdkV1Remnants extends ScanningRecipe<FindAwsSdkV1Remnants.Ac
         MavenResolutionResult start = parent == mrr.getParent() ? mrr : mrr.withParent(parent);
         Xml.Document updated = (Xml.Document) new UpdateMavenModel<ExecutionContext>()
                 .visitNonNull(pom.withMarkers(pom.getMarkers().setByType(start)), ctx);
-        MavenResolutionResult result = updated.getMarkers().findFirst(MavenResolutionResult.class).get();
+        MavenResolutionResult result = MavenExecutionContextView.view(ctx).getResolutionResult(updated).get();
         if (result == start) {
             return mrr;
         }
@@ -345,14 +347,14 @@ public class FindAwsSdkV1Remnants extends ScanningRecipe<FindAwsSdkV1Remnants.Ac
         String path = build.getSourcePath().toString();
         Map<UUID, String> marks = new HashMap<>();
         Set<String> reported = new HashSet<>();
-        for (Declaration d : DeclaredDependencies.find(resolved)) {
+        for (Declaration d : DeclaredDependencies.find(resolved, ctx)) {
             String ga = d.getGroupId() + ":" + d.getArtifactId();
             // What another module of the repository brings in is reported on that module's build file
             if (d.isManaged() || acc.modules.contains(ga)) {
                 continue;
             }
-            List<ResolvedDependency> brought = DeclaredDependencies.broughtIn(resolved, d);
-            String version = d.getVersion() == null ? resolvedVersion(resolved, d) : d.getVersion();
+            List<ResolvedDependency> brought = DeclaredDependencies.broughtIn(resolved, d, ctx);
+            String version = d.getVersion() == null ? resolvedVersion(resolved, d, ctx) : d.getVersion();
             Set<String> v1 = new TreeSet<>();
             String reason = v1Reason(d.getGroupId(), d.getArtifactId(), version);
             if (reason != null && reported.add(ga)) {
@@ -368,7 +370,7 @@ public class FindAwsSdkV1Remnants extends ScanningRecipe<FindAwsSdkV1Remnants.Ac
                         transitive.add(r.getGroupId() + ":" + r.getArtifactId() + ":" + r.getVersion());
                     }
                 }
-            } else if (!resolvedByMarker(resolved, d)) {
+            } else if (!resolvedByMarker(resolved, d, ctx)) {
                 Set<String> known = version != null ? singleton(version) : acc.versions.getOrDefault(ga, emptySet());
                 if (known.size() == 1) {
                     transitive.addAll(acc.transitives.getOrDefault(ga + ":" + known.iterator().next(), emptySet()));
@@ -390,8 +392,8 @@ public class FindAwsSdkV1Remnants extends ScanningRecipe<FindAwsSdkV1Remnants.Ac
         return DeclaredDependencies.mark(build, marks);
     }
 
-    private static @Nullable String resolvedVersion(SourceFile resolved, Declaration d) {
-        for (ResolvedDependency r : directs(resolved)) {
+    private static @Nullable String resolvedVersion(SourceFile resolved, Declaration d, ExecutionContext ctx) {
+        for (ResolvedDependency r : directs(resolved, ctx)) {
             if (r.getGroupId().equals(d.getGroupId()) && r.getArtifactId().equals(d.getArtifactId())) {
                 return r.getVersion();
             }
@@ -399,13 +401,13 @@ public class FindAwsSdkV1Remnants extends ScanningRecipe<FindAwsSdkV1Remnants.Ac
         return null;
     }
 
-    private static boolean resolvedByMarker(SourceFile resolved, Declaration d) {
-        return resolvedVersion(resolved, d) != null;
+    private static boolean resolvedByMarker(SourceFile resolved, Declaration d, ExecutionContext ctx) {
+        return resolvedVersion(resolved, d, ctx) != null;
     }
 
-    private static List<ResolvedDependency> directs(SourceFile build) {
+    private static List<ResolvedDependency> directs(SourceFile build, ExecutionContext ctx) {
         List<ResolvedDependency> directs = new ArrayList<>();
-        MavenResolutionResult mrr = build.getMarkers().findFirst(MavenResolutionResult.class).orElse(null);
+        MavenResolutionResult mrr = MavenExecutionContextView.view(ctx).getResolutionResult(build).orElse(null);
         if (mrr != null) {
             for (List<ResolvedDependency> scope : mrr.getDependencies().values()) {
                 for (ResolvedDependency d : scope) {

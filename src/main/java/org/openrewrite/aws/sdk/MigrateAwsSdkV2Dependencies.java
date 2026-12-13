@@ -193,7 +193,7 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
                 SourceFile s = (SourceFile) tree;
                 preserveScanner.visit(s, ctx);
                 if (BuildFiles.isMavenPom(s)) {
-                    scanPom((Xml.Document) s, acc);
+                    scanPom((Xml.Document) s, acc, ctx);
                 } else if (BuildFiles.isGradleBuild(s)) {
                     scanGradle(s, acc);
                 } else if (s instanceof JavaSourceFile) {
@@ -251,10 +251,10 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
                 .add(v1Type);
     }
 
-    private static void scanPom(Xml.Document pom, Accumulator acc) {
+    private static void scanPom(Xml.Document pom, Accumulator acc, ExecutionContext ctx) {
         Path module = BuildFiles.moduleDir(pom);
         acc.moduleDirs.add(module);
-        MavenResolutionResult mrr = pom.getMarkers().findFirst(MavenResolutionResult.class).get();
+        MavenResolutionResult mrr = MavenExecutionContextView.view(ctx).getResolutionResult(pom).get();
         ResolvedPom resolved = mrr.getPom();
         for (Dependency d : resolved.getRequested().getDependencies()) {
             recordDeclared(acc, module, resolved.getValue(d.getGroupId()), resolved.getValue(d.getArtifactId()));
@@ -416,7 +416,7 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
     private Xml.Document editPom(Xml.Document pom, Accumulator acc, ExecutionContext ctx) {
         Path module = BuildFiles.moduleDir(pom);
         String path = pom.getSourcePath().toString();
-        MavenResolutionResult mrr = pom.getMarkers().findFirst(MavenResolutionResult.class).get();
+        MavenResolutionResult mrr = MavenExecutionContextView.view(ctx).getResolutionResult(pom).get();
         ResolvedPom resolved = mrr.getPom();
         Map<String, Boolean> required = required(module, acc);
         if (!wasOnV1(module, required, acc)) {

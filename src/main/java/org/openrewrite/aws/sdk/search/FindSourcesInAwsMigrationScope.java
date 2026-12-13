@@ -70,7 +70,7 @@ public class FindSourcesInAwsMigrationScope extends ScanningRecipe<AwsMigrationS
             @Override
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
                 if (tree instanceof SourceFile) {
-                    scope.scan((SourceFile) tree);
+                    scope.scan((SourceFile) tree, ctx);
                 }
                 return tree;
             }

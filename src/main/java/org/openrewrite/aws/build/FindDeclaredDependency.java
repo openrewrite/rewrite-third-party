@@ -20,6 +20,7 @@ import lombok.Value;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.*;
 import org.openrewrite.gradle.marker.GradleProject;
+import org.openrewrite.maven.MavenExecutionContextView;
 import org.openrewrite.maven.tree.MavenResolutionResult;
 import org.openrewrite.maven.tree.ResolvedDependency;
 import org.openrewrite.semver.Semver;
@@ -84,7 +85,7 @@ public class FindDeclaredDependency extends ScanningRecipe<Set<String>> {
             @Override
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
                 if (tree instanceof SourceFile) {
-                    tree.getMarkers().findFirst(MavenResolutionResult.class)
+                    tree.getMarkers().findFirst(MavenResolutionResult.class).map(currentMrr -> MavenExecutionContextView.view(ctx).getResolutionResult(currentMrr))
                             .ifPresent(mrr -> ownGroups.add(mrr.getPom().getGroupId()));
                     tree.getMarkers().findFirst(GradleProject.class)
                             .ifPresent(gp -> ownGroups.add(gp.getGroup()));
@@ -105,11 +106,11 @@ public class FindDeclaredDependency extends ScanningRecipe<Set<String>> {
                 }
                 SourceFile sf = (SourceFile) tree;
                 Map<UUID, Set<String>> found = new LinkedHashMap<>();
-                for (DeclaredDependencies.Declaration d : DeclaredDependencies.find(sf)) {
+                for (DeclaredDependencies.Declaration d : DeclaredDependencies.find(sf, ctx)) {
                     if (matches(d.getGroupId(), d.getArtifactId(), d.getVersion(), versions)) {
                         found.computeIfAbsent(d.getTreeId(), k -> new LinkedHashSet<>()).add(d.coordinates());
                     } else if (!ownGroups.contains(d.getGroupId())) {
-                        for (ResolvedDependency r : DeclaredDependencies.broughtIn(sf, d)) {
+                        for (ResolvedDependency r : DeclaredDependencies.broughtIn(sf, d, ctx)) {
                             if (matches(r.getGroupId(), r.getArtifactId(), r.getVersion(), versions)) {
                                 found.computeIfAbsent(d.getTreeId(), k -> new LinkedHashSet<>())
                                         .add(r.getGroupId() + ":" + r.getArtifactId() + ":" + r.getVersion() +
