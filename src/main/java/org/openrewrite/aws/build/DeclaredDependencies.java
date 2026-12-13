@@ -18,6 +18,7 @@ package org.openrewrite.aws.build;
 import lombok.Value;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.Cursor;
+import org.openrewrite.ExecutionContext;
 import org.openrewrite.SourceFile;
 import org.openrewrite.gradle.marker.GradleDependencyConfiguration;
 import org.openrewrite.gradle.marker.GradleProject;
@@ -29,6 +30,7 @@ import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaSourceFile;
 import org.openrewrite.kotlin.tree.K;
 import org.openrewrite.marker.SearchResult;
+import org.openrewrite.maven.MavenExecutionContextView;
 import org.openrewrite.maven.MavenIsoVisitor;
 import org.openrewrite.maven.tree.Dependency;
 import org.openrewrite.maven.tree.MavenResolutionResult;
@@ -105,11 +107,18 @@ public final class DeclaredDependencies {
     }
 
     public static List<Declaration> find(SourceFile sf) {
+        return find(sf, null);
+    }
+
+    /**
+     * Finds declarations using the latest Maven resolution for the current recipe run.
+     */
+    public static List<Declaration> find(SourceFile sf, @Nullable ExecutionContext ctx) {
         if (!isBuildFile(sf)) {
             return emptyList();
         }
         if (sf instanceof Xml.Document) {
-            return maven((Xml.Document) sf);
+            return maven((Xml.Document) sf, ctx);
         }
         if (sf instanceof JavaSourceFile) {
             return gradle((JavaSourceFile) sf);
@@ -122,11 +131,19 @@ public final class DeclaredDependencies {
      * changed, since the marker no longer describes it.
      */
     public static List<ResolvedDependency> broughtIn(SourceFile sf, Declaration d) {
+        return broughtIn(sf, d, null);
+    }
+
+    /**
+     * Finds transitive dependencies using the latest Maven resolution for the current recipe run.
+     */
+    public static List<ResolvedDependency> broughtIn(SourceFile sf, Declaration d, @Nullable ExecutionContext ctx) {
         if (d.isManaged()) {
             return emptyList();
         }
         List<ResolvedDependency> direct = new ArrayList<>();
-        MavenResolutionResult mrr = sf.getMarkers().findFirst(MavenResolutionResult.class).orElse(null);
+        MavenResolutionResult mrr = (ctx == null ? sf.getMarkers().findFirst(MavenResolutionResult.class) :
+                MavenExecutionContextView.view(ctx).getResolutionResult(sf)).orElse(null);
         GradleProject gp = sf.getMarkers().findFirst(GradleProject.class).orElse(null);
         if (mrr != null) {
             boolean unchanged = false;
@@ -203,9 +220,10 @@ public final class DeclaredDependencies {
         }.visitNonNull(sf, 0);
     }
 
-    private static List<Declaration> maven(Xml.Document pom) {
+    private static List<Declaration> maven(Xml.Document pom, @Nullable ExecutionContext ctx) {
         Map<String, String> properties = new HashMap<>();
-        MavenResolutionResult mrr = pom.getMarkers().findFirst(MavenResolutionResult.class).orElse(null);
+        MavenResolutionResult mrr = (ctx == null ? pom.getMarkers().findFirst(MavenResolutionResult.class) :
+                MavenExecutionContextView.view(ctx).getResolutionResult(pom)).orElse(null);
         if (mrr != null) {
             properties.putAll(mrr.getPom().getProperties());
             properties.put("project.version", mrr.getPom().getVersion());

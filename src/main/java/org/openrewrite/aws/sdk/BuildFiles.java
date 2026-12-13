@@ -25,6 +25,7 @@ import org.openrewrite.internal.ListUtils;
 import org.openrewrite.java.marker.JavaSourceSet;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaSourceFile;
+import org.openrewrite.maven.MavenExecutionContextView;
 import org.openrewrite.maven.MavenTagInsertionComparator;
 import org.openrewrite.maven.internal.InsertDependencyComparator;
 import org.openrewrite.maven.tree.MavenResolutionResult;
@@ -161,9 +162,9 @@ final class BuildFiles {
     /**
      * The resolved dependency graphs of a module's main and test compile classpaths.
      */
-    static Map<Boolean, List<ResolvedDependency>> directResolvedByTest(SourceFile buildFile) {
+    static Map<Boolean, List<ResolvedDependency>> directResolvedByTest(SourceFile buildFile, ExecutionContext ctx) {
         Map<Boolean, List<ResolvedDependency>> result = new HashMap<>();
-        Optional<MavenResolutionResult> mrr = buildFile.getMarkers().findFirst(MavenResolutionResult.class);
+        Optional<MavenResolutionResult> mrr = MavenExecutionContextView.view(ctx).getResolutionResult(buildFile);
         if (mrr.isPresent()) {
             result.put(false, ListUtils.filter(mrr.get().getDependencies().getOrDefault(Scope.Compile, emptyList()), ResolvedDependency::isDirect));
             result.put(true, ListUtils.filter(mrr.get().getDependencies().getOrDefault(Scope.Test, emptyList()), ResolvedDependency::isDirect));

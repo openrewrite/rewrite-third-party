@@ -23,6 +23,7 @@ import org.openrewrite.*;
 import org.openrewrite.gradle.marker.GradleDependencyConfiguration;
 import org.openrewrite.gradle.marker.GradleProject;
 import org.openrewrite.marker.SearchResult;
+import org.openrewrite.maven.MavenExecutionContextView;
 import org.openrewrite.maven.tree.MavenResolutionResult;
 import org.openrewrite.maven.tree.ResolvedDependency;
 import org.openrewrite.maven.tree.ResolvedPom;
@@ -60,15 +61,15 @@ public class FindBuildsByJmsNamespace extends Recipe {
                     return tree;
                 }
                 SourceFile s = (SourceFile) tree;
-                Boolean onJakarta = isOnJakarta(s);
+                Boolean onJakarta = isOnJakarta(s, ctx);
                 return onJakarta != null && onJakarta == jakarta ? SearchResult.found(s) : s;
             }
         };
     }
 
-    static @Nullable Boolean isOnJakarta(SourceFile s) {
+    static @Nullable Boolean isOnJakarta(SourceFile s, ExecutionContext ctx) {
         List<ResolvedDependency> resolved = new ArrayList<>();
-        MavenResolutionResult mrr = s.getMarkers().findFirst(MavenResolutionResult.class).orElse(null);
+        MavenResolutionResult mrr = MavenExecutionContextView.view(ctx).getResolutionResult(s).orElse(null);
         if (mrr != null) {
             ResolvedPom pom = mrr.getPom();
             String managedJms = pom.getManagedVersion("jakarta.jms", "jakarta.jms-api", null, null);

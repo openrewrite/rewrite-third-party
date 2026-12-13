@@ -25,6 +25,7 @@ import org.openrewrite.gradle.AddDependencyVisitor;
 import org.openrewrite.gradle.marker.GradleProject;
 import org.openrewrite.java.tree.JavaSourceFile;
 import org.openrewrite.java.tree.JavaType;
+import org.openrewrite.maven.MavenExecutionContextView;
 import org.openrewrite.maven.UpdateMavenModel;
 import org.openrewrite.maven.tree.MavenResolutionResult;
 import org.openrewrite.maven.tree.ResolvedDependency;
@@ -128,7 +129,7 @@ public class PreserveNonAwsTransitives extends ScanningRecipe<PreserveNonAwsTran
                 }
                 SourceFile s = (SourceFile) tree;
                 if (BuildFiles.isBuildFile(s)) {
-                    scanBuildFile(s, acc);
+                    scanBuildFile(s, acc, ctx);
                 } else if (s instanceof JavaSourceFile) {
                     scanSource((JavaSourceFile) s, acc);
                 }
@@ -169,10 +170,10 @@ public class PreserveNonAwsTransitives extends ScanningRecipe<PreserveNonAwsTran
         return best;
     }
 
-    private static void scanBuildFile(SourceFile buildFile, Accumulator acc) {
+    private static void scanBuildFile(SourceFile buildFile, Accumulator acc, ExecutionContext ctx) {
         Path module = BuildFiles.moduleDir(buildFile);
         acc.moduleDirs.add(module);
-        for (Map.Entry<Boolean, List<ResolvedDependency>> e : BuildFiles.directResolvedByTest(buildFile).entrySet()) {
+        for (Map.Entry<Boolean, List<ResolvedDependency>> e : BuildFiles.directResolvedByTest(buildFile, ctx).entrySet()) {
             Map<String, ResolvedDependency> all = BuildFiles.reachable(e.getValue(), d -> true);
             Map<String, ResolvedDependency> withoutAws = BuildFiles.reachable(e.getValue(),
                     d -> !isAwsV1Artifact(d.getGroupId(), d.getArtifactId()));
@@ -259,7 +260,7 @@ public class PreserveNonAwsTransitives extends ScanningRecipe<PreserveNonAwsTran
     private static SourceFile add(SourceFile buildFile, String groupId, String artifactId, String version,
                                   boolean testOnly, ExecutionContext ctx) {
         if (buildFile instanceof Xml.Document) {
-            MavenResolutionResult mrr = buildFile.getMarkers().findFirst(MavenResolutionResult.class).get();
+            MavenResolutionResult mrr = MavenExecutionContextView.view(ctx).getResolutionResult(buildFile).get();
             boolean managed = mrr.getPom().getManagedVersion(groupId, artifactId, null, null) != null;
             Xml.Document pom = BuildFiles.addMavenDependency((Xml.Document) buildFile, groupId, artifactId,
                     managed ? null : version, testOnly ? "test" : null, ctx);

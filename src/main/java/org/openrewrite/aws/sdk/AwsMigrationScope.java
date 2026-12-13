@@ -16,6 +16,7 @@
 package org.openrewrite.aws.sdk;
 
 import org.jspecify.annotations.Nullable;
+import org.openrewrite.ExecutionContext;
 import org.openrewrite.SourceFile;
 import org.openrewrite.Validated;
 import org.openrewrite.gradle.marker.GradleDependencyConfiguration;
@@ -23,6 +24,7 @@ import org.openrewrite.gradle.marker.GradleProject;
 import org.openrewrite.java.TypeMatcher;
 import org.openrewrite.java.tree.JavaSourceFile;
 import org.openrewrite.java.tree.JavaType;
+import org.openrewrite.maven.MavenExecutionContextView;
 import org.openrewrite.maven.tree.Dependency;
 import org.openrewrite.maven.tree.MavenResolutionResult;
 import org.openrewrite.maven.tree.ResolvedDependency;
@@ -105,6 +107,13 @@ public final class AwsMigrationScope {
      * Records the dependencies of a build file and which entries' types a source uses.
      */
     public void scan(SourceFile sourceFile) {
+        scan(sourceFile, null);
+    }
+
+    /**
+     * Records dependencies using the latest Maven resolution for the current recipe run.
+     */
+    public void scan(SourceFile sourceFile, @Nullable ExecutionContext ctx) {
         if (isEverything()) {
             return;
         }
@@ -112,7 +121,7 @@ public final class AwsMigrationScope {
         List<Entry> all = new ArrayList<>(only);
         all.addAll(except);
         for (int i = 0; i < all.size(); i++) {
-            if (all.get(i).matches(sourceFile)) {
+            if (all.get(i).matches(sourceFile, ctx)) {
                 moduleEntries.computeIfAbsent(module, k -> ConcurrentHashMap.newKeySet()).add(i);
             }
         }
@@ -233,8 +242,9 @@ public final class AwsMigrationScope {
             return new Entry(parts[0], parts[1], parts.length == 3 ? parts[2] : null, using);
         }
 
-        boolean matches(SourceFile sourceFile) {
-            Optional<MavenResolutionResult> maven = sourceFile.getMarkers().findFirst(MavenResolutionResult.class);
+        boolean matches(SourceFile sourceFile, @Nullable ExecutionContext ctx) {
+            Optional<MavenResolutionResult> maven = ctx == null ? sourceFile.getMarkers().findFirst(MavenResolutionResult.class) :
+                    MavenExecutionContextView.view(ctx).getResolutionResult(sourceFile);
             if (maven.isPresent()) {
                 for (Dependency d : maven.get().getPom().getRequestedDependencies()) {
                     if (matches(d.getGroupId(), d.getArtifactId(), null)) {

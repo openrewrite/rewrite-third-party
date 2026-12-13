@@ -19,10 +19,23 @@ import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
 import org.openrewrite.java.JavaParser;
+import org.openrewrite.aws.sdk.AwsMigrationScope;
+import org.openrewrite.maven.MavenExecutionContextView;
+import org.openrewrite.maven.MavenParser;
+import org.openrewrite.maven.tree.Dependency;
+import org.openrewrite.maven.tree.GroupArtifactVersion;
+import org.openrewrite.maven.tree.MavenResolutionResult;
+import org.openrewrite.maven.tree.ResolvedDependency;
+import org.openrewrite.maven.tree.ResolvedGroupArtifactVersion;
+import org.openrewrite.maven.tree.Scope;
+import org.openrewrite.xml.tree.Xml;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
 import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 import static org.openrewrite.java.Assertions.java;
 import static org.openrewrite.java.Assertions.mavenProject;
@@ -51,6 +64,36 @@ class FindSourcesInAwsMigrationScopeTest implements RewriteTest {
     public void defaults(RecipeSpec spec) {
         spec.parser(JavaParser.fromJavaVersion()
           .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-dynamodb"));
+    }
+
+    @Test
+    void contextAwareScanUsesUpdatedModelAndLegacyOverloadKeepsMarkerBehavior() {
+        var ctx = new InMemoryExecutionContext();
+        Xml.Document pom = (Xml.Document) MavenParser.builder().build().parse(ctx, """
+          <project>
+              <modelVersion>4.0.0</modelVersion>
+              <groupId>com.example</groupId>
+              <artifactId>app</artifactId>
+              <version>1</version>
+          </project>
+          """).findFirst().orElseThrow();
+        MavenResolutionResult marker = pom.getMarkers().findFirst(MavenResolutionResult.class).orElseThrow();
+        ResolvedDependency dependency = ResolvedDependency.builder()
+          .gav(new ResolvedGroupArtifactVersion(null, "com.amazonaws", "aws-java-sdk-core", "1.12.782", null))
+          .requested(Dependency.builder()
+            .gav(new GroupArtifactVersion("com.amazonaws", "aws-java-sdk-core", "1.12.782")).build())
+          .type("jar").build();
+        MavenExecutionContextView.view(ctx).updateResolutionResult(marker,
+          marker.withDependencies(Map.of(Scope.Compile, List.of(dependency))));
+        var current = AwsMigrationScope.of(List.of("com.amazonaws:aws-java-sdk-core"), null);
+        var legacy = AwsMigrationScope.of(List.of("com.amazonaws:aws-java-sdk-core"), null);
+
+        current.scan(pom, ctx);
+        legacy.scan(pom);
+
+        assertThat(current.includesModuleOf(pom.getSourcePath())).isTrue();
+        assertThat(legacy.includesModuleOf(pom.getSourcePath())).isFalse();
+        assertThat(pom.getMarkers().findFirst(MavenResolutionResult.class)).containsSame(marker);
     }
 
     @DocumentExample

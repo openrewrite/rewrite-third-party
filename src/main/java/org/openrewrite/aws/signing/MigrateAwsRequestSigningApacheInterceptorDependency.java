@@ -34,6 +34,7 @@ import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaSourceFile;
 import org.openrewrite.java.tree.JavaType;
 import org.openrewrite.marker.SearchResult;
+import org.openrewrite.maven.MavenExecutionContextView;
 import org.openrewrite.maven.MavenIsoVisitor;
 import org.openrewrite.maven.tree.*;
 import org.openrewrite.xml.XPathMatcher;
@@ -265,7 +266,7 @@ public class MigrateAwsRequestSigningApacheInterceptorDependency extends Scannin
                 if (module == null) {
                     return tree;
                 }
-                MavenResolutionResult mrr = sf.getMarkers().findFirst(MavenResolutionResult.class).orElse(null);
+                MavenResolutionResult mrr = MavenExecutionContextView.view(ctx).getResolutionResult(sf).orElse(null);
                 GradleProject gp = sf.getMarkers().findFirst(GradleProject.class).orElse(null);
                 if (mrr == null && gp == null) {
                     return tree;
