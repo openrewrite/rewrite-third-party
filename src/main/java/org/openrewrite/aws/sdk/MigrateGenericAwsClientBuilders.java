@@ -123,7 +123,7 @@ public class MigrateGenericAwsClientBuilders extends Recipe {
                         return m;
                     case "Credentials":
                         JavaType.Method renamed = mt.withName("credentialsProvider");
-                        return m.withName(m.getName().withSimpleName("credentialsProvider").withType(renamed)).withMethodType(renamed);
+                        return m.withName(m.getName().withSimpleName("credentialsProvider").withType(renamed));
                     default:
                         return m;
                 }

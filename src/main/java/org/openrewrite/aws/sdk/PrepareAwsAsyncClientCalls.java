@@ -144,7 +144,7 @@ public class PrepareAwsAsyncClientCalls extends ScanningRecipe<ProjectShims> {
                     }
                     String syncName = name.substring(0, name.length() - 5);
                     JavaType.Method renamed = mt.withName(syncName);
-                    return m.withName(m.getName().withSimpleName(syncName).withType(renamed)).withMethodType(renamed);
+                    return m.withName(m.getName().withSimpleName(syncName).withType(renamed));
                 }
                 return m;
             }

@@ -342,7 +342,7 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
                 mt.getParameterTypes().size() == 1 && TypeUtils.isOfClassType(mt.getParameterTypes().get(0), CANNED_ACL)) {
                 String name = m.getSimpleName().startsWith("with") ? "withAcl" : "setAcl";
                 JavaType.Method renamed = mt.withName(name);
-                return m.withName(m.getName().withSimpleName(name).withType(renamed)).withMethodType(renamed);
+                return m.withName(m.getName().withSimpleName(name).withType(renamed));
             }
             return m;
         }

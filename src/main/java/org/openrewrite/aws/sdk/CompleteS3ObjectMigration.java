@@ -257,7 +257,7 @@ public class CompleteS3ObjectMigration extends Recipe {
 
     private static J.MethodInvocation rename(J.MethodInvocation m, String name) {
         JavaType.@Nullable Method type = m.getMethodType() == null ? null : m.getMethodType().withName(name);
-        return m.withName(m.getName().withSimpleName(name).withType(type)).withMethodType(type);
+        return m.withName(m.getName().withSimpleName(name).withType(type));
     }
 
     private static boolean isIntLike(Expression e) {
