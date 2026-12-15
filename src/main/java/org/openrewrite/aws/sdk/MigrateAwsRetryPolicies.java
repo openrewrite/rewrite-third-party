@@ -211,7 +211,7 @@ public class MigrateAwsRetryPolicies extends Recipe {
                         GET_MAX_ERROR_RETRY.matches(m) ? "numRetries" : null;
                 if (renamed != null) {
                     JavaType.Method r = mt.withName(renamed);
-                    return m.withName(m.getName().withSimpleName(renamed).withType(r)).withMethodType(r);
+                    return m.withName(m.getName().withSimpleName(renamed).withType(r));
                 }
                 return m;
             }
