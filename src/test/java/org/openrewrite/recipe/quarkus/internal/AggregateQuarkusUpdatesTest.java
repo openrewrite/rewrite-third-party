@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.openrewrite.recipe.quarkus.internal.AggregateQuarkusUpdates.*;
 
@@ -78,7 +79,7 @@ class AggregateQuarkusUpdatesTest {
           new AggregateQuarkusUpdates.Version(3, 25, 0), List.of("io.quarkus.updates.camel.camel413.CamelQuarkusMigrationRecipe"),
           new AggregateQuarkusUpdates.Version(3, 26, 0), List.of("io.quarkus.updates.camel.camel414.CamelQuarkusMigrationRecipe")
         ).forEach((version, camelRecipes) -> {
-            assertThat(recipes.get(version).extensions()).containsEntry(camelQuarkus, camelRecipes);
+            assertThat(recipes.get(version).extensions()).containsEntry(camelQuarkus, new ExtensionRecipes(version, camelRecipes));
             assertThat(recipes.get(version).core()).doesNotContainAnyElementsOf(camelRecipes);
         });
     }
@@ -88,15 +89,76 @@ class AggregateQuarkusUpdatesTest {
         assumeTrue(Files.isDirectory(RECIPES_PATH));
         VersionRecipes v3_39 = recipesDefinedInQuarkusRepo(RECIPES_PATH).get(new AggregateQuarkusUpdates.Version(3, 39, 0));
         assertThat(v3_39.core()).noneMatch(r -> r.startsWith("io.quarkus.updates.cxf.") || r.startsWith("io.quarkus.updates.camel."));
-        assertThat(v3_39.extensions().get(new AggregateQuarkusUpdates.Extension("io.quarkiverse.cxf", "quarkus-cxf")))
+        assertThat(v3_39.extensions().get(new AggregateQuarkusUpdates.Extension("io.quarkiverse.cxf", "quarkus-cxf")).recipeNames())
           .contains("io.quarkus.updates.cxf.cxf339.AddQuarkusJacksonIfUsed");
+    }
+
+    @Nested
+    class ExtensionWithItsOwnVersions {
+        private static final AggregateQuarkusUpdates.Extension langfuse = new AggregateQuarkusUpdates.Extension("io.quarkiverse.langfuse", "quarkus-langfuse");
+        private static final AggregateQuarkusUpdates.Version v0_11 = new AggregateQuarkusUpdates.Version(0, 11, 0);
+        private static final AggregateQuarkusUpdates.Version v4_0 = new AggregateQuarkusUpdates.Version(4, 0, 0);
+
+        @Test
+        void updatesWithTheQuarkusVersionItIsBuiltOn() throws Exception {
+            assumeTrue(Files.isReadable(RECIPES_PATH.resolve("io.quarkiverse.langfuse/quarkus-langfuse/0.11.0.yaml")));
+            Map<AggregateQuarkusUpdates.Version, VersionRecipes> recipes = recipesDefinedInQuarkusRepo(RECIPES_PATH);
+            assertThat(recipes).doesNotContainKey(v0_11);
+            assertThat(recipes.get(v4_0).extensions()).containsEntry(langfuse,
+              new ExtensionRecipes(v0_11, List.of("io.quarkus.updates.langfuse.langfuse011.MigrateToQuarkusAiTelemetry")));
+        }
+
+        @Test
+        void followsQuarkusFromMajorVersion3() {
+            AggregateQuarkusUpdates.Extension cxf = new AggregateQuarkusUpdates.Extension("io.quarkiverse.cxf", "quarkus-cxf");
+            AggregateQuarkusUpdates.Version v3_8 = new AggregateQuarkusUpdates.Version(3, 8, 0);
+            assertThat(quarkusVersionOf(cxf, v3_8)).isEqualTo(v3_8);
+        }
+
+        @Test
+        void failsWhenNotMapped() {
+            assertThatIllegalStateException()
+              .isThrownBy(() -> quarkusVersionOf(langfuse, new AggregateQuarkusUpdates.Version(0, 12, 0)))
+              .withMessageContaining("io.quarkiverse.langfuse:quarkus-langfuse:0.12.0");
+        }
+
+        @Test
+        void preconditionOnTheExtensionVersion() {
+            VersionRecipes recipes = new VersionRecipes();
+            recipes.addExtension(langfuse, v0_11, List.of("org.test.langfuse"));
+            assertThat(AggregateQuarkusUpdates.createRecipe(v4_0, null, recipes))
+              //language=YAML
+              .endsWith("""
+                ---
+                type: specs.openrewrite.org/v1beta/recipe
+                name: org.openrewrite.quarkus.QuarkusUpdates_v4_0_0_quarkus_langfuse
+                displayName: Quarkus update recipes of 4.0.0 for `quarkus-langfuse`
+                description: Update recipes for `io.quarkiverse.langfuse:quarkus-langfuse` 0.11.0, applied only where `io.quarkiverse.langfuse:quarkus-langfuse*` is used, as `quarkus update` does.
+                preconditions:
+                  - org.openrewrite.java.dependencies.search.RepositoryHasDependency:
+                      groupIdPattern: io.quarkiverse.langfuse
+                      artifactIdPattern: quarkus-langfuse*
+                      version: (,0.11.0)
+                recipeList:
+                  - org.test.langfuse
+
+                """);
+        }
+
+        @Test
+        void failsOnTwoReleasesForOneQuarkusVersion() {
+            VersionRecipes recipes = new VersionRecipes();
+            recipes.addExtension(langfuse, v0_11, List.of("org.test.langfuse011"));
+            assertThatIllegalStateException()
+              .isThrownBy(() -> recipes.addExtension(langfuse, new AggregateQuarkusUpdates.Version(0, 12, 0), List.of("org.test.langfuse012")));
+        }
     }
 
     @Nested
     class CreateRecipe {
         private static VersionRecipes core(String... recipes) {
             VersionRecipes versionRecipes = new VersionRecipes();
-            versionRecipes.add(null, List.of(recipes));
+            versionRecipes.addCore(List.of(recipes));
             return versionRecipes;
         }
 
@@ -182,7 +244,7 @@ class AggregateQuarkusUpdatesTest {
         @Test
         void extensionRecipesOnlyWhereTheExtensionIsUsed() {
             VersionRecipes recipes = core("org.test.r1");
-            recipes.add(new AggregateQuarkusUpdates.Extension("io.quarkiverse.cxf", "quarkus-cxf"), List.of("org.test.cxf1", "org.test.cxf2"));
+            recipes.addExtension(new AggregateQuarkusUpdates.Extension("io.quarkiverse.cxf", "quarkus-cxf"), v1_2_3, List.of("org.test.cxf1", "org.test.cxf2"));
             String recipe = AggregateQuarkusUpdates.createRecipe(v1_2_3, v1_2, recipes);
             assertThat(recipe)
               //language=YAML

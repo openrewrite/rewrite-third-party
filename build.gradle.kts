@@ -52,13 +52,9 @@ dependencies {
     }
     "provided"("com.oracle.weblogic.rewrite:rewrite-weblogic:latest.release") { isTransitive = false }
 //    "provided"("io.liftwizard:liftwizard-rewrite:latest.release") { isTransitive = false }
-    "provided"("io.quarkus:quarkus-update-recipes") {
-        isTransitive = false
-        version {
-            strictly("1.16.1")
-            because("1.16.3 ships ModuleStillOnJackson2 compiled against a ModuleHasDependency constructor rewrite-java-dependencies no longer has")
-        }
-    }
+    // The langfuse update recipe of quarkus-update-recipes calls a recipe from quarkus-ai-telemetry-migration
+    "provided"("io.quarkiverse.aitelemetry:quarkus-ai-telemetry-migration:latest.release") { isTransitive = false }
+    "provided"("io.quarkus:quarkus-update-recipes:latest.release") { isTransitive = false }
     "provided"("org.apache.camel.upgrade:camel-upgrade-recipes:latest.release") { isTransitive = false }
     "provided"("org.apache.wicket:wicket-migration:latest.release") { isTransitive = false }
     // Pinned to 4.x: axon-migration 5.x ships classes compiled for Java 21 (class file v65)
@@ -206,6 +202,7 @@ tasks.withType<ShadowJar> {
         include(dependency("ai.timefold.solver:timefold-solver-migration"))
         include(dependency("com.oracle.weblogic.rewrite:rewrite-weblogic"))
 //        include(dependency("io.liftwizard:liftwizard-rewrite"))
+        include(dependency("io.quarkiverse.aitelemetry:quarkus-ai-telemetry-migration"))
         include(dependency("io.quarkus:quarkus-update-recipes:.*"))
         include(dependency("org.apache.camel.upgrade:camel-upgrade-recipes"))
         include(dependency("org.apache.wicket:wicket-migration"))
