@@ -256,6 +256,17 @@ sourceSets.test {
 }
 
 tasks {
+    register("quarkusUpdateRecipesVersion") {
+        group = "help"
+        description = "Print the quarkus-update-recipes version the build shades, to check out the matching quarkus-updates tag."
+        val version = configurations.getByName("compileClasspath").incoming.resolutionResult.rootComponent.map { root ->
+            root.dependencies.filterIsInstance<ResolvedDependencyResult>()
+                .map { it.selected.moduleVersion!! }
+                .single { it.group == "io.quarkus" && it.name == "quarkus-update-recipes" }
+                .version
+        }
+        doLast { println(version.get()) }
+    }
     val generateQuarkusAggregation = register<JavaExec>("generateQuarkusAggregation") {
         group = "generate"
         description = "Generate Quarkus migration aggregation Recipes."
