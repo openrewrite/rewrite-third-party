@@ -96,9 +96,36 @@ public class AggregateQuarkusUpdates {
             var version = Version.parse(recipe.getFileName().toString());
             var recipeNames = extractRecipeNames(recipe);
             var extension = Extension.fromDirectory(quarkusRecipesDirectory.relativize(recipe.getParent()));
-            sortedByVersion.computeIfAbsent(version, v -> new VersionRecipes()).add(extension, recipeNames);
+            if (extension == null) {
+                sortedByVersion.computeIfAbsent(version, v -> new VersionRecipes()).addCore(recipeNames);
+            } else {
+                sortedByVersion.computeIfAbsent(quarkusVersionOf(extension, version), v -> new VersionRecipes())
+                  .addExtension(extension, version, recipeNames);
+            }
         }
         return sortedByVersion;
+    }
+
+    /// Releases of extensions whose versions don't follow Quarkus', with the Quarkus version that release is built on.
+    /// `quarkus update` picks the recipes of an extension by the extension version that the target platform brings,
+    /// so these recipes run when upgrading to that Quarkus version.
+    static final Map<String, Version> QUARKUS_VERSION_OF_EXTENSION_RELEASE = Map.of(
+      // quarkus-ai-telemetry-langfuse 0.11.0, which quarkus-langfuse moved to, is built on Quarkus 4.0.1
+      "io.quarkiverse.langfuse:quarkus-langfuse:0.11.0", new Version(4, 0, 0));
+
+    /// The Quarkus version whose upgrade runs the recipes of an extension release. Most extensions follow the Quarkus
+    /// version, but those still on major version 0, 1 or 2 have to be mapped to one explicitly.
+    static Version quarkusVersionOf(Extension extension, Version extensionVersion) {
+        String release = "%s:%s:%s".formatted(extension.groupId(), extension.artifactId(), extensionVersion);
+        Version quarkusVersion = QUARKUS_VERSION_OF_EXTENSION_RELEASE.get(release);
+        if (quarkusVersion != null) {
+            return quarkusVersion;
+        }
+        if (extensionVersion.major() < 3) {
+            throw new IllegalStateException(("%s does not follow the Quarkus version, so add it to " +
+              "QUARKUS_VERSION_OF_EXTENSION_RELEASE with the Quarkus version it is built on").formatted(release));
+        }
+        return extensionVersion;
     }
 
     private static int qualifierRank(Path recipeFile) {
@@ -187,12 +214,12 @@ public class AggregateQuarkusUpdates {
             type: specs.openrewrite.org/v1beta/recipe
             name: %1$s
             displayName: Quarkus update recipes of %2$s for `%4$s`
-            description: Update recipes for `%3$s:%4$s` %2$s, applied only where `%3$s:%4$s*` is used, as `quarkus update` does.
+            description: Update recipes for `%3$s:%4$s` %6$s, applied only where `%3$s:%4$s*` is used, as `quarkus update` does.
             preconditions:
               - org.openrewrite.java.dependencies.search.RepositoryHasDependency:
                   groupIdPattern: %3$s
                   artifactIdPattern: %4$s*
-                  version: (,%2$s)
+                  version: (,%6$s)
             recipeList:
               - %5$s
 
@@ -201,7 +228,8 @@ public class AggregateQuarkusUpdates {
             version,
             extension.groupId(),
             extension.artifactId(),
-            String.join("\n  - ", extensionRecipes))));
+            String.join("\n  - ", extensionRecipes.recipeNames()),
+            extensionRecipes.version())));
         return yaml.toString();
     }
 
@@ -239,23 +267,35 @@ public class AggregateQuarkusUpdates {
         }
     }
 
-    /// The core recipes and the recipes of each extension that update to one version.
-    record VersionRecipes(List<String> core, SortedMap<Extension, List<String>> extensions) {
+    /// The core recipes and the recipes of each extension that update to one Quarkus version.
+    record VersionRecipes(List<String> core, SortedMap<Extension, ExtensionRecipes> extensions) {
         VersionRecipes() {
             this(new ArrayList<>(), new TreeMap<>());
         }
 
-        void add(@Nullable Extension extension, List<String> recipeNames) {
-            if (extension == null) {
-                core.addAll(recipeNames);
-            } else if (!recipeNames.isEmpty()) {
-                extensions.computeIfAbsent(extension, e -> new ArrayList<>()).addAll(recipeNames);
+        void addCore(List<String> recipeNames) {
+            core.addAll(recipeNames);
+        }
+
+        void addExtension(Extension extension, Version extensionVersion, List<String> recipeNames) {
+            if (recipeNames.isEmpty()) {
+                return;
             }
+            ExtensionRecipes extensionRecipes = extensions.computeIfAbsent(extension, e -> new ExtensionRecipes(extensionVersion, new ArrayList<>()));
+            if (!extensionRecipes.version().equals(extensionVersion)) {
+                throw new IllegalStateException("Both %s and %s of %s update to the same Quarkus version"
+                  .formatted(extensionRecipes.version(), extensionVersion, extension));
+            }
+            extensionRecipes.recipeNames().addAll(recipeNames);
         }
 
         int size() {
-            return core.size() + extensions.values().stream().mapToInt(List::size).sum();
+            return core.size() + extensions.values().stream().mapToInt(e -> e.recipeNames().size()).sum();
         }
+    }
+
+    /// The recipes of an extension that update it to its own version.
+    record ExtensionRecipes(Version version, List<String> recipeNames) {
     }
 
     record Version(int major, int minor, Integer patch) implements Comparable<Version> {
