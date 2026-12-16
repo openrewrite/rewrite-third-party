@@ -15,16 +15,12 @@ jobs:
         with:
           submodules: true
 
-      # Match the quarkus-update-recipes release the build shades, which can be pinned or lag behind Maven Central,
-      # as main and newer releases can reference recipes the shaded jar does not have
-      - name: Check out the shaded quarkus-updates release
+      # Match the quarkus-update-recipes release the build shades, as main can reference recipes not yet released
+      - name: Check out the latest quarkus-updates release
         run: |
-          version=$(./gradlew -q quarkusUpdateRecipesVersion)
+          version=$(curl -fsSL https://repo1.maven.org/maven2/io/quarkus/quarkus-update-recipes/maven-metadata.xml | sed -n 's:.*<release>\(.*\)</release>.*:\1:p')
           git -C quarkus-updates fetch --depth 1 origin "refs/tags/${version}:refs/tags/${version}"
           git -C quarkus-updates checkout "${version}"
-        env:
-          ORG_GRADLE_PROJECT_codegenomeUsername: ${{ secrets.CODEGENOME_USERNAME }}
-          ORG_GRADLE_PROJECT_codegenomePassword: ${{ secrets.CODEGENOME_TOKEN }}
 
       - name: Create quarkus aggregation recipes
         run: ./gradlew generateQuarkusAggregation
