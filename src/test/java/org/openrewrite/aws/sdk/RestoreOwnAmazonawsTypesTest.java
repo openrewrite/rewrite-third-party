@@ -172,4 +172,76 @@ class RestoreOwnAmazonawsTypesTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void typeGeneratedIntoAnOwnPackageAfterTheScanKeepsItsName() {
+        rewriteRun(
+          // The helper a recipe generates in the run is not there when the recipes scan, so it is on the classpath here
+          // under the name AWS's type change gives it
+          spec -> spec.recipe(new RestoreOwnAmazonawsTypes())
+            .parser(JavaParser.fromJavaVersion().dependsOn(
+              //language=java
+              """
+                package software.amazon.awssdk.services.dynamodb.streamsadapter.ddblocal;
+                public class DynamoDbLocalServer {
+                    public void start() {}
+                }
+                """)),
+          //language=java
+          java(
+            """
+              package com.amazonaws.services.dynamodbv2.streamsadapter.ddblocal;
+
+              import software.amazon.awssdk.services.dynamodb.streamsadapter.ddblocal.DynamoDbLocalServer;
+
+              public abstract class DynamoDBStreamsLocalTestBase {
+                  protected DynamoDbLocalServer server;
+
+                  public void setup() {
+                      server.start();
+                  }
+              }
+              """,
+            """
+              package com.amazonaws.services.dynamodbv2.streamsadapter.ddblocal;
+
+              public abstract class DynamoDBStreamsLocalTestBase {
+                  protected DynamoDbLocalServer server;
+
+                  public void setup() {
+                      server.start();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void typesOfAPackageTheRepositoryAlsoUsesFromTheSdkAreLeftAlone() {
+        rewriteRun(
+          spec -> spec.recipe(new RestoreOwnAmazonawsTypes())
+            .parser(JavaParser.fromJavaVersion()
+              .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-sqs")
+              .dependsOn(
+                //language=java
+                """
+                  package software.amazon.awssdk.services.sqs;
+                  public interface SqsClient {}
+                  """)),
+          //language=java
+          java(
+            """
+              package com.amazonaws.services.sqs;
+
+              import software.amazon.awssdk.services.sqs.SqsClient;
+
+              public class QueueSupport {
+                  AmazonSQS legacy;
+                  SqsClient client;
+              }
+              """
+          )
+        );
+    }
 }

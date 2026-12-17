@@ -27,9 +27,11 @@ import org.openrewrite.java.search.UsesType;
 import org.openrewrite.internal.ListUtils;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaType;
+import org.openrewrite.java.tree.TypeUtils;
 import software.amazon.awssdk.v2migration.internal.utils.NamingConversionUtils;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -40,7 +42,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * renames the classes a repository declares there itself, as the DynamoDB Streams Kinesis Adapter does, and the references
  * to them. It renames a class declaration but not its constructors, which then no longer compile.
  */
-public class RestoreOwnAmazonawsTypes extends ScanningRecipe<Set<String>> {
+public class RestoreOwnAmazonawsTypes extends ScanningRecipe<RestoreOwnAmazonawsTypes.Accumulator> {
 
     @Getter
     final String displayName = "Restore the repository's own types in `com.amazonaws` packages";
@@ -48,20 +50,33 @@ public class RestoreOwnAmazonawsTypes extends ScanningRecipe<Set<String>> {
     @Getter
     final String description = "Runs after `software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2`, which renames the types a " +
             "repository declares in `com.amazonaws.services` packages as if they were SDK v1 types, in a file that also uses SDK v1. " +
-            "Gives those types and the references to them their names back.";
+            "Gives those types and the references to them their names back. That includes types generated into the repository's own " +
+            "`com.amazonaws` packages in the same run, such as a DynamoDB Local helper beside the tests that used it.";
 
-    @Override
-    public Set<String> getInitialValue(ExecutionContext ctx) {
-        return ConcurrentHashMap.newKeySet();
+    public static class Accumulator {
+        final Set<String> declared = ConcurrentHashMap.newKeySet();
+        final Set<String> used = ConcurrentHashMap.newKeySet();
     }
 
     @Override
-    public TreeVisitor<?, ExecutionContext> getScanner(Set<String> declared) {
+    public Accumulator getInitialValue(ExecutionContext ctx) {
+        return new Accumulator();
+    }
+
+    @Override
+    public TreeVisitor<?, ExecutionContext> getScanner(Accumulator acc) {
         return new TreeVisitor<Tree, ExecutionContext>() {
             @Override
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
                 if (tree instanceof J.CompilationUnit) {
-                    declared.addAll(FindAwsSdkV1MigrationTargets.declaredAmazonawsTypes((J.CompilationUnit) tree));
+                    J.CompilationUnit cu = (J.CompilationUnit) tree;
+                    acc.declared.addAll(FindAwsSdkV1MigrationTargets.declaredAmazonawsTypes(cu));
+                    for (JavaType type : cu.getTypesInUse().getTypesInUse()) {
+                        JavaType.FullyQualified fq = TypeUtils.asFullyQualified(type);
+                        if (fq != null && fq.getFullyQualifiedName().startsWith("com.amazonaws.")) {
+                            acc.used.add(fq.getFullyQualifiedName());
+                        }
+                    }
                 }
                 return tree;
             }
@@ -69,9 +84,10 @@ public class RestoreOwnAmazonawsTypes extends ScanningRecipe<Set<String>> {
     }
 
     @Override
-    public TreeVisitor<?, ExecutionContext> getVisitor(Set<String> declared) {
-        Map<String, String> renamed = renamed(declared);
-        if (renamed.isEmpty()) {
+    public TreeVisitor<?, ExecutionContext> getVisitor(Accumulator acc) {
+        Map<String, String> renamed = renamed(acc.declared);
+        Map<String, String> ownPackages = ownPackages(acc);
+        if (renamed.isEmpty() && ownPackages.isEmpty()) {
             return TreeVisitor.noop();
         }
         // The package and name AWS's type change gives a top-level declaration, to its declared name
@@ -89,7 +105,9 @@ public class RestoreOwnAmazonawsTypes extends ScanningRecipe<Set<String>> {
                     return tree;
                 }
                 Tree t = restoreDeclarations((J.CompilationUnit) tree, declarations);
-                for (Map.Entry<String, String> e : renamed.entrySet()) {
+                Map<String, String> changes = new TreeMap<>(renamed);
+                changes.putAll(generatedInOwnPackages((J.CompilationUnit) tree, ownPackages, renamed));
+                for (Map.Entry<String, String> e : changes.entrySet()) {
                     if (new UsesType<>(e.getKey(), true).visit(t, ctx) != t) {
                         t = new ChangeType(e.getKey(), e.getValue(), false).getVisitor().visit(t, ctx);
                     }
@@ -106,7 +124,8 @@ public class RestoreOwnAmazonawsTypes extends ScanningRecipe<Set<String>> {
         String pkg = cu.getPackageDeclaration() == null ? "" : cu.getPackageDeclaration().getPackageName();
         return cu.withClasses(ListUtils.map(cu.getClasses(), cd -> {
             String original = declarations.get(pkg + "." + cd.getSimpleName());
-            if (original == null) {
+            if (original == null || simpleName(original).equals(cd.getSimpleName()) &&
+                                    (cd.getType() == null || original.equals(cd.getType().getFullyQualifiedName()))) {
                 return cd;
             }
             JavaType.FullyQualified type = cd.getType();
@@ -119,9 +138,71 @@ public class RestoreOwnAmazonawsTypes extends ScanningRecipe<Set<String>> {
         }));
     }
 
+    /**
+     * The packages under {@code com.amazonaws.services} that only the repository declares types in, as no type the
+     * repository uses there comes from elsewhere, keyed by the package AWS's type change moves their types to.
+     */
+    private static Map<String, String> ownPackages(Accumulator acc) {
+        Set<String> foreign = new HashSet<>();
+        for (String used : acc.used) {
+            if (!acc.declared.contains(used)) {
+                foreign.add(packageOf(used.split("\\$")[0]));
+            }
+        }
+        Map<String, String> own = new HashMap<>();
+        for (String declared : acc.declared) {
+            String pkg = packageOf(declared.split("\\$")[0]);
+            if (!pkg.startsWith("com.amazonaws.services.") || foreign.contains(pkg)) {
+                continue;
+            }
+            String v2 = v2Equivalent(pkg + "." + PROBE);
+            if (v2 != null && v2.endsWith("." + PROBE) && !packageOf(v2).equals(pkg)) {
+                own.put(packageOf(v2), pkg);
+            }
+        }
+        return own;
+    }
+
+    /**
+     * Types a recipe earlier in the run generated into one of the repository's own packages, which the scan could not see,
+     * and which AWS's type change moved to its v2 package under the same name.
+     */
+    private static Map<String, String> generatedInOwnPackages(J.CompilationUnit cu, Map<String, String> ownPackages,
+                                                              Map<String, String> renamed) {
+        Map<String, String> generated = new TreeMap<>();
+        if (ownPackages.isEmpty()) {
+            return generated;
+        }
+        for (JavaType type : cu.getTypesInUse().getTypesInUse()) {
+            JavaType.FullyQualified fq = TypeUtils.asFullyQualified(type);
+            if (fq == null) {
+                continue;
+            }
+            String fqn = fq.getFullyQualifiedName().split("\\$")[0];
+            String own = ownPackages.get(packageOf(fqn));
+            if (own != null && !renamed.containsKey(fqn)) {
+                String original = own + "." + simpleName(fqn);
+                if (fqn.equals(v2Equivalent(original))) {
+                    generated.put(fqn, original);
+                }
+            }
+        }
+        return generated;
+    }
+
+    private static @Nullable String v2Equivalent(String fqn) {
+        try {
+            return NamingConversionUtils.getV2Equivalent(fqn);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     private static String packageOf(String fqn) {
         return fqn.substring(0, Math.max(0, fqn.lastIndexOf('.')));
     }
+
+    private static final String PROBE = "OwnTypeProbe";
 
     private static String simpleName(String fqn) {
         return fqn.substring(fqn.lastIndexOf('.') + 1);
