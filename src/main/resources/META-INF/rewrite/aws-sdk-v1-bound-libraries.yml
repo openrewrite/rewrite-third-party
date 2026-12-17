@@ -22,8 +22,9 @@ description: >-
   for Java v1 to their releases built on SDK v2, so that v2-migration's retyping of the clients passed to them lines up:
   Amazon SQS Java Messaging Library 1.x to 2.x, X-Ray's v1 SDK instrumentation to the v2 instrumentation, Secrets
   Manager caching 1.x to 2.x, `aws-lambda-java-events` before 3 to 3.x, Kinesis Producer Library 0.x to 1.x, and the AWS
-  Encryption SDK's KMS master key providers to its SDK v2 package. Kinesis Client Library 1.x consumers are ported to
-  KCL 2.x where they only use the mapped APIs; other uses and their dependency are marked for a hand port.
+  Encryption SDK's KMS master key providers to its SDK v2 package, and the DynamoDB Lock Client before 1.2.0 to its SDK v2
+  releases. Kinesis Client Library 1.x consumers are ported to KCL 2.x where they only use the mapped APIs; other uses
+  and their dependency are marked for a hand port.
 tags:
   - aws
   - sdk
@@ -35,6 +36,7 @@ recipeList:
   - org.openrewrite.aws.sdk.MigrateLambdaEventsTo3
   - org.openrewrite.aws.sdk.MigrateKinesisProducerLibraryTo1
   - org.openrewrite.aws.sdk.MigrateEncryptionSdkToKmsSdkV2
+  - org.openrewrite.aws.sdk.MigrateDynamoDbLockClientToSdkV2
   - org.openrewrite.aws.sdk.MigrateKinesisClientLibraryToV2:
       generateHelpers: false
   - org.openrewrite.aws.sdk.MarkKinesisClientLibraryV1
@@ -202,3 +204,33 @@ recipeList:
   - org.openrewrite.gradle.ExcludeDependency:
       groupId: com.github.spotbugs
       artifactId: spotbugs-annotations
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.aws.sdk.MigrateDynamoDbLockClientToSdkV2
+displayName: Upgrade the DynamoDB Lock Client to its AWS SDK v2 releases
+description: >-
+  `com.amazonaws:dynamodb-lock-client` is built on AWS SDK v2 from 1.2.0, under the same `com.amazonaws.services.dynamodbv2`
+  package and class names: `AmazonDynamoDBLockClientOptions.builder` and `CreateDynamoDBTableOptions.builder` take a
+  `DynamoDbClient`, and attribute maps hold v2 `AttributeValue`s, which v2-migration retypes the arguments to. Moves
+  releases before 1.2.0 to the latest 1.x and drops the `withRequestMetricCollector` calls of its option builders, whose
+  SDK v1 metric collector the SDK v2 releases no longer take. Releases from 1.2.0 on are left alone.
+preconditions:
+  - org.openrewrite.java.dependencies.search.RepositoryHasDependency:
+      groupIdPattern: com.amazonaws
+      artifactIdPattern: dynamodb-lock-client
+      version: "[1.0,1.2)"
+recipeList:
+  - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
+      groupId: com.amazonaws
+      artifactId: dynamodb-lock-client
+      newVersion: 1.x
+  - org.openrewrite.java.RemoveMethodInvocations:
+      methodPattern: com.amazonaws.services.dynamodbv2.AcquireLockOptions.AcquireLockOptionsBuilder withRequestMetricCollector(..)
+  - org.openrewrite.java.RemoveMethodInvocations:
+      methodPattern: com.amazonaws.services.dynamodbv2.CreateDynamoDBTableOptions.CreateDynamoDBTableOptionsBuilder withRequestMetricCollector(..)
+  - org.openrewrite.java.RemoveMethodInvocations:
+      methodPattern: com.amazonaws.services.dynamodbv2.GetLockOptions.GetLockOptionsBuilder withRequestMetricCollector(..)
+  - org.openrewrite.java.RemoveMethodInvocations:
+      methodPattern: com.amazonaws.services.dynamodbv2.ReleaseLockOptions.ReleaseLockOptionsBuilder withRequestMetricCollector(..)
+  - org.openrewrite.java.RemoveMethodInvocations:
+      methodPattern: com.amazonaws.services.dynamodbv2.SendHeartbeatOptions.SendHeartbeatOptionsBuilder withRequestMetricCollector(..)

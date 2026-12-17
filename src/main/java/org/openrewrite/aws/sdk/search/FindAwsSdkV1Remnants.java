@@ -256,6 +256,9 @@ public class FindAwsSdkV1Remnants extends ScanningRecipe<FindAwsSdkV1Remnants.Ac
         if ("amazon-kinesis-producer".equals(a) && v.startsWith("0.")) {
             return "Kinesis Producer Library 0.x";
         }
+        if ("dynamodb-lock-client".equals(a) && (v.startsWith("1.0.") || v.startsWith("1.1."))) {
+            return "DynamoDB Lock Client before 1.2.0";
+        }
         if ("amazon-sqs-java-messaging-lib".equals(a) && v.startsWith("1.")) {
             return "Amazon SQS Java Messaging Library 1.x";
         }

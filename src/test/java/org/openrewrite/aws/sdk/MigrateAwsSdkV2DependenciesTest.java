@@ -119,6 +119,73 @@ class MigrateAwsSdkV2DependenciesTest implements RewriteTest {
     }
 
     @Test
+    void testScopedCoreArtifactDoesNotHideItFromMainCode() {
+        rewriteRun(
+          mavenProject("app",
+            //language=java
+            srcMainJava(
+              java(
+                """
+                  import com.amazonaws.services.s3.AmazonS3;
+
+                  class Clients {
+                      AmazonS3 s3;
+                  }
+                  """
+              )
+            ),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <groupId>com.example</groupId>
+                    <artifactId>app</artifactId>
+                    <version>1.0</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.amazonaws</groupId>
+                            <artifactId>aws-java-sdk-s3</artifactId>
+                            <version>1.12.700</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>software.amazon.awssdk</groupId>
+                            <artifactId>utils</artifactId>
+                            <version>%1$s</version>
+                            <scope>test</scope>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """.formatted(V),
+              """
+                <project>
+                    <groupId>com.example</groupId>
+                    <artifactId>app</artifactId>
+                    <version>1.0</version>
+                    <dependencyManagement>
+                        <dependencies>
+                            <dependency>
+                                <groupId>software.amazon.awssdk</groupId>
+                                <artifactId>bom</artifactId>
+                                <version>%1$s</version>
+                                <type>pom</type>
+                                <scope>import</scope>
+                            </dependency>
+                        </dependencies>
+                    </dependencyManagement>
+                    <dependencies>
+                        <dependency>
+                            <groupId>software.amazon.awssdk</groupId>
+                            <artifactId>s3</artifactId>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """.formatted(V)
+            )
+          )
+        );
+    }
+
+    @Test
     void springBootParentsOlderHttpComponentsAreRaisedForApache5Client() {
         rewriteRun(
           mavenProject("app",
@@ -163,6 +230,95 @@ class MigrateAwsSdkV2DependenciesTest implements RewriteTest {
                 .doesNotContain("com.amazonaws")
                 .actual())
             )
+          )
+        );
+    }
+
+    @Test
+    void moduleThatGetsV2FromAnotherModuleRaisesItsOlderHttpComponents() {
+        rewriteRun(
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <parent>
+                      <groupId>org.springframework.boot</groupId>
+                      <artifactId>spring-boot-starter-parent</artifactId>
+                      <version>3.1.12</version>
+                  </parent>
+                  <groupId>com.example</groupId>
+                  <artifactId>parent</artifactId>
+                  <version>1.0</version>
+                  <packaging>pom</packaging>
+                  <modules>
+                      <module>dao</module>
+                      <module>app</module>
+                  </modules>
+              </project>
+              """
+          ),
+          mavenProject("dao",
+            //language=java
+            srcMainJava(
+              java(
+                """
+                  import com.amazonaws.services.s3.AmazonS3;
+
+                  class Clients {
+                      AmazonS3 s3;
+                  }
+                  """
+              )
+            ),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <parent>
+                        <groupId>com.example</groupId>
+                        <artifactId>parent</artifactId>
+                        <version>1.0</version>
+                    </parent>
+                    <artifactId>dao</artifactId>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.amazonaws</groupId>
+                            <artifactId>aws-java-sdk-s3</artifactId>
+                            <version>1.12.700</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(actual -> assertThat(actual)
+                .contains("<artifactId>s3</artifactId>", "<artifactId>httpclient5</artifactId>")
+                .actual())
+            )
+          ),
+          // the app runs with the dao's apache5-client, but its own dependency management picks httpclient5
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <parent>
+                      <groupId>com.example</groupId>
+                      <artifactId>parent</artifactId>
+                      <version>1.0</version>
+                  </parent>
+                  <artifactId>app</artifactId>
+                  <dependencies>
+                      <dependency>
+                          <groupId>com.example</groupId>
+                          <artifactId>dao</artifactId>
+                          <version>1.0</version>
+                      </dependency>
+                  </dependencies>
+              </project>
+              """,
+            spec -> spec.path("app/pom.xml").after(actual -> assertThat(actual)
+              .containsPattern("<groupId>org.apache.httpcomponents.client5</groupId>\\s*<artifactId>httpclient5</artifactId>\\s*<version>5\\.([4-9]|\\d{2,})\\.")
+              .containsPattern("<artifactId>httpcore5</artifactId>\\s*<version>5\\.([3-9]|\\d{2,})\\.")
+              .doesNotContain("com.amazonaws", "software.amazon.awssdk")
+              .actual())
           )
         );
     }
@@ -441,6 +597,57 @@ class MigrateAwsSdkV2DependenciesTest implements RewriteTest {
                             <groupId>software.amazon.awssdk</groupId>
                             <artifactId>s3</artifactId>
                             <scope>test</scope>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """.formatted(V)
+            )
+          )
+        );
+    }
+
+    // A direct test-scoped dependency would win over the compile-scoped one dynamodb-enhanced brings in, and take the
+    // service off the main classpath
+    @Test
+    void testUsageOfArtifactAlreadyOnCompileClasspathAddsNothing() {
+        rewriteRun(
+          spec -> spec.parser(JavaParser.fromJavaVersion()
+            .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-dynamodb")),
+          mavenProject("app",
+            //language=java
+            srcTestJava(
+              java(
+                """
+                  import com.amazonaws.services.dynamodbv2.model.AttributeValue;
+
+                  class TableTest {
+                      AttributeValue value;
+                  }
+                  """
+              )
+            ),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <groupId>com.example</groupId>
+                    <artifactId>app</artifactId>
+                    <version>1.0</version>
+                    <dependencyManagement>
+                        <dependencies>
+                            <dependency>
+                                <groupId>software.amazon.awssdk</groupId>
+                                <artifactId>bom</artifactId>
+                                <version>%s</version>
+                                <type>pom</type>
+                                <scope>import</scope>
+                            </dependency>
+                        </dependencies>
+                    </dependencyManagement>
+                    <dependencies>
+                        <dependency>
+                            <groupId>software.amazon.awssdk</groupId>
+                            <artifactId>dynamodb-enhanced</artifactId>
                         </dependency>
                     </dependencies>
                 </project>

@@ -123,6 +123,57 @@ class AwsSdkJavaV1ToV2SafeTest implements RewriteTest {
         );
     }
 
+    // Libraries such as the DynamoDB Streams Kinesis Adapter declare their own classes in `com.amazonaws.services.*` packages.
+    // AWS's type change renamed those classes but not their constructors, which then no longer compiled.
+    @Test
+    void ownClassesInAmazonawsPackagesLeftAlone() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              package com.amazonaws.services.dynamodbv2.streamsadapter;
+
+              import com.amazonaws.services.dynamodbv2.streamsadapter.util.DescribeStreamResult;
+
+              public class AmazonDynamoDBStreamsAdapterClient {
+                  private final String region;
+
+                  public AmazonDynamoDBStreamsAdapterClient(String region) {
+                      this.region = region;
+                  }
+
+                  DescribeStreamResult describe() {
+                      return new DescribeStreamResult();
+                  }
+              }
+              """
+          ),
+          //language=java
+          java(
+            """
+              package com.amazonaws.services.dynamodbv2.streamsadapter.util;
+
+              public class DescribeStreamResult {
+                  public DescribeStreamResult() {
+                  }
+              }
+              """
+          ),
+          //language=java
+          java(
+            """
+              package com.acme;
+
+              import com.amazonaws.services.dynamodbv2.streamsadapter.AmazonDynamoDBStreamsAdapterClient;
+
+              class Consumer {
+                  AmazonDynamoDBStreamsAdapterClient client = new AmazonDynamoDBStreamsAdapterClient("us-east-1");
+              }
+              """
+          )
+        );
+    }
+
     @Test
     void fileUsingKinesisClientLibraryV1LeftAlone() {
         rewriteRun(

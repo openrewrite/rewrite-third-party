@@ -48,7 +48,10 @@ import org.openrewrite.maven.tree.GroupArtifactVersion;
 import org.openrewrite.maven.tree.ManagedDependency;
 import org.openrewrite.maven.tree.MavenRepository;
 import org.openrewrite.maven.tree.MavenResolutionResult;
+import org.openrewrite.maven.tree.Pom;
+import org.openrewrite.maven.tree.ResolvedDependency;
 import org.openrewrite.maven.tree.ResolvedPom;
+import org.openrewrite.maven.tree.Scope;
 import org.openrewrite.properties.PropertiesVisitor;
 import org.openrewrite.properties.tree.Properties;
 import org.openrewrite.semver.LatestRelease;
@@ -420,9 +423,11 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
         ResolvedPom resolved = mrr.getPom();
         Map<String, Boolean> required = required(module, acc);
         if (!wasOnV1(module, required, acc)) {
-            return pom;
+            // a module that gets v2 from another module of the project needs a matching apache5-client stack as well
+            return dependsOnMigratedModule(mrr, module, acc) ? alignApache5ClientStack(pom, mrr, version(), path, ctx) : pom;
         }
         String version = version();
+        boolean mainUsesService = mainUsesService(pom, required);
 
         Xml.Document doc = (Xml.Document) new XmlVisitor<ExecutionContext>() {
             @Override
@@ -445,6 +450,14 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
                 }
                 if (BOM_ARTIFACT_ID.equals(a)) {
                     return managed ? alignMavenBom(t, resolved, path, ctx) : t;
+                }
+                if (!managed && mainUsesService && isCoreArtifact(a) &&
+                    "test".equals(resolved.getValue(t.getChildValue("scope").orElse(null)))) {
+                    // a test scope on a direct dependency wins over the compile scope it has through the service artifact,
+                    // and would take it off the main classpath
+                    changes.insertRow(ctx, new AwsSdkV2DependencyChanges.Row(path, "removed", g + ":" + a + " (test)",
+                            "Main code uses a v2 service artifact, which brings it in at compile scope"));
+                    return null;
                 }
                 if (!managed && isUnusedConversion(a, module, acc)) {
                     changes.insertRow(ctx, new AwsSdkV2DependencyChanges.Row(path, "removed-unused", g + ":" + a,
@@ -478,7 +491,7 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
         }
         for (Map.Entry<String, Boolean> e : required.entrySet()) {
             String artifact = e.getKey();
-            if (inheritsMavenDependency(resolved, artifact)) {
+            if (inheritsMavenDependency(resolved, artifact) || e.getValue() && onCompileClasspath(mrr, artifact)) {
                 continue;
             }
             Xml.Document before = doc;
@@ -523,6 +536,43 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
         return false;
     }
 
+    /**
+     * Whether another dependency already brings the artifact in at compile scope. Tests see it there too, and a direct
+     * test-scoped declaration would win over it and take it off the main classpath.
+     */
+    private static boolean onCompileClasspath(MavenResolutionResult mrr, String artifact) {
+        for (ResolvedDependency d : mrr.getDependencies().getOrDefault(Scope.Compile, emptyList())) {
+            if (GROUP_ID.equals(d.getGroupId()) && artifact.equals(d.getArtifactId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether main code of the module uses, or the module declares outside the test scope, a v2 service artifact, which
+     * depends on the core artifacts at compile scope.
+     */
+    private static boolean mainUsesService(Xml.Document pom, Map<String, Boolean> required) {
+        for (Map.Entry<String, Boolean> e : required.entrySet()) {
+            if (!e.getValue() && !isCoreArtifact(e.getKey()) && !"apache-client".equals(e.getKey())) {
+                return true;
+            }
+        }
+        Xml.Tag deps = pom.getRoot().getChild("dependencies").orElse(null);
+        if (deps != null) {
+            for (Xml.Tag d : deps.getChildren("dependency")) {
+                String a = d.getChildValue("artifactId").orElse(null);
+                String scope = d.getChildValue("scope").orElse("compile");
+                if (GROUP_ID.equals(d.getChildValue("groupId").orElse(null)) && a != null && !isCoreArtifact(a) &&
+                    !BOM_ARTIFACT_ID.equals(a) && !"apache-client".equals(a) && ("compile".equals(scope) || "provided".equals(scope))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private static boolean declaresV2Artifact(Xml.Document pom) {
         Xml.Tag deps = pom.getRoot().getChild("dependencies").orElse(null);
         if (deps != null) {
@@ -546,6 +596,36 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
             }
         }
         return false;
+    }
+
+    /**
+     * Whether another module of the project that this module needs at runtime, directly or transitively, migrates to a
+     * v2 service artifact. Its {@code apache5-client} comes along, but this module's own dependency management decides
+     * the httpclient5 version it runs with.
+     */
+    private boolean dependsOnMigratedModule(MavenResolutionResult mrr, Path module, Accumulator acc) {
+        Map<String, Path> projectModules = new HashMap<>();
+        for (Map.Entry<Path, Pom> project : mrr.getProjectPoms().entrySet()) {
+            Path dir = project.getKey().getParent();
+            projectModules.put(project.getValue().getGav().getGroupId() + ":" + project.getValue().getGav().getArtifactId(),
+                    dir == null ? Paths.get("") : dir);
+        }
+        return !mrr.findDependencies(d -> {
+            Path dir = projectModules.get(d.getGroupId() + ":" + d.getArtifactId());
+            if (dir == null || dir.equals(module)) {
+                return false;
+            }
+            Map<String, Boolean> required = required(dir, acc);
+            if (!wasOnV1(dir, required, acc)) {
+                return false;
+            }
+            for (String artifact : required.keySet()) {
+                if (!isCoreArtifact(artifact)) {
+                    return true;
+                }
+            }
+            return false;
+        }, Scope.Runtime).isEmpty();
     }
 
     /**

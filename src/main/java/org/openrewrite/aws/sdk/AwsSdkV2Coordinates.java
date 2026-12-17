@@ -70,6 +70,31 @@ public final class AwsSdkV2Coordinates {
             "com.amazonaws.xray.handlers"
     ));
 
+    /**
+     * The types of the DynamoDB Lock Client ({@code com.amazonaws:dynamodb-lock-client}), which shares SDK v1's DynamoDB
+     * packages but is a library of its own. From 1.2.0 it is built on SDK v2 under the same package and class names.
+     */
+    public static final List<String> DYNAMODB_LOCK_CLIENT_TYPES = unmodifiableList(Arrays.asList(
+            "com.amazonaws.services.dynamodbv2.AcquireLockOptions",
+            "com.amazonaws.services.dynamodbv2.AmazonDynamoDBLockClient",
+            "com.amazonaws.services.dynamodbv2.AmazonDynamoDBLockClientOptions",
+            "com.amazonaws.services.dynamodbv2.CreateDynamoDBTableOptions",
+            "com.amazonaws.services.dynamodbv2.GetLockOptions",
+            "com.amazonaws.services.dynamodbv2.LockItem",
+            "com.amazonaws.services.dynamodbv2.LockItemFactory",
+            "com.amazonaws.services.dynamodbv2.LockItemPaginatedIterator",
+            "com.amazonaws.services.dynamodbv2.LockItemPaginatedQueryIterator",
+            "com.amazonaws.services.dynamodbv2.LockItemPaginatedScanIterator",
+            "com.amazonaws.services.dynamodbv2.ReleaseLockOptions",
+            "com.amazonaws.services.dynamodbv2.SendHeartbeatOptions",
+            "com.amazonaws.services.dynamodbv2.SessionMonitor",
+            "com.amazonaws.services.dynamodbv2.model.LockCurrentlyUnavailableException",
+            "com.amazonaws.services.dynamodbv2.model.LockNotGrantedException",
+            "com.amazonaws.services.dynamodbv2.model.LockTableDoesNotExistException",
+            "com.amazonaws.services.dynamodbv2.model.SessionMonitorNotSetException",
+            "com.amazonaws.services.dynamodbv2.util.LockClientUtils"
+    ));
+
     public static final List<String> KCL_V1_PACKAGES = unmodifiableList(Arrays.asList(
             "com.amazonaws.services.kinesis.clientlibrary",
             "com.amazonaws.services.kinesis.leases",
@@ -135,7 +160,16 @@ public final class AwsSdkV2Coordinates {
                 return false;
             }
         }
-        return true;
+        return !isDynamoDbLockClientType(fqn);
+    }
+
+    public static boolean isDynamoDbLockClientType(String fqn) {
+        for (String t : DYNAMODB_LOCK_CLIENT_TYPES) {
+            if (inPackage(fqn, t)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

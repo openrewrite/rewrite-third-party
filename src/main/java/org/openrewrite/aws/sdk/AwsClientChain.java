@@ -191,7 +191,7 @@ final class AwsClientChain {
 
     private static boolean isSkipped(String fqn) {
         return fqn.contains("Encryption") || fqn.startsWith("com.amazonaws.services.kinesis.clientlibrary") ||
-               fqn.startsWith("com.amazonaws.services.lambda.runtime");
+               fqn.startsWith("com.amazonaws.services.lambda.runtime") || AwsSdkV2Coordinates.isDynamoDbLockClientType(fqn);
     }
 
     static Parsed parseChain(J.MethodInvocation outermost, Cursor cursor, Set<String> convertibleHandlers, boolean kotlin) {

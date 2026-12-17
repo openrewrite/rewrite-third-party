@@ -73,6 +73,9 @@ dependencies {
 
     testImplementation("tech.picnic.error-prone-support:error-prone-contrib:${rewriteVersion}:recipes")
     testImplementation("org.openrewrite.gradle.tooling:model:${rewriteVersion}")
+    // the generated DynamoDB Document API is compiled and run in tests, and its expression builder compared with v1's
+    testImplementation("software.amazon.awssdk:dynamodb:2.+")
+    testImplementation("com.amazonaws:aws-java-sdk-dynamodb:1.12.+")
 
     testRuntimeOnly("org.gradle:gradle-tooling-api:latest.release")
 }

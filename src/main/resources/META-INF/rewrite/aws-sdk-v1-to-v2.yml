@@ -42,6 +42,8 @@ recipeList:
   - org.openrewrite.aws.signing.RemoveUnusedInreachSigningInterceptor
   # Pre: run on v1 code, before v2-migration, so it converts what these leave in v1 form and skips what they already converted
   - org.openrewrite.aws.sdk.MigrateAwsSdkV1BoundLibraries
+  # The DynamoDB Lock Client shares SDK v1's packages; moved aside until the SDK v1 steps are done, as its names stay
+  - org.openrewrite.aws.sdk.ShieldDynamoDbLockClient
   # Before MigrateAwsClientBuildersToV2, which would mark the settings of a ClientConfiguration it cannot fold
   - org.openrewrite.aws.sdk.MigrateSharedAwsClientConfiguration:
       generateHelpers: false
@@ -66,6 +68,8 @@ recipeList:
       generateHelpers: false
   - org.openrewrite.aws.sdk.MigrateDynamoDbDocumentApi:
       generateHelpers: false
+  # Before MigrateS3ObjectMetadata, which then sees the metadata of an upload passed to the client's own overload
+  - org.openrewrite.aws.sdk.PrepareS3StreamingRequests
   - org.openrewrite.aws.sdk.MigrateS3ObjectMetadata:
       generateHelpers: false
   - org.openrewrite.aws.sdk.MigrateS3BucketLifecycleConfiguration:
@@ -80,11 +84,16 @@ recipeList:
       methodPattern: com.amazonaws.services.dynamodbv2.model.AttributeValue setNULL(java.lang.Boolean)
       newMethodName: withNULL
   - org.openrewrite.aws.sdk.AwsSdkJavaV1ToV2Safe
+  # Right after v2-migration, which renamed the repository's own types in `com.amazonaws.services` packages
+  - org.openrewrite.aws.sdk.RestoreOwnAmazonawsTypes
   # Post: these key on the v2 types v2-migration leaves behind. First, as the others cannot template a call named `null`
   - org.openrewrite.aws.sdk.CompleteDynamoDbAttributeValues
+  - org.openrewrite.aws.sdk.MigrateAwsClientShutdown
   - org.openrewrite.aws.sdk.CompleteAwsServiceExceptionConstructors
   - org.openrewrite.aws.sdk.CompleteAwsAsyncClientCalls
   - org.openrewrite.aws.sdk.CompleteS3ObjectMigration
+  - org.openrewrite.aws.sdk.CompleteV2GetterMethodReferences
+  - org.openrewrite.aws.sdk.CompleteV2EnumFromValue
   - org.openrewrite.aws.sdk.CompleteV2ModelMutations
   - org.openrewrite.aws.sdk.CompleteV2MockitoStubs
   - org.openrewrite.aws.sdk.MigrateXRayTracingHandler
@@ -95,7 +104,12 @@ recipeList:
   # After CompleteV2ModelMutations, which turns setters into builder calls, and the null checks, which key on a bare `bs()`
   - org.openrewrite.aws.sdk.CompleteDynamoDbBinaryAttributeValues
   - org.openrewrite.aws.sdk.RemoveUnusedAwsSdkV1Imports
+  - org.openrewrite.aws.sdk.AddMissingAwsSdkV2Imports
+  # v2-migration imports v2 types by simple name, also where the file already has a type of that name
+  - org.openrewrite.aws.sdk.QualifyCollidingAwsSdkV2Types
   - org.openrewrite.aws.sdk.MigrateAwsSdkV2Dependencies
+  - org.openrewrite.aws.sdk.ShieldDynamoDbLockClient:
+      restore: true
 ---
 type: specs.openrewrite.org/v1beta/recipe
 name: org.openrewrite.aws.sdk.MigrateAwsSdkV1ToV2

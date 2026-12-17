@@ -4,9 +4,17 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeAction;
 import software.amazon.awssdk.services.dynamodb.model.AttributeDefinition;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValueUpdate;
+import software.amazon.awssdk.services.dynamodb.model.BatchGetItemRequest;
+import software.amazon.awssdk.services.dynamodb.model.BatchGetItemResponse;
+import software.amazon.awssdk.services.dynamodb.model.BatchWriteItemRequest;
+import software.amazon.awssdk.services.dynamodb.model.Capacity;
+import software.amazon.awssdk.services.dynamodb.model.ConsumedCapacity;
+import software.amazon.awssdk.services.dynamodb.model.KeysAndAttributes;
+import software.amazon.awssdk.services.dynamodb.model.ReturnConsumedCapacity;
+import software.amazon.awssdk.services.dynamodb.model.ReturnItemCollectionMetrics;
+import software.amazon.awssdk.services.dynamodb.model.Select;
 import software.amazon.awssdk.services.dynamodb.model.BatchWriteItemResponse;
 import software.amazon.awssdk.services.dynamodb.model.ComparisonOperator;
-import software.amazon.awssdk.services.dynamodb.model.Condition;
 import software.amazon.awssdk.services.dynamodb.model.ConditionalOperator;
 import software.amazon.awssdk.services.dynamodb.model.CreateTableRequest;
 import software.amazon.awssdk.services.dynamodb.model.CreateTableResponse;
@@ -46,11 +54,12 @@ import java.util.Collections;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
-import java.util.function.Function;
+import java.util.regex.Pattern;
 
 /**
  * The parts of AWS SDK v1's DynamoDB Document API ({@code com.amazonaws.services.dynamodbv2.document}) that this project uses,
@@ -97,15 +106,39 @@ public final class DynamoDbDocumentApi {
         }
 
         public BatchWriteItemOutcome batchWriteItem(TableWriteItems... tableWriteItems) {
-            Map<String, List<WriteRequest>> requests = new LinkedHashMap<>();
-            for (TableWriteItems items : tableWriteItems) {
-                requests.computeIfAbsent(items.getTableName(), k -> new ArrayList<>()).addAll(items.writeRequests());
-            }
-            return batchWriteItemUnprocessed(requests);
+            return batchWriteItem(new BatchWriteItemSpec().withTableWriteItems(tableWriteItems));
+        }
+
+        public BatchWriteItemOutcome batchWriteItem(BatchWriteItemSpec spec) {
+            return spec.run(client);
         }
 
         public BatchWriteItemOutcome batchWriteItemUnprocessed(Map<String, ? extends List<WriteRequest>> unprocessedItems) {
-            return new BatchWriteItemOutcome(client.batchWriteItem(r -> r.requestItems(new LinkedHashMap<>(unprocessedItems))));
+            return batchWriteItem(new BatchWriteItemSpec().withUnprocessedItems(new LinkedHashMap<>(unprocessedItems)));
+        }
+
+        public BatchGetItemOutcome batchGetItem(ReturnConsumedCapacity returnConsumedCapacity,
+                                                TableKeysAndAttributes... tableKeysAndAttributes) {
+            return batchGetItem(new BatchGetItemSpec().withReturnConsumedCapacity(returnConsumedCapacity)
+                    .withTableKeyAndAttributes(tableKeysAndAttributes));
+        }
+
+        public BatchGetItemOutcome batchGetItem(TableKeysAndAttributes... tableKeysAndAttributes) {
+            return batchGetItem(new BatchGetItemSpec().withTableKeyAndAttributes(tableKeysAndAttributes));
+        }
+
+        public BatchGetItemOutcome batchGetItem(BatchGetItemSpec spec) {
+            return spec.run(client);
+        }
+
+        public BatchGetItemOutcome batchGetItemUnprocessed(ReturnConsumedCapacity returnConsumedCapacity,
+                                                           Map<String, KeysAndAttributes> unprocessedKeys) {
+            return batchGetItem(new BatchGetItemSpec().withReturnConsumedCapacity(returnConsumedCapacity)
+                    .withUnprocessedKeys(unprocessedKeys));
+        }
+
+        public BatchGetItemOutcome batchGetItemUnprocessed(Map<String, KeysAndAttributes> unprocessedKeys) {
+            return batchGetItem(new BatchGetItemSpec().withUnprocessedKeys(unprocessedKeys));
         }
 
         public void shutdown() {
@@ -203,7 +236,9 @@ public final class DynamoDbDocumentApi {
                     .tableName(tableName)
                     .item(spec.item.toAttributeValues())
                     .conditionExpression(spec.conditionExpression)
-                    .returnValues(spec.returnValues);
+                    .returnValues(spec.returnValues)
+                    .returnConsumedCapacity(spec.returnConsumedCapacity)
+                    .returnItemCollectionMetrics(spec.returnItemCollectionMetrics);
             if (spec.nameMap != null) {
                 request.expressionAttributeNames(spec.nameMap);
             }
@@ -254,7 +289,11 @@ public final class DynamoDbDocumentApi {
                     .tableName(tableName)
                     .key(spec.primaryKey.toAttributeValues())
                     .consistentRead(spec.consistentRead)
-                    .projectionExpression(spec.projectionExpression);
+                    .projectionExpression(spec.projectionExpression)
+                    .returnConsumedCapacity(spec.returnConsumedCapacity);
+            if (spec.attributesToGet != null) {
+                request.attributesToGet(spec.attributesToGet);
+            }
             if (spec.nameMap != null) {
                 request.expressionAttributeNames(spec.nameMap);
             }
@@ -267,7 +306,9 @@ public final class DynamoDbDocumentApi {
                     .key(spec.primaryKey.toAttributeValues())
                     .updateExpression(spec.updateExpression)
                     .conditionExpression(spec.conditionExpression)
-                    .returnValues(spec.returnValues);
+                    .returnValues(spec.returnValues)
+                    .returnConsumedCapacity(spec.returnConsumedCapacity)
+                    .returnItemCollectionMetrics(spec.returnItemCollectionMetrics);
             if (spec.nameMap != null) {
                 request.expressionAttributeNames(spec.nameMap);
             }
@@ -364,7 +405,9 @@ public final class DynamoDbDocumentApi {
                     .tableName(tableName)
                     .key(spec.primaryKey.toAttributeValues())
                     .conditionExpression(spec.conditionExpression)
-                    .returnValues(spec.returnValues);
+                    .returnValues(spec.returnValues)
+                    .returnConsumedCapacity(spec.returnConsumedCapacity)
+                    .returnItemCollectionMetrics(spec.returnItemCollectionMetrics);
             if (spec.nameMap != null) {
                 request.expressionAttributeNames(spec.nameMap);
             }
@@ -511,6 +554,20 @@ public final class DynamoDbDocumentApi {
         }
 
         @Override
+        public int hashCode() {
+            return 31 * (31 + name.hashCode()) + (value == null ? 0 : value.hashCode());
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (!(o instanceof KeyAttribute)) {
+                return false;
+            }
+            KeyAttribute that = (KeyAttribute) o;
+            return name.equals(that.name) && (value == null ? that.value == null : value.equals(that.value));
+        }
+
+        @Override
         public String toString() {
             return name + "=" + value;
         }
@@ -567,6 +624,16 @@ public final class DynamoDbDocumentApi {
                 key.put(component.getName(), ItemUtils.toAttributeValue(component.getValue()));
             }
             return key;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof PrimaryKey && components.equals(((PrimaryKey) o).components);
+        }
+
+        @Override
+        public int hashCode() {
+            return components.hashCode();
         }
 
         @Override
@@ -1233,10 +1300,10 @@ public final class DynamoDbDocumentApi {
             return Collections.unmodifiableMap(result);
         }
 
-        static Map<String, Condition> conditions(Collection<? extends Filter<?>> filters) {
-            Map<String, Condition> result = new LinkedHashMap<>();
+        static Map<String, software.amazon.awssdk.services.dynamodb.model.Condition> conditions(Collection<? extends Filter<?>> filters) {
+            Map<String, software.amazon.awssdk.services.dynamodb.model.Condition> result = new LinkedHashMap<>();
             for (Filter<?> f : filters) {
-                Condition.Builder condition = Condition.builder();
+                software.amazon.awssdk.services.dynamodb.model.Condition.Builder condition = software.amazon.awssdk.services.dynamodb.model.Condition.builder();
                 List<AttributeValue> values = values(f.getValues());
                 if (values != null) {
                     condition.attributeValueList(values);
@@ -1250,14 +1317,14 @@ public final class DynamoDbDocumentApi {
             return Collections.unmodifiableMap(result);
         }
 
-        static Condition condition(RangeKeyCondition rangeKeyCondition) {
+        static software.amazon.awssdk.services.dynamodb.model.Condition condition(RangeKeyCondition rangeKeyCondition) {
             if (rangeKeyCondition.getKeyCondition() == null) {
                 throw new IllegalArgumentException("key condition not specified in range key condition");
             }
             if (rangeKeyCondition.getValues() == null) {
                 throw new IllegalArgumentException("key condition values not specified in range key condition");
             }
-            return Condition.builder().comparisonOperator(rangeKeyCondition.getKeyCondition().toComparisonOperator())
+            return software.amazon.awssdk.services.dynamodb.model.Condition.builder().comparisonOperator(rangeKeyCondition.getKeyCondition().toComparisonOperator())
                     .attributeValueList(values(rangeKeyCondition.getValues())).build();
         }
 
@@ -1649,6 +1716,8 @@ public final class DynamoDbDocumentApi {
     }
 
     public static class GetItemSpec {
+        private ReturnConsumedCapacity returnConsumedCapacity;
+        private List<String> attributesToGet;
         private PrimaryKey primaryKey;
         private String projectionExpression;
         private Map<String, String> nameMap;
@@ -1685,9 +1754,53 @@ public final class DynamoDbDocumentApi {
             this.consistentRead = consistentRead;
             return this;
         }
+
+        public ReturnConsumedCapacity getReturnConsumedCapacity() {
+            return returnConsumedCapacity;
+        }
+
+        public GetItemSpec withReturnConsumedCapacity(ReturnConsumedCapacity returnConsumedCapacity) {
+            this.returnConsumedCapacity = returnConsumedCapacity;
+            return this;
+        }
+
+        public GetItemSpec withReturnConsumedCapacity(String returnConsumedCapacity) {
+            return withReturnConsumedCapacity(ReturnConsumedCapacity.fromValue(returnConsumedCapacity));
+        }
+
+        public Map<String, String> getNameMap() {
+            return nameMap;
+        }
+
+        public GetItemSpec withAttributesToGet(String... attributesToGet) {
+            this.attributesToGet = attributesToGet == null ? null : Collections.unmodifiableList(Arrays.asList(attributesToGet.clone()));
+            return this;
+        }
+
+        public List<String> getAttributesToGet() {
+            return attributesToGet;
+        }
+
+        public String getProjectionExpression() {
+            return projectionExpression;
+        }
+
+        public Collection<KeyAttribute> getKeyComponents() {
+            return primaryKey == null ? null : primaryKey.getComponents();
+        }
+
+        public Boolean isConsistentRead() {
+            return consistentRead;
+        }
+
+        public GetItemSpec withExpressionSpec(GetItemExpressionSpec xspec) {
+            return withProjectionExpression(xspec.getProjectionExpression()).withNameMap(xspec.getNameMap());
+        }
     }
 
     public static class PutItemSpec {
+        private ReturnConsumedCapacity returnConsumedCapacity;
+        private ReturnItemCollectionMetrics returnItemCollectionMetrics;
         private Item item;
         private Collection<Expected> expected;
         private ConditionalOperator conditionalOperator;
@@ -1742,9 +1855,70 @@ public final class DynamoDbDocumentApi {
         public PutItemSpec withConditionalOperator(String conditionalOperator) {
             return withConditionalOperator(ConditionalOperator.fromValue(conditionalOperator));
         }
+
+        public ReturnConsumedCapacity getReturnConsumedCapacity() {
+            return returnConsumedCapacity;
+        }
+
+        public PutItemSpec withReturnConsumedCapacity(ReturnConsumedCapacity returnConsumedCapacity) {
+            this.returnConsumedCapacity = returnConsumedCapacity;
+            return this;
+        }
+
+        public PutItemSpec withReturnConsumedCapacity(String returnConsumedCapacity) {
+            return withReturnConsumedCapacity(ReturnConsumedCapacity.fromValue(returnConsumedCapacity));
+        }
+
+        public Map<String, String> getNameMap() {
+            return nameMap;
+        }
+
+        public ReturnItemCollectionMetrics getReturnItemCollectionMetrics() {
+            return returnItemCollectionMetrics;
+        }
+
+        public PutItemSpec withReturnItemCollectionMetrics(ReturnItemCollectionMetrics returnItemCollectionMetrics) {
+            this.returnItemCollectionMetrics = returnItemCollectionMetrics;
+            return this;
+        }
+
+        public PutItemSpec withReturnItemCollectionMetrics(String returnItemCollectionMetrics) {
+            return withReturnItemCollectionMetrics(ReturnItemCollectionMetrics.fromValue(returnItemCollectionMetrics));
+        }
+
+        public String getConditionExpression() {
+            return conditionExpression;
+        }
+
+        public Map<String, Object> getValueMap() {
+            return valueMap;
+        }
+
+        public ReturnValue getReturnValues() {
+            return returnValues;
+        }
+
+        public Collection<Expected> getExpected() {
+            return expected;
+        }
+
+        public ConditionalOperator getConditionalOperator() {
+            return conditionalOperator;
+        }
+
+        public Item getItem() {
+            return item;
+        }
+
+        public PutItemSpec withExpressionSpec(PutItemExpressionSpec xspec) {
+            return withConditionExpression(xspec.getConditionExpression()).withNameMap(xspec.getNameMap())
+                    .withValueMap(xspec.getValueMap());
+        }
     }
 
     public static class DeleteItemSpec {
+        private ReturnConsumedCapacity returnConsumedCapacity;
+        private ReturnItemCollectionMetrics returnItemCollectionMetrics;
         private PrimaryKey primaryKey;
         private Collection<Expected> expected;
         private ConditionalOperator conditionalOperator;
@@ -1811,9 +1985,70 @@ public final class DynamoDbDocumentApi {
         public DeleteItemSpec withConditionalOperator(String conditionalOperator) {
             return withConditionalOperator(ConditionalOperator.fromValue(conditionalOperator));
         }
+
+        public ReturnConsumedCapacity getReturnConsumedCapacity() {
+            return returnConsumedCapacity;
+        }
+
+        public DeleteItemSpec withReturnConsumedCapacity(ReturnConsumedCapacity returnConsumedCapacity) {
+            this.returnConsumedCapacity = returnConsumedCapacity;
+            return this;
+        }
+
+        public DeleteItemSpec withReturnConsumedCapacity(String returnConsumedCapacity) {
+            return withReturnConsumedCapacity(ReturnConsumedCapacity.fromValue(returnConsumedCapacity));
+        }
+
+        public Map<String, String> getNameMap() {
+            return nameMap;
+        }
+
+        public ReturnItemCollectionMetrics getReturnItemCollectionMetrics() {
+            return returnItemCollectionMetrics;
+        }
+
+        public DeleteItemSpec withReturnItemCollectionMetrics(ReturnItemCollectionMetrics returnItemCollectionMetrics) {
+            this.returnItemCollectionMetrics = returnItemCollectionMetrics;
+            return this;
+        }
+
+        public DeleteItemSpec withReturnItemCollectionMetrics(String returnItemCollectionMetrics) {
+            return withReturnItemCollectionMetrics(ReturnItemCollectionMetrics.fromValue(returnItemCollectionMetrics));
+        }
+
+        public String getConditionExpression() {
+            return conditionExpression;
+        }
+
+        public Map<String, Object> getValueMap() {
+            return valueMap;
+        }
+
+        public ReturnValue getReturnValues() {
+            return returnValues;
+        }
+
+        public Collection<Expected> getExpected() {
+            return expected;
+        }
+
+        public ConditionalOperator getConditionalOperator() {
+            return conditionalOperator;
+        }
+
+        public Collection<KeyAttribute> getKeyComponents() {
+            return primaryKey == null ? null : primaryKey.getComponents();
+        }
+
+        public DeleteItemSpec withExpressionSpec(DeleteItemExpressionSpec xspec) {
+            return withConditionExpression(xspec.getConditionExpression()).withNameMap(xspec.getNameMap())
+                    .withValueMap(xspec.getValueMap());
+        }
     }
 
     public static class UpdateItemSpec {
+        private ReturnConsumedCapacity returnConsumedCapacity;
+        private ReturnItemCollectionMetrics returnItemCollectionMetrics;
         private PrimaryKey primaryKey;
         private Collection<Expected> expected;
         private ConditionalOperator conditionalOperator;
@@ -1904,9 +2139,84 @@ public final class DynamoDbDocumentApi {
             attributeUpdates.add(attributeUpdate);
             return this;
         }
+
+        public ReturnConsumedCapacity getReturnConsumedCapacity() {
+            return returnConsumedCapacity;
+        }
+
+        public UpdateItemSpec withReturnConsumedCapacity(ReturnConsumedCapacity returnConsumedCapacity) {
+            this.returnConsumedCapacity = returnConsumedCapacity;
+            return this;
+        }
+
+        public UpdateItemSpec withReturnConsumedCapacity(String returnConsumedCapacity) {
+            return withReturnConsumedCapacity(ReturnConsumedCapacity.fromValue(returnConsumedCapacity));
+        }
+
+        public Map<String, String> getNameMap() {
+            return nameMap;
+        }
+
+        public ReturnItemCollectionMetrics getReturnItemCollectionMetrics() {
+            return returnItemCollectionMetrics;
+        }
+
+        public UpdateItemSpec withReturnItemCollectionMetrics(ReturnItemCollectionMetrics returnItemCollectionMetrics) {
+            this.returnItemCollectionMetrics = returnItemCollectionMetrics;
+            return this;
+        }
+
+        public UpdateItemSpec withReturnItemCollectionMetrics(String returnItemCollectionMetrics) {
+            return withReturnItemCollectionMetrics(ReturnItemCollectionMetrics.fromValue(returnItemCollectionMetrics));
+        }
+
+        public String getConditionExpression() {
+            return conditionExpression;
+        }
+
+        public Map<String, Object> getValueMap() {
+            return valueMap;
+        }
+
+        public ReturnValue getReturnValues() {
+            return returnValues;
+        }
+
+        public Collection<Expected> getExpected() {
+            return expected;
+        }
+
+        public ConditionalOperator getConditionalOperator() {
+            return conditionalOperator;
+        }
+
+        public Collection<KeyAttribute> getKeyComponents() {
+            return primaryKey == null ? null : primaryKey.getComponents();
+        }
+
+        public String getUpdateExpression() {
+            return updateExpression;
+        }
+
+        public List<AttributeUpdate> getAttributeUpdate() {
+            return attributeUpdates;
+        }
+
+        public UpdateItemSpec clearAttributeUpdate() {
+            this.attributeUpdates = null;
+            return this;
+        }
+
+        public UpdateItemSpec withExpressionSpec(UpdateItemExpressionSpec xspec) {
+            return withUpdateExpression(xspec.getUpdateExpression()).withConditionExpression(xspec.getConditionExpression())
+                    .withNameMap(xspec.getNameMap()).withValueMap(xspec.getValueMap());
+        }
     }
 
     public static class QuerySpec {
+        private ReturnConsumedCapacity returnConsumedCapacity;
+        private List<String> attributesToGet;
+        private Select select;
         private KeyAttribute hashKey;
         private RangeKeyCondition rangeKeyCondition;
         private Collection<QueryFilter> queryFilters;
@@ -2005,7 +2315,8 @@ public final class DynamoDbDocumentApi {
         }
 
         public QuerySpec withExclusiveStartKey(KeyAttribute... exclusiveStartKey) {
-            return withExclusiveStartKey(new PrimaryKey(exclusiveStartKey));
+            // as v1, null clears the start key
+            return withExclusiveStartKey(exclusiveStartKey == null ? null : new PrimaryKey(exclusiveStartKey));
         }
 
         ItemCollection<QueryOutcome> run(DynamoDbClient client, String tableName, String indexName) {
@@ -2027,21 +2338,22 @@ public final class DynamoDbDocumentApi {
                     .projectionExpression(projectionExpression)
                     .scanIndexForward(scanIndexForward)
                     .consistentRead(consistentRead)
-                    .limit(maxPageSize);
+                    .select(select)
+                    .returnConsumedCapacity(returnConsumedCapacity);
+            if (attributesToGet != null) {
+                request.attributesToGet(attributesToGet);
+            }
             if (!names.isEmpty()) {
                 request.expressionAttributeNames(names);
             }
             if (!values.isEmpty()) {
                 request.expressionAttributeValues(ItemUtils.fromSimpleMap(values));
             }
-            if (exclusiveStartKey != null) {
-                request.exclusiveStartKey(exclusiveStartKey.toAttributeValues());
-            }
             if (legacy) {
                 // v1 sends the hash key with a range key condition or query filters as legacy key conditions
-                Map<String, Condition> keyConditions = new LinkedHashMap<>();
+                Map<String, software.amazon.awssdk.services.dynamodb.model.Condition> keyConditions = new LinkedHashMap<>();
                 if (hashKey != null) {
-                    keyConditions.put(hashKey.getName(), Condition.builder().comparisonOperator(ComparisonOperator.EQ)
+                    keyConditions.put(hashKey.getName(), software.amazon.awssdk.services.dynamodb.model.Condition.builder().comparisonOperator(ComparisonOperator.EQ)
                             .attributeValueList(ItemUtils.toAttributeValue(hashKey.getValue())).build());
                 }
                 if (rangeKeyCondition != null) {
@@ -2053,14 +2365,118 @@ public final class DynamoDbDocumentApi {
                 }
             }
             QueryRequest first = request.build();
-            return new ItemCollection<>(maxResultSize, startKey -> {
-                QueryResponse response = client.query(startKey == null ? first : first.toBuilder().exclusiveStartKey(startKey).build());
-                return new ItemCollection.Page<>(response.items(), response.lastEvaluatedKey(), new QueryOutcome(response));
+            return new ItemCollection<>(maxResultSize, maxPageSize,
+                    exclusiveStartKey == null ? null : exclusiveStartKey.toAttributeValues(), (limit, startKey) -> {
+                QueryResponse response = client.query(first.toBuilder().limit(limit).exclusiveStartKey(startKey).build());
+                return new ItemCollection.Response<>(response.items(), response.lastEvaluatedKey(), new QueryOutcome(response),
+                        response.count(), response.scannedCount(), response.consumedCapacity());
             });
+        }
+
+        public ReturnConsumedCapacity getReturnConsumedCapacity() {
+            return returnConsumedCapacity;
+        }
+
+        public QuerySpec withReturnConsumedCapacity(ReturnConsumedCapacity returnConsumedCapacity) {
+            this.returnConsumedCapacity = returnConsumedCapacity;
+            return this;
+        }
+
+        public QuerySpec withReturnConsumedCapacity(String returnConsumedCapacity) {
+            return withReturnConsumedCapacity(ReturnConsumedCapacity.fromValue(returnConsumedCapacity));
+        }
+
+        public Map<String, String> getNameMap() {
+            return nameMap;
+        }
+
+        public QuerySpec withAttributesToGet(String... attributesToGet) {
+            this.attributesToGet = attributesToGet == null ? null : Collections.unmodifiableList(Arrays.asList(attributesToGet.clone()));
+            return this;
+        }
+
+        public List<String> getAttributesToGet() {
+            return attributesToGet;
+        }
+
+        public String getProjectionExpression() {
+            return projectionExpression;
+        }
+
+        public QuerySpec withSelect(Select select) {
+            this.select = select;
+            return this;
+        }
+
+        public QuerySpec withSelect(String select) {
+            return withSelect(Select.fromValue(select));
+        }
+
+        public Select getSelect() {
+            return select;
+        }
+
+        public String getFilterExpression() {
+            return filterExpression;
+        }
+
+        public Map<String, Object> getValueMap() {
+            return valueMap;
+        }
+
+        public ConditionalOperator getConditionalOperator() {
+            return conditionalOperator;
+        }
+
+        public Boolean isConsistentRead() {
+            return consistentRead;
+        }
+
+        public Integer getMaxResultSize() {
+            return maxResultSize;
+        }
+
+        public Integer getMaxPageSize() {
+            return maxPageSize;
+        }
+
+        public Collection<KeyAttribute> getExclusiveStartKey() {
+            return exclusiveStartKey == null ? null : exclusiveStartKey.getComponents();
+        }
+
+        public KeyAttribute getHashKey() {
+            return hashKey;
+        }
+
+        public RangeKeyCondition getRangeKeyCondition() {
+            return rangeKeyCondition;
+        }
+
+        public Collection<QueryFilter> getQueryFilters() {
+            return queryFilters;
+        }
+
+        public String getKeyConditionExpression() {
+            return keyConditionExpression;
+        }
+
+        public Boolean isScanIndexForward() {
+            return scanIndexForward;
+        }
+
+        public QuerySpec withExpressionSpec(QueryExpressionSpec xspec) {
+            return withKeyConditionExpression(xspec.getKeyConditionExpression())
+                    .withFilterExpression(xspec.getFilterExpression())
+                    .withProjectionExpression(xspec.getProjectionExpression())
+                    .withNameMap(xspec.getNameMap())
+                    .withValueMap(xspec.getValueMap());
         }
     }
 
     public static class ScanSpec {
+        private ReturnConsumedCapacity returnConsumedCapacity;
+        private List<String> attributesToGet;
+        private Select select;
         private Collection<ScanFilter> scanFilters;
         private ConditionalOperator conditionalOperator;
         private String filterExpression;
@@ -2143,7 +2559,8 @@ public final class DynamoDbDocumentApi {
         }
 
         public ScanSpec withExclusiveStartKey(KeyAttribute... exclusiveStartKey) {
-            return withExclusiveStartKey(new PrimaryKey(exclusiveStartKey));
+            // as v1, null clears the start key
+            return withExclusiveStartKey(exclusiveStartKey == null ? null : new PrimaryKey(exclusiveStartKey));
         }
 
         ItemCollection<ScanOutcome> run(DynamoDbClient client, String tableName, String indexName) {
@@ -2153,102 +2570,473 @@ public final class DynamoDbDocumentApi {
                     .filterExpression(filterExpression)
                     .projectionExpression(projectionExpression)
                     .consistentRead(consistentRead)
-                    .limit(maxPageSize)
                     .segment(segment)
-                    .totalSegments(totalSegments);
+                    .totalSegments(totalSegments)
+                    .select(select)
+                    .returnConsumedCapacity(returnConsumedCapacity);
+            if (attributesToGet != null) {
+                request.attributesToGet(attributesToGet);
+            }
             if (nameMap != null && !nameMap.isEmpty()) {
                 request.expressionAttributeNames(nameMap);
             }
             if (valueMap != null && !valueMap.isEmpty()) {
                 request.expressionAttributeValues(ItemUtils.fromSimpleMap(valueMap));
             }
-            if (exclusiveStartKey != null) {
-                request.exclusiveStartKey(exclusiveStartKey.toAttributeValues());
-            }
             if (scanFilters != null) {
                 request.scanFilter(Legacy.conditions(scanFilters)).conditionalOperator(conditionalOperator);
             }
             ScanRequest first = request.build();
-            return new ItemCollection<>(maxResultSize, startKey -> {
-                ScanResponse response = client.scan(startKey == null ? first : first.toBuilder().exclusiveStartKey(startKey).build());
-                return new ItemCollection.Page<>(response.items(), response.lastEvaluatedKey(), new ScanOutcome(response));
+            return new ItemCollection<>(maxResultSize, maxPageSize,
+                    exclusiveStartKey == null ? null : exclusiveStartKey.toAttributeValues(), (limit, startKey) -> {
+                ScanResponse response = client.scan(first.toBuilder().limit(limit).exclusiveStartKey(startKey).build());
+                return new ItemCollection.Response<>(response.items(), response.lastEvaluatedKey(), new ScanOutcome(response),
+                        response.count(), response.scannedCount(), response.consumedCapacity());
             });
+        }
+
+        public ReturnConsumedCapacity getReturnConsumedCapacity() {
+            return returnConsumedCapacity;
+        }
+
+        public ScanSpec withReturnConsumedCapacity(ReturnConsumedCapacity returnConsumedCapacity) {
+            this.returnConsumedCapacity = returnConsumedCapacity;
+            return this;
+        }
+
+        public ScanSpec withReturnConsumedCapacity(String returnConsumedCapacity) {
+            return withReturnConsumedCapacity(ReturnConsumedCapacity.fromValue(returnConsumedCapacity));
+        }
+
+        public Map<String, String> getNameMap() {
+            return nameMap;
+        }
+
+        public ScanSpec withAttributesToGet(String... attributesToGet) {
+            this.attributesToGet = attributesToGet == null ? null : Collections.unmodifiableList(Arrays.asList(attributesToGet.clone()));
+            return this;
+        }
+
+        public List<String> getAttributesToGet() {
+            return attributesToGet;
+        }
+
+        public String getProjectionExpression() {
+            return projectionExpression;
+        }
+
+        public ScanSpec withSelect(Select select) {
+            this.select = select;
+            return this;
+        }
+
+        public ScanSpec withSelect(String select) {
+            return withSelect(Select.fromValue(select));
+        }
+
+        public Select getSelect() {
+            return select;
+        }
+
+        public String getFilterExpression() {
+            return filterExpression;
+        }
+
+        public Map<String, Object> getValueMap() {
+            return valueMap;
+        }
+
+        public ConditionalOperator getConditionalOperator() {
+            return conditionalOperator;
+        }
+
+        public Boolean isConsistentRead() {
+            return consistentRead;
+        }
+
+        public Integer getMaxResultSize() {
+            return maxResultSize;
+        }
+
+        public Integer getMaxPageSize() {
+            return maxPageSize;
+        }
+
+        public Collection<KeyAttribute> getExclusiveStartKey() {
+            return exclusiveStartKey == null ? null : exclusiveStartKey.getComponents();
+        }
+
+        public Collection<ScanFilter> getScanFilters() {
+            return scanFilters;
+        }
+
+        public Integer getSegment() {
+            return segment;
+        }
+
+        public Integer getTotalSegments() {
+            return totalSegments;
+        }
+
+        public ScanSpec withExpressionSpec(ScanExpressionSpec xspec) {
+            return withFilterExpression(xspec.getFilterExpression())
+                    .withProjectionExpression(xspec.getProjectionExpression())
+                    .withNameMap(xspec.getNameMap())
+                    .withValueMap(xspec.getValueMap());
         }
     }
 
     /**
-     * Fetches pages lazily as it is iterated, as v1's did, up to the spec's maximum result size.
+     * Fetches pages lazily as it is iterated, as v1's did: each request asks for at most the smaller of the spec's maximum
+     * result size and page size, and the statistics of v1's {@code ItemCollection} accumulate over the pages fetched.
      */
     public static class ItemCollection<R> implements Iterable<Item> {
 
-        static final class Page<R> {
+        static final class Response<R> {
             final List<Map<String, AttributeValue>> items;
             final Map<String, AttributeValue> lastEvaluatedKey;
             final R outcome;
+            final Integer count;
+            final Integer scannedCount;
+            final ConsumedCapacity consumedCapacity;
 
-            Page(List<Map<String, AttributeValue>> items, Map<String, AttributeValue> lastEvaluatedKey, R outcome) {
+            Response(List<Map<String, AttributeValue>> items, Map<String, AttributeValue> lastEvaluatedKey, R outcome,
+                     Integer count, Integer scannedCount, ConsumedCapacity consumedCapacity) {
                 this.items = items;
-                this.lastEvaluatedKey = lastEvaluatedKey;
+                this.lastEvaluatedKey = lastEvaluatedKey == null || lastEvaluatedKey.isEmpty() ? null : lastEvaluatedKey;
                 this.outcome = outcome;
+                this.count = count;
+                this.scannedCount = scannedCount;
+                this.consumedCapacity = consumedCapacity;
             }
         }
 
-        private final Integer maxResultSize;
-        private final Function<Map<String, AttributeValue>, Page<R>> fetch;
-        private int accumulatedItemCount;
-        private R lastLowLevelResult;
-
-        ItemCollection(Integer maxResultSize, Function<Map<String, AttributeValue>, Page<R>> fetch) {
-            this.maxResultSize = maxResultSize;
-            this.fetch = fetch;
+        interface Fetcher<R> {
+            Response<R> fetch(Integer limit, Map<String, AttributeValue> exclusiveStartKey);
         }
 
-        public int getAccumulatedItemCount() {
-            return accumulatedItemCount;
+        private final Integer maxResultSize;
+        private final Integer maxPageSize;
+        private final Map<String, AttributeValue> startKey;
+        private final Fetcher<R> fetcher;
+        private int accumulatedItemCount;
+        private int accumulatedScannedCount;
+        private ConsumedCapacity accumulatedConsumedCapacity;
+        private volatile R lastLowLevelResult;
+        private volatile LowLevelResultListener<R> listener = LowLevelResultListener.none();
+
+        ItemCollection(Integer maxResultSize, Integer maxPageSize, Map<String, AttributeValue> startKey, Fetcher<R> fetcher) {
+            this.maxResultSize = maxResultSize;
+            this.maxPageSize = maxPageSize;
+            this.startKey = startKey;
+            this.fetcher = fetcher;
+        }
+
+        public Page<Item, R> firstPage() {
+            Response<R> response = fetcher.fetch(minimum(maxResultSize, maxPageSize), startKey);
+            setLastLowLevelResult(response);
+            return new Page<>(this, response, 0);
+        }
+
+        Page<Item, R> nextPage(Page<Item, R> page) {
+            if (page.lastEvaluatedKey == null) {
+                throw new NoSuchElementException("No more pages");
+            }
+            Integer limit = maxPageSize;
+            if (maxResultSize != null) {
+                limit = nextRequestLimit(page);
+                if (limit == 0) {
+                    throw new NoSuchElementException("No more pages");
+                }
+            }
+            Response<R> response = fetcher.fetch(limit, page.lastEvaluatedKey);
+            return new Page<>(this, response, page.index + page.size());
+        }
+
+        boolean hasNextPage(Page<Item, R> page) {
+            if (page.lastEvaluatedKey == null) {
+                return false;
+            }
+            return maxResultSize == null || nextRequestLimit(page) > 0;
+        }
+
+        private int nextRequestLimit(Page<Item, R> page) {
+            Integer limit = minimum(maxResultSize - (page.index + page.size()), maxPageSize);
+            return limit == null ? 0 : limit;
+        }
+
+        private static Integer minimum(Integer a, Integer b) {
+            if (a == null) {
+                return b;
+            }
+            return b == null ? a : Math.min(a, b);
+        }
+
+        void setLastLowLevelResult(Response<R> response) {
+            lastLowLevelResult = response.outcome;
+            listener.onLowLevelResult(response.outcome);
+            accumulatedConsumedCapacity = Capacities.add(accumulatedConsumedCapacity, response.consumedCapacity);
+            if (response.count != null) {
+                accumulatedItemCount += response.count;
+            }
+            if (response.scannedCount != null) {
+                accumulatedScannedCount += response.scannedCount;
+            }
+        }
+
+        public Iterable<Page<Item, R>> pages() {
+            return () -> new Iterator<Page<Item, R>>() {
+                private Page<Item, R> page;
+
+                @Override
+                public boolean hasNext() {
+                    if (maxResultSize != null && maxResultSize <= 0) {
+                        return false;
+                    }
+                    return page == null || page.hasNextPage();
+                }
+
+                @Override
+                public Page<Item, R> next() {
+                    if (page == null) {
+                        page = firstPage();
+                    } else {
+                        page = page.nextPage();
+                        setLastLowLevelResult(page.response);
+                    }
+                    return page;
+                }
+            };
+        }
+
+        @Override
+        public IteratorSupport<Item, R> iterator() {
+            return new IteratorSupport<>(pages().iterator());
+        }
+
+        public Integer getMaxResultSize() {
+            return maxResultSize;
         }
 
         public R getLastLowLevelResult() {
             return lastLowLevelResult;
         }
 
+        public LowLevelResultListener<R> registerLowLevelResultListener(LowLevelResultListener<R> listener) {
+            LowLevelResultListener<R> previous = this.listener;
+            this.listener = listener == null ? LowLevelResultListener.none() : listener;
+            return previous;
+        }
+
+        public int getAccumulatedItemCount() {
+            return accumulatedItemCount;
+        }
+
+        public int getAccumulatedScannedCount() {
+            return accumulatedScannedCount;
+        }
+
+        public ConsumedCapacity getAccumulatedConsumedCapacity() {
+            return accumulatedConsumedCapacity;
+        }
+
+        public int getTotalCount() {
+            for (Page<Item, R> ignored : pages()) {
+                // fetching every page accumulates the counts
+            }
+            return accumulatedItemCount;
+        }
+
+        public int getTotalScannedCount() {
+            getTotalCount();
+            return accumulatedScannedCount;
+        }
+
+        public ConsumedCapacity getTotalConsumedCapacity() {
+            getTotalCount();
+            return accumulatedConsumedCapacity;
+        }
+    }
+
+    /**
+     * A page of results with the low-level response it came from, as v1's {@code Page}.
+     */
+    public static class Page<T, R> implements Iterable<T> {
+        private final ItemCollection<R> collection;
+        private final ItemCollection.Response<R> response;
+        private final List<T> content;
+        private final int index;
+        private final Map<String, AttributeValue> lastEvaluatedKey;
+
+        @SuppressWarnings("unchecked")
+        Page(ItemCollection<R> collection, ItemCollection.Response<R> response, int index) {
+            this.collection = collection;
+            this.response = response;
+            this.content = (List<T>) Collections.unmodifiableList(ItemUtils.toItemList(response.items));
+            this.index = index;
+            Integer max = collection.getMaxResultSize();
+            this.lastEvaluatedKey = max != null && index + content.size() > max ? null : response.lastEvaluatedKey;
+        }
+
+        @SuppressWarnings("unchecked")
+        public boolean hasNextPage() {
+            return collection.hasNextPage((Page<Item, R>) this);
+        }
+
+        @SuppressWarnings("unchecked")
+        public Page<T, R> nextPage() {
+            return (Page<T, R>) collection.nextPage((Page<Item, R>) this);
+        }
+
+        public final int size() {
+            return content.size();
+        }
+
         @Override
-        public Iterator<Item> iterator() {
-            return new Iterator<Item>() {
-                private Page<R> page = load(null);
-                private int index;
-                private int returned;
+        public final Iterator<T> iterator() {
+            return content.iterator();
+        }
 
-                private Page<R> load(Map<String, AttributeValue> startKey) {
-                    Page<R> p = fetch.apply(startKey);
-                    lastLowLevelResult = p.outcome;
-                    return p;
-                }
+        public final R getLowLevelResult() {
+            return response.outcome;
+        }
 
-                @Override
-                public boolean hasNext() {
-                    if (maxResultSize != null && returned >= maxResultSize) {
-                        return false;
-                    }
-                    while (index >= page.items.size()) {
-                        if (page.lastEvaluatedKey == null || page.lastEvaluatedKey.isEmpty()) {
-                            return false;
-                        }
-                        page = load(page.lastEvaluatedKey);
-                        index = 0;
-                    }
-                    return true;
-                }
+        @Override
+        public String toString() {
+            return content.toString();
+        }
+    }
 
-                @Override
-                public Item next() {
-                    if (!hasNext()) {
-                        throw new NoSuchElementException();
-                    }
-                    returned++;
-                    accumulatedItemCount++;
-                    return Item.fromAttributeValues(page.items.get(index++));
+    /**
+     * Iterates the items of an {@link ItemCollection} across its pages, as v1's {@code IteratorSupport}.
+     */
+    public static class IteratorSupport<T, R> implements Iterator<T> {
+        private final Iterator<Page<T, R>> pages;
+        private Iterator<T> local;
+        private T resource;
+
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        IteratorSupport(Iterator<? extends Page<?, R>> pages) {
+            this.pages = (Iterator) pages;
+        }
+
+        @Override
+        public boolean hasNext() {
+            if (resource != null) {
+                return true;
+            }
+            resource = nextResource();
+            return resource != null;
+        }
+
+        @Override
+        public T next() {
+            T next = resource;
+            if (next == null) {
+                next = nextResource();
+                if (next == null) {
+                    throw new NoSuchElementException("No more elements");
                 }
-            };
+            } else {
+                resource = null;
+            }
+            return next;
+        }
+
+        @Override
+        public void remove() {
+            throw new UnsupportedOperationException("Collection is read-only");
+        }
+
+        private T nextResource() {
+            while (true) {
+                if (local != null && local.hasNext()) {
+                    return local.next();
+                }
+                if (!pages.hasNext()) {
+                    return null;
+                }
+                local = pages.next().iterator();
+            }
+        }
+    }
+
+    /**
+     * Receives each low-level response an {@link ItemCollection} fetches, as v1's {@code LowLevelResultListener}.
+     */
+    public abstract static class LowLevelResultListener<R> {
+        private static final LowLevelResultListener<Object> NONE = new LowLevelResultListener<Object>() {
+            @Override
+            public void onLowLevelResult(Object result) {
+            }
+        };
+
+        public abstract void onLowLevelResult(R result);
+
+        @SuppressWarnings("unchecked")
+        public static <R> LowLevelResultListener<R> none() {
+            return (LowLevelResultListener<R>) NONE;
+        }
+    }
+
+    /**
+     * Sums consumed capacities, as v1's {@code ItemCollection} accumulated them.
+     */
+    static final class Capacities {
+        private Capacities() {
+        }
+
+        static ConsumedCapacity add(ConsumedCapacity to, ConsumedCapacity from) {
+            if (from == null) {
+                return to;
+            }
+            if (to == null) {
+                return from;
+            }
+            return ConsumedCapacity.builder()
+                    .tableName(to.tableName() != null ? to.tableName() : from.tableName())
+                    .capacityUnits(sum(to.capacityUnits(), from.capacityUnits()))
+                    .readCapacityUnits(sum(to.readCapacityUnits(), from.readCapacityUnits()))
+                    .writeCapacityUnits(sum(to.writeCapacityUnits(), from.writeCapacityUnits()))
+                    .table(add(to.table(), from.table()))
+                    .globalSecondaryIndexes(add(to.hasGlobalSecondaryIndexes() ? to.globalSecondaryIndexes() : null,
+                            from.hasGlobalSecondaryIndexes() ? from.globalSecondaryIndexes() : null))
+                    .localSecondaryIndexes(add(to.hasLocalSecondaryIndexes() ? to.localSecondaryIndexes() : null,
+                            from.hasLocalSecondaryIndexes() ? from.localSecondaryIndexes() : null))
+                    .build();
+        }
+
+        private static Map<String, Capacity> add(Map<String, Capacity> to, Map<String, Capacity> from) {
+            if (to == null) {
+                return from;
+            }
+            if (from == null) {
+                return to;
+            }
+            Map<String, Capacity> sum = new LinkedHashMap<>(to);
+            from.forEach((name, capacity) -> sum.merge(name, capacity, Capacities::add));
+            return sum;
+        }
+
+        private static Capacity add(Capacity to, Capacity from) {
+            if (to == null) {
+                return from;
+            }
+            if (from == null) {
+                return to;
+            }
+            return Capacity.builder()
+                    .capacityUnits(sum(to.capacityUnits(), from.capacityUnits()))
+                    .readCapacityUnits(sum(to.readCapacityUnits(), from.readCapacityUnits()))
+                    .writeCapacityUnits(sum(to.writeCapacityUnits(), from.writeCapacityUnits()))
+                    .build();
+        }
+
+        private static Double sum(Double a, Double b) {
+            if (a == null) {
+                return b;
+            }
+            return b == null ? a : a + b;
         }
     }
 
@@ -2426,11 +3214,30 @@ public final class DynamoDbDocumentApi {
             return addPrimaryKeyToDelete(new PrimaryKey(hashKeyName, hashKeyValue, rangeKeyName, rangeKeyValue));
         }
 
+        public TableWriteItems addHashOnlyPrimaryKeysToDelete(String hashKeyName, Object... hashKeyValues) {
+            for (Object value : hashKeyValues) {
+                addHashOnlyPrimaryKeyToDelete(hashKeyName, value);
+            }
+            return this;
+        }
+
+        public TableWriteItems addHashAndRangePrimaryKeysToDelete(String hashKeyName, String rangeKeyName,
+                                                                  Object... alternatingHashAndRangeKeyValues) {
+            if (alternatingHashAndRangeKeyValues.length % 2 != 0) {
+                throw new IllegalArgumentException("The multiple hash and range key values must alternate");
+            }
+            for (int i = 0; i < alternatingHashAndRangeKeyValues.length; i += 2) {
+                addHashAndRangePrimaryKeyToDelete(hashKeyName, alternatingHashAndRangeKeyValues[i], rangeKeyName,
+                        alternatingHashAndRangeKeyValues[i + 1]);
+            }
+            return this;
+        }
+
         public Collection<Item> getItemsToPut() {
             return Collections.unmodifiableList(itemsToPut);
         }
 
-        public Collection<PrimaryKey> getPrimaryKeysToDelete() {
+        public List<PrimaryKey> getPrimaryKeysToDelete() {
             return Collections.unmodifiableList(primaryKeysToDelete);
         }
 
@@ -2459,6 +3266,324 @@ public final class DynamoDbDocumentApi {
 
         public BatchWriteItemResponse getBatchWriteItemResult() {
             return result;
+        }
+    }
+
+    public static class TableKeysAndAttributes {
+        private final String tableName;
+        private List<PrimaryKey> primaryKeys;
+        private Set<String> attributeNames;
+        private boolean consistentRead;
+        private String projectionExpression;
+        private Map<String, String> nameMap;
+
+        public TableKeysAndAttributes(String tableName) {
+            if (tableName == null || tableName.trim().isEmpty()) {
+                throw new IllegalArgumentException("table name must not be null or empty");
+            }
+            this.tableName = tableName;
+        }
+
+        public List<PrimaryKey> getPrimaryKeys() {
+            return primaryKeys;
+        }
+
+        public TableKeysAndAttributes withPrimaryKeys(PrimaryKey... primaryKeys) {
+            if (primaryKeys == null) {
+                this.primaryKeys = null;
+            } else {
+                Set<String> names = null;
+                for (PrimaryKey pk : primaryKeys) {
+                    if (names == null) {
+                        names = pk.getComponentNameSet();
+                    } else if (!names.equals(pk.getComponentNameSet())) {
+                        throw new IllegalArgumentException("primary key attribute names must be consistent for the specified primary keys");
+                    }
+                }
+                this.primaryKeys = new ArrayList<>(Arrays.asList(primaryKeys));
+            }
+            return this;
+        }
+
+        public TableKeysAndAttributes withHashOnlyKeys(String hashKeyName, Object... hashKeyValues) {
+            if (hashKeyName == null) {
+                throw new IllegalArgumentException();
+            }
+            PrimaryKey[] keys = new PrimaryKey[hashKeyValues.length];
+            for (int i = 0; i < hashKeyValues.length; i++) {
+                keys[i] = new PrimaryKey(hashKeyName, hashKeyValues[i]);
+            }
+            return withPrimaryKeys(keys);
+        }
+
+        public TableKeysAndAttributes withHashAndRangeKeys(String hashKeyName, String rangeKeyName,
+                                                           Object... alternatingHashAndRangeKeyValues) {
+            if (hashKeyName == null) {
+                throw new IllegalArgumentException("hash key name must be specified");
+            }
+            if (rangeKeyName == null) {
+                throw new IllegalArgumentException("range key name must be specified");
+            }
+            if (alternatingHashAndRangeKeyValues.length % 2 != 0) {
+                throw new IllegalArgumentException("number of hash and range key values must be the same");
+            }
+            PrimaryKey[] keys = new PrimaryKey[alternatingHashAndRangeKeyValues.length / 2];
+            for (int i = 0; i < alternatingHashAndRangeKeyValues.length; i += 2) {
+                keys[i >> 1] = new PrimaryKey(hashKeyName, alternatingHashAndRangeKeyValues[i], rangeKeyName,
+                        alternatingHashAndRangeKeyValues[i + 1]);
+            }
+            return withPrimaryKeys(keys);
+        }
+
+        public TableKeysAndAttributes addPrimaryKey(PrimaryKey primaryKey) {
+            if (primaryKey != null) {
+                if (primaryKeys == null) {
+                    primaryKeys = new ArrayList<>();
+                }
+                if (!primaryKeys.isEmpty() && !primaryKeys.get(0).getComponentNameSet().equals(primaryKey.getComponentNameSet())) {
+                    throw new IllegalArgumentException("primary key must be added with consistent key attribute name(s)");
+                }
+                primaryKeys.add(primaryKey);
+            }
+            return this;
+        }
+
+        public TableKeysAndAttributes addHashOnlyPrimaryKey(String hashKeyName, Object hashKeyValue) {
+            return addPrimaryKey(new PrimaryKey(hashKeyName, hashKeyValue));
+        }
+
+        public TableKeysAndAttributes addHashOnlyPrimaryKeys(String hashKeyName, Object... hashKeyValues) {
+            for (Object hashKeyValue : hashKeyValues) {
+                addPrimaryKey(new PrimaryKey(hashKeyName, hashKeyValue));
+            }
+            return this;
+        }
+
+        public TableKeysAndAttributes addHashAndRangePrimaryKeys(String hashKeyName, String rangeKeyName,
+                                                                 Object... alternatingHashRangeKeyValues) {
+            if (alternatingHashRangeKeyValues.length % 2 != 0) {
+                throw new IllegalArgumentException("The multiple hash and range key values must alternate");
+            }
+            for (int i = 0; i < alternatingHashRangeKeyValues.length; i += 2) {
+                addPrimaryKey(new PrimaryKey(hashKeyName, alternatingHashRangeKeyValues[i], rangeKeyName,
+                        alternatingHashRangeKeyValues[i + 1]));
+            }
+            return this;
+        }
+
+        public TableKeysAndAttributes addHashAndRangePrimaryKey(String hashKeyName, Object hashKeyValue, String rangeKeyName,
+                                                                Object rangeKeyValue) {
+            return addPrimaryKey(new PrimaryKey(hashKeyName, hashKeyValue, rangeKeyName, rangeKeyValue));
+        }
+
+        @Deprecated
+        public TableKeysAndAttributes withAttrbuteNames(String... attributeNames) {
+            return withAttributeNames(attributeNames);
+        }
+
+        @Deprecated
+        public TableKeysAndAttributes withAttrbuteNames(List<String> attributeNames) {
+            return withAttributeNames(attributeNames);
+        }
+
+        public TableKeysAndAttributes withAttributeNames(String... attributeNames) {
+            return withAttributeNames(attributeNames == null ? null : Arrays.asList(attributeNames));
+        }
+
+        public TableKeysAndAttributes withAttributeNames(List<String> attributeNames) {
+            this.attributeNames = attributeNames == null ? null : Collections.unmodifiableSet(new LinkedHashSet<>(attributeNames));
+            return this;
+        }
+
+        public Set<String> getAttributeNames() {
+            return attributeNames;
+        }
+
+        public String getTableName() {
+            return tableName;
+        }
+
+        public boolean isConsistentRead() {
+            return consistentRead;
+        }
+
+        public TableKeysAndAttributes withConsistentRead(boolean consistentRead) {
+            this.consistentRead = consistentRead;
+            return this;
+        }
+
+        public String getProjectionExpression() {
+            return projectionExpression;
+        }
+
+        public TableKeysAndAttributes withProjectionExpression(String projectionExpression) {
+            this.projectionExpression = projectionExpression;
+            return this;
+        }
+
+        public Map<String, String> getNameMap() {
+            return nameMap;
+        }
+
+        public TableKeysAndAttributes withNameMap(Map<String, String> nameMap) {
+            this.nameMap = nameMap == null ? null : Collections.unmodifiableMap(new LinkedHashMap<>(nameMap));
+            return this;
+        }
+
+        KeysAndAttributes toKeysAndAttributes() {
+            List<Map<String, AttributeValue>> keys = new ArrayList<>();
+            if (primaryKeys != null) {
+                for (PrimaryKey pk : primaryKeys) {
+                    keys.add(pk.toAttributeValues());
+                }
+            }
+            KeysAndAttributes.Builder builder = KeysAndAttributes.builder()
+                    .keys(keys)
+                    .consistentRead(consistentRead)
+                    .projectionExpression(projectionExpression);
+            if (attributeNames != null) {
+                builder.attributesToGet(attributeNames);
+            }
+            if (nameMap != null) {
+                builder.expressionAttributeNames(nameMap);
+            }
+            return builder.build();
+        }
+    }
+
+    public static class BatchGetItemSpec {
+        private Collection<TableKeysAndAttributes> tableKeyAndAttributes;
+        private Map<String, KeysAndAttributes> unprocessedKeys;
+        private ReturnConsumedCapacity returnConsumedCapacity;
+
+        public Collection<TableKeysAndAttributes> getTableKeysAndAttributes() {
+            return tableKeyAndAttributes;
+        }
+
+        public BatchGetItemSpec withTableKeyAndAttributes(TableKeysAndAttributes... tableKeyAndAttributes) {
+            this.tableKeyAndAttributes = tableKeyAndAttributes == null ? null : Arrays.asList(tableKeyAndAttributes);
+            return this;
+        }
+
+        public Map<String, KeysAndAttributes> getUnprocessedKeys() {
+            return unprocessedKeys;
+        }
+
+        public BatchGetItemSpec withUnprocessedKeys(Map<String, KeysAndAttributes> unprocessedKeys) {
+            this.unprocessedKeys = unprocessedKeys == null ? null : Collections.unmodifiableMap(new LinkedHashMap<>(unprocessedKeys));
+            return this;
+        }
+
+        public ReturnConsumedCapacity getReturnConsumedCapacity() {
+            return returnConsumedCapacity;
+        }
+
+        public BatchGetItemSpec withReturnConsumedCapacity(ReturnConsumedCapacity returnConsumedCapacity) {
+            this.returnConsumedCapacity = returnConsumedCapacity;
+            return this;
+        }
+
+        BatchGetItemOutcome run(DynamoDbClient client) {
+            // unprocessed keys take precedence, as in v1
+            Map<String, KeysAndAttributes> requestItems = unprocessedKeys == null ? new LinkedHashMap<>() :
+                    new LinkedHashMap<>(unprocessedKeys);
+            if (tableKeyAndAttributes != null) {
+                for (TableKeysAndAttributes t : tableKeyAndAttributes) {
+                    requestItems.put(t.getTableName(), t.toKeysAndAttributes());
+                }
+            }
+            return new BatchGetItemOutcome(client.batchGetItem(BatchGetItemRequest.builder()
+                    .requestItems(requestItems)
+                    .returnConsumedCapacity(returnConsumedCapacity)
+                    .build()));
+        }
+    }
+
+    public static class BatchGetItemOutcome {
+        private final BatchGetItemResponse result;
+
+        BatchGetItemOutcome(BatchGetItemResponse result) {
+            this.result = result;
+        }
+
+        public Map<String, List<Item>> getTableItems() {
+            Map<String, List<Item>> map = new LinkedHashMap<>();
+            for (Map.Entry<String, List<Map<String, AttributeValue>>> e : result.responses().entrySet()) {
+                map.put(e.getKey(), ItemUtils.toItemList(e.getValue()));
+            }
+            return map;
+        }
+
+        public Map<String, KeysAndAttributes> getUnprocessedKeys() {
+            return result.unprocessedKeys();
+        }
+
+        public BatchGetItemResponse getBatchGetItemResult() {
+            return result;
+        }
+
+        @Override
+        public String toString() {
+            return String.valueOf(result);
+        }
+    }
+
+    public static class BatchWriteItemSpec {
+        private Collection<TableWriteItems> tableWriteItems;
+        private Map<String, List<WriteRequest>> unprocessedItems;
+        private ReturnConsumedCapacity returnConsumedCapacity;
+        private ReturnItemCollectionMetrics returnItemCollectionMetrics;
+
+        public Collection<TableWriteItems> getTableWriteItems() {
+            return tableWriteItems;
+        }
+
+        public BatchWriteItemSpec withTableWriteItems(TableWriteItems... tableWriteItems) {
+            this.tableWriteItems = tableWriteItems == null ? null : Collections.unmodifiableList(Arrays.asList(tableWriteItems));
+            return this;
+        }
+
+        public Map<String, List<WriteRequest>> getUnprocessedItems() {
+            return unprocessedItems;
+        }
+
+        public BatchWriteItemSpec withUnprocessedItems(Map<String, List<WriteRequest>> unprocessedItems) {
+            this.unprocessedItems = unprocessedItems == null ? null : Collections.unmodifiableMap(new LinkedHashMap<>(unprocessedItems));
+            return this;
+        }
+
+        public ReturnConsumedCapacity getReturnConsumedCapacity() {
+            return returnConsumedCapacity;
+        }
+
+        public BatchWriteItemSpec withReturnConsumedCapacity(ReturnConsumedCapacity returnConsumedCapacity) {
+            this.returnConsumedCapacity = returnConsumedCapacity;
+            return this;
+        }
+
+        public ReturnItemCollectionMetrics getReturnItemCollectionMetrics() {
+            return returnItemCollectionMetrics;
+        }
+
+        public BatchWriteItemSpec withReturnItemCollectionMetrics(ReturnItemCollectionMetrics returnItemCollectionMetrics) {
+            this.returnItemCollectionMetrics = returnItemCollectionMetrics;
+            return this;
+        }
+
+        BatchWriteItemOutcome run(DynamoDbClient client) {
+            // unprocessed items take precedence, as in v1
+            Map<String, List<WriteRequest>> requestItems = unprocessedItems == null ? new LinkedHashMap<>() :
+                    new LinkedHashMap<>(unprocessedItems);
+            if (tableWriteItems != null) {
+                for (TableWriteItems items : tableWriteItems) {
+                    requestItems.put(items.getTableName(), items.writeRequests());
+                }
+            }
+            return new BatchWriteItemOutcome(client.batchWriteItem(BatchWriteItemRequest.builder()
+                    .requestItems(requestItems)
+                    .returnConsumedCapacity(returnConsumedCapacity)
+                    .returnItemCollectionMetrics(returnItemCollectionMetrics)
+                    .build()));
         }
     }
 
@@ -2637,6 +3762,2059 @@ public final class DynamoDbDocumentApi {
                 return ((BigDecimal) n).toPlainString();
             }
             return n.toString();
+        }
+    }
+
+    // The expression builder of v1's com.amazonaws.services.dynamodbv2.xspec, which builds expressions with simple values
+    // that the specs above convert as v1's did. Ported from AWS SDK for Java v1 (Apache License 2.0).
+
+    public static final class ExpressionSpecBuilder implements Cloneable {
+        private final Map<String, List<UpdateAction>> updates;
+        private Condition keyCondition;
+        private Condition condition;
+        private final Set<PathOperand> projections;
+
+        public ExpressionSpecBuilder() {
+            this.updates = new LinkedHashMap<String, List<UpdateAction>>();
+            this.projections = new LinkedHashSet<PathOperand>();
+        }
+
+        private ExpressionSpecBuilder(ExpressionSpecBuilder from) {
+            this.updates = new LinkedHashMap<String, List<UpdateAction>>(from.updates);
+            this.projections = new LinkedHashSet<PathOperand>(from.projections);
+            this.keyCondition = from.keyCondition;
+            this.condition = from.condition;
+        }
+
+        public ExpressionSpecBuilder addUpdate(UpdateAction updateAction) {
+            final String operator = updateAction.getOperator();
+            List<UpdateAction> list = updates.get(operator);
+            if (list == null) {
+                list = new LinkedList<UpdateAction>();
+                updates.put(operator, list);
+            }
+            list.add(updateAction);
+            return this;
+        }
+
+        public ExpressionSpecBuilder withCondition(Condition condition) {
+            this.condition = condition;
+            return this;
+        }
+
+        public ExpressionSpecBuilder withKeyCondition(Condition keyCondition) {
+            this.keyCondition = keyCondition;
+            return this;
+        }
+
+        public ExpressionSpecBuilder addProjection(String path) {
+            projections.add(new PathOperand(path));
+            return this;
+        }
+
+        public ExpressionSpecBuilder addProjections(String ... paths) {
+            for (String path: paths)
+                addProjection(path);
+            return this;
+        }
+
+        public DeleteItemExpressionSpec buildForDeleteItem() {
+            return new DeleteItemExpressionSpec(this);
+        }
+
+        public GetItemExpressionSpec buildForGetItem() {
+            return new GetItemExpressionSpec(this);
+        }
+
+        public QueryExpressionSpec buildForQuery() {
+            return new QueryExpressionSpec(this);
+        }
+
+        public ScanExpressionSpec buildForScan() {
+            return new ScanExpressionSpec(this);
+        }
+
+        public UpdateItemExpressionSpec buildForUpdate() {
+            return new UpdateItemExpressionSpec(this);
+        }
+
+        public PutItemExpressionSpec buildForPut() {
+            return new PutItemExpressionSpec(this);
+        }
+
+        String buildUpdateExpression(SubstitutionContext context) {
+            StringBuilder sb = new StringBuilder();
+            for (Map.Entry<String, List<UpdateAction>> e: updates.entrySet()) {
+                boolean firstOfUpdateType = true;
+                for (UpdateAction expr: e.getValue()) {
+                    if (firstOfUpdateType) {
+                        firstOfUpdateType = false;
+                        final String operator = e.getKey();
+                        if (sb.length() > 0)
+                            sb.append(" ");
+                        sb.append(operator).append(" ");
+                    } else {
+                        sb.append(", ");
+                    }
+                    sb.append(expr.asSubstituted(context));
+                }
+            }
+            return sb.toString();
+        }
+
+        String buildProjectionExpression(SubstitutionContext context) {
+            if (projections.size() == 0)
+                return null;
+            StringBuilder sb = new StringBuilder();
+            for (PathOperand projection : projections) {
+                if (sb.length() > 0)
+                    sb.append(", ");
+                sb.append(projection.asSubstituted(context));
+            }
+            return sb.toString();
+        }
+
+        String buildConditionExpression(SubstitutionContext context) {
+            return condition == null ? null : condition.asSubstituted(context);
+        }
+
+        String buildKeyConditionExpression(SubstitutionContext context) {
+            return keyCondition == null ? null : keyCondition.asSubstituted(context);
+        }
+
+        @Override
+        public ExpressionSpecBuilder clone() {
+            return new ExpressionSpecBuilder(this);
+        }
+
+        static <T> IfNotExistsFunction<T> if_not_exists(
+                PathOperand pathOperand, Operand operand) {
+            return new IfNotExistsFunction<T>(pathOperand, operand);
+        }
+
+        public static IfNotExistsFunction<N> if_not_exists(String path,
+                Number defaultValue) {
+            return if_not_exists(new PathOperand(path), new LiteralOperand(
+                    defaultValue));
+        }
+
+        public static IfNotExistsFunction<B> if_not_exists(String path,
+                byte[] defaultValue) {
+            return if_not_exists(new PathOperand(path), new LiteralOperand(
+                    defaultValue));
+        }
+
+        public static IfNotExistsFunction<B> if_not_exists(String path,
+                ByteBuffer defaultValue) {
+            return if_not_exists(new PathOperand(path), new LiteralOperand(
+                    defaultValue));
+        }
+
+        public static IfNotExistsFunction<BOOL> if_not_exists(String path,
+                boolean defaultValue) {
+            return if_not_exists(new PathOperand(path), new LiteralOperand(
+                    defaultValue));
+        }
+
+        public static IfNotExistsFunction<BS> if_not_exists(String path,
+                byte[] ... defaultValue) {
+            return if_not_exists(new PathOperand(path), new LiteralOperand(
+                    defaultValue));
+        }
+
+        public static IfNotExistsFunction<BS> if_not_exists(String path,
+                ByteBuffer ... defaultValue) {
+            return if_not_exists(new PathOperand(path), new LiteralOperand(
+                    defaultValue));
+        }
+
+        public static IfNotExistsFunction<L> if_not_exists(String path,
+                List<?> defaultValue) {
+            return if_not_exists(new PathOperand(path), new LiteralOperand(
+                    defaultValue));
+        }
+
+        public static IfNotExistsFunction<M> if_not_exists(String path,
+                Map<String, ?> defaultValue) {
+            return if_not_exists(new PathOperand(path), new LiteralOperand(
+                    defaultValue));
+        }
+
+        public static IfNotExistsFunction<NS> if_not_exists(String path,
+                Number ... defaultValue) {
+            return if_not_exists(new PathOperand(path), new LiteralOperand(
+                    defaultValue));
+        }
+
+        public static IfNotExistsFunction<S> if_not_exists(String path,
+                String defaultValue) {
+            return if_not_exists(new PathOperand(path), new LiteralOperand(
+                    defaultValue));
+        }
+
+        public static IfNotExistsFunction<SS> if_not_exists(String path,
+                String ... defaultValue) {
+            return if_not_exists(new PathOperand(path), new LiteralOperand(
+                    defaultValue));
+        }
+
+        public static <T> ListAppendFunction list_append(String path, T value) {
+            LinkedList<T> list = new LinkedList<T>();
+            list.add(value);
+            return list_append(path, list);
+        }
+
+        public static <T> ListAppendFunction list_append(String path,
+                List<? extends T> value) {
+            return new ListAppendFunction(L(path), new ListLiteralOperand(new LinkedList<T>(
+                    value)));
+        }
+
+        public static <T> ListAppendFunction list_append(List<? extends T> value,
+                String path) {
+            return new ListAppendFunction(new ListLiteralOperand(new LinkedList<T>(value)),
+                    L(path));
+        }
+
+        public static <T> FunctionCondition attribute_exists(
+                PathOperand pathOperand) {
+            return new FunctionCondition("attribute_exists", pathOperand);
+        }
+
+        public static <T> FunctionCondition attribute_exists(String path) {
+            return attribute_exists(new PathOperand(path));
+        }
+
+        public static FunctionCondition attribute_not_exists(
+                PathOperand pathOperand) {
+            return new FunctionCondition("attribute_not_exists", pathOperand);
+        }
+
+        public static FunctionCondition attribute_not_exists(String path) {
+            return attribute_not_exists(new PathOperand(path));
+        }
+
+        public static <T> NegationCondition not(Condition cond) {
+            return new NegationCondition(cond);
+        }
+
+        public static RemoveAction remove(String path) {
+            return new PathOperand(path).remove();
+        }
+
+        public static PathOperand attribute(String path) {
+            return new PathOperand(path);
+        }
+
+        public static BOOL BOOL(String path) {
+            return new BOOL(path);
+        }
+
+        public static NULL NULL(String path) {
+            return new NULL(path);
+        }
+
+        public static B B(String path) {
+            return new B(path);
+        }
+
+        public static N N(String path) {
+            return new N(path);
+        }
+
+        public static S S(String path) {
+            return new S(path);
+        }
+
+        public static BS BS(String path) {
+            return new BS(path);
+        }
+
+        public static NS NS(String path) {
+            return new NS(path);
+        }
+
+        public static SS SS(String path) {
+            return new SS(path);
+        }
+
+        public static L L(String path) {
+            return new L(path);
+        }
+
+        public static M M(String path) {
+            return new M(path);
+        }
+
+        public static <T> ParenthesizedCondition parenthesize(Condition condition) {
+            return ParenthesizedCondition.getInstance(condition);
+        }
+    }
+
+    public static final class AddAction extends UpdateAction {
+        AddAction(PathOperand attr, UnitOfExpression value) {
+            super("ADD", attr, value);
+        }
+    }
+
+    public static final class AndCondition extends Condition {
+        private final Condition lhs;
+        private final Condition rhs;
+
+        AndCondition(Condition lhs, Condition rhs) {
+            this.lhs = lhs;
+            this.rhs = rhs;
+        }
+
+        @Override
+        String asSubstituted(SubstitutionContext context) {
+            return lhs.asSubstituted(context) + " AND "
+                    + rhs.asSubstituted(context);
+        }
+
+        @Override
+        boolean atomic() {
+            return lhs.atomic() && rhs.atomic();
+        }
+
+        @Override
+        int precedence() {
+            return Precedence.AND.value();
+        }
+    }
+
+    static final class ArrayIndexElement extends PathElement {
+
+        private final int index;
+
+        public ArrayIndexElement(int index) {
+            if (index < 0) {
+                throw new IllegalArgumentException(
+                        "Invalid array index: " + index);
+            }
+            this.index = index;
+        }
+
+        @Override
+        public String toString() {
+            return "[" + index + "]";
+        }
+
+        @Override
+        public int hashCode() {
+            return index;
+        }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) {
+                return true;
+            }
+            if (!(obj instanceof ArrayIndexElement)) {
+                return false;
+            }
+
+            return (index == ((ArrayIndexElement) obj).index);
+        }
+
+        @Override
+        String asNestedPath() {
+            return "[" + index + "]";
+       }
+
+        @Override
+        String asToken(SubstitutionContext context) {
+            throw new IllegalStateException();
+        }
+
+        @Override
+        String asNestedToken(SubstitutionContext context) {
+            return asNestedPath();
+        }
+    }
+
+    public static final class B extends PathOperand {
+
+        B(String path) {
+            super(path);
+        }
+
+        public InCondition in(ByteBuffer... values) {
+            List<LiteralOperand> list = new LinkedList<LiteralOperand>();
+            for (ByteBuffer v: values)
+                list.add(new LiteralOperand(v));
+            return new InCondition(this, list);
+        }
+
+        public InCondition in(byte[] ... values) {
+            List<LiteralOperand> list = new LinkedList<LiteralOperand>();
+            for (byte[] v: values)
+                list.add(new LiteralOperand(v));
+            return new InCondition(this, list);
+        }
+
+        public InCondition inByteBufferList(List<ByteBuffer> values) {
+            List<LiteralOperand> list = new LinkedList<LiteralOperand>();
+            for (ByteBuffer v: values)
+                list.add(new LiteralOperand(v));
+            return new InCondition(this, list);
+        }
+
+        public InCondition inBytesList(List<byte[]> values) {
+            List<LiteralOperand> list = new LinkedList<LiteralOperand>();
+            for (byte[] v: values)
+                list.add(new LiteralOperand(v));
+            return new InCondition(this, list);
+        }
+
+        public ComparatorCondition eq(B that) {
+            return new ComparatorCondition("=", this, that);
+        }
+
+        public ComparatorCondition eq(ByteBuffer value) {
+            return new ComparatorCondition("=", this, new LiteralOperand(value));
+        }
+
+        public ComparatorCondition ne(B that) {
+            return new ComparatorCondition("<>", this, that);
+        }
+
+        public ComparatorCondition ne(ByteBuffer value) {
+            return new ComparatorCondition("<>", this, new LiteralOperand(value));
+        }
+
+        public IfNotExistsFunction<B> ifNotExists(ByteBuffer defaultValue) {
+            return new IfNotExistsFunction<B>(this, new LiteralOperand(defaultValue));
+        }
+
+        public IfNotExistsFunction<B> ifNotExists(B defaultValue) {
+            return ExpressionSpecBuilder.if_not_exists(this, defaultValue);
+        }
+
+        public SetAction set(B source) {
+            return new SetAction(this, source);
+        }
+
+        public SetAction set(ByteBuffer value) {
+            return new SetAction(this, new LiteralOperand(value));
+        }
+
+        public SetAction set(byte[] value) {
+            return new SetAction(this, new LiteralOperand(value));
+        }
+
+        public SetAction set(IfNotExistsFunction<B> ifNotExistsFunction) {
+            return new SetAction(this, ifNotExistsFunction);
+        }
+
+        public ComparatorCondition eq(byte[] value) {
+            return new ComparatorCondition("=", this, new LiteralOperand(value));
+        }
+
+        public ComparatorCondition ne(byte[] value) {
+            return new ComparatorCondition("<>", this, new LiteralOperand(value));
+        }
+
+        public IfNotExistsFunction<B> ifNotExists(byte[] defaultValue) {
+            return new IfNotExistsFunction<B>(this, new LiteralOperand(defaultValue));
+        }
+    }
+
+    public static final class BOOL extends PathOperand {
+        BOOL(String path) {
+            super(path);
+        }
+
+        public ComparatorCondition eq(boolean value) {
+            return new ComparatorCondition("=", this, new LiteralOperand(value));
+        }
+
+        public ComparatorCondition eq(BOOL that) {
+            return new ComparatorCondition("=", this, that);
+        }
+
+        public ComparatorCondition ne(boolean value) {
+            return new ComparatorCondition("<>", this, new LiteralOperand(value));
+        }
+
+        public ComparatorCondition ne(BOOL that) {
+            return new ComparatorCondition("<>", this, that);
+        }
+
+        public final InCondition in(boolean... values) {
+            List<LiteralOperand> list = new LinkedList<LiteralOperand>();
+            for (boolean v: values)
+                list.add(new LiteralOperand(v));
+            return new InCondition(this, list);
+        }
+
+        public InCondition in(List<Boolean> values) {
+            List<LiteralOperand> list = new LinkedList<LiteralOperand>();
+            for (Boolean v: values)
+                list.add(new LiteralOperand(v));
+            return new InCondition(this, list);
+        }
+
+        public IfNotExistsFunction<BOOL> ifNotExists(boolean defaultValue) {
+            return new IfNotExistsFunction<BOOL>(this, new LiteralOperand(defaultValue));
+        }
+
+        public IfNotExistsFunction<BOOL> ifNotExists(BOOL defaultValue) {
+            return ExpressionSpecBuilder.if_not_exists(this, defaultValue);
+        }
+
+        public SetAction set(BOOL source) {
+            return new SetAction(this, source);
+        }
+
+        public SetAction set(boolean value) {
+            return new SetAction(this, new LiteralOperand(value));
+        }
+
+        public SetAction set(IfNotExistsFunction<BOOL> ifNotExistsFunction) {
+            return new SetAction(this, ifNotExistsFunction);
+        }
+    }
+
+    public static final class BS extends PathOperand {
+        BS(String path) {
+            super(path);
+        }
+
+        public ComparatorCondition eq(byte[]... values) {
+            return new ComparatorCondition("=", this, new LiteralOperand(
+                    new LinkedHashSet<byte[]>(Arrays.asList(values))));
+        }
+
+        public ComparatorCondition eq(ByteBuffer... values) {
+            return new ComparatorCondition("=", this, new LiteralOperand(
+                    new LinkedHashSet<ByteBuffer>(Arrays.asList(values))));
+        }
+
+        public ComparatorCondition eq(BS that) {
+            return new ComparatorCondition("=", this, that);
+        }
+
+        public ComparatorCondition ne(byte[]... values) {
+            return new ComparatorCondition("<>", this, new LiteralOperand(
+                    new LinkedHashSet<byte[]>(Arrays.asList(values))));
+        }
+
+        public ComparatorCondition ne(ByteBuffer... values) {
+            return new ComparatorCondition("<>", this, new LiteralOperand(
+                    new LinkedHashSet<ByteBuffer>(Arrays.asList(values))));
+        }
+
+        public ComparatorCondition ne(BS that) {
+            return new ComparatorCondition("<>", this, that);
+        }
+
+        public FunctionCondition contains(byte[] value) {
+            return new FunctionCondition("contains", this,
+                    new LiteralOperand(value));
+        }
+
+        public FunctionCondition contains(ByteBuffer value) {
+            return new FunctionCondition("contains", this,
+                    new LiteralOperand(value));
+        }
+
+        public final SetAction set(byte[] ... value) {
+            return new SetAction(this, new LiteralOperand(value));
+        }
+
+        public final SetAction set(ByteBuffer ... value) {
+            return new SetAction(this, new LiteralOperand(value));
+        }
+
+        public AddAction append(byte[]... values) {
+            return new AddAction(this, new LiteralOperand(
+                    new LinkedHashSet<byte[]>(Arrays.asList(values))));
+        }
+
+        public AddAction append(ByteBuffer... values) {
+            return new AddAction(this, new LiteralOperand(
+                    new LinkedHashSet<ByteBuffer>(Arrays.asList(values))));
+        }
+
+        public DeleteAction delete(byte[]... values) {
+            return new DeleteAction(this, new LiteralOperand(
+                    new LinkedHashSet<byte[]>(Arrays.asList(values))));
+        }
+
+        public DeleteAction delete(ByteBuffer... values) {
+            return new DeleteAction(this, new LiteralOperand(
+                    new LinkedHashSet<ByteBuffer>(Arrays.asList(values))));
+        }
+
+        public IfNotExistsFunction<BS> ifNotExists(byte[]... defaultValue) {
+            return new IfNotExistsFunction<BS>(this, new LiteralOperand(
+                    new LinkedHashSet<byte[]>(Arrays.asList(defaultValue))));
+        }
+
+        public IfNotExistsFunction<BS> ifNotExists(ByteBuffer... defaultValue) {
+            return new IfNotExistsFunction<BS>(this, new LiteralOperand(
+                    new LinkedHashSet<ByteBuffer>(Arrays.asList(defaultValue))));
+        }
+
+        public IfNotExistsFunction<BS> ifNotExists(BS defaultValue) {
+            return new IfNotExistsFunction<BS>(this, defaultValue);
+        }
+
+        public SetAction set(BS source) {
+            return new SetAction(this, source);
+        }
+
+        public SetAction set(Set<byte[]> value) {
+            return new SetAction(this, new LiteralOperand(value));
+        }
+
+        public SetAction set(IfNotExistsFunction<BS> ifNotExistsFunction) {
+            return new SetAction(this, ifNotExistsFunction);
+        }
+    }
+
+    public static final class BetweenCondition extends Condition {
+        private final PathOperand attribute;
+        private final Operand min;
+        private final Operand max;
+
+        BetweenCondition(PathOperand attribute, Operand min, Operand max) {
+            this.attribute = attribute;
+            this.min = min;
+            this.max = max;
+        }
+
+        @Override
+        String asSubstituted(SubstitutionContext context) {
+            return attribute.asSubstituted(context)
+                    + " BETWEEN "
+                    + min.asSubstituted(context)
+                    + " AND "
+                    + max.asSubstituted(context)
+                    ;
+        }
+
+        @Override
+        boolean atomic() {
+            return true;
+        }
+
+        @Override
+        int precedence() {
+            return Precedence.BETWEEN.value();
+        }
+    }
+
+    abstract static class BinaryOperation extends UnitOfExpression {
+        private final Operand leftOperand;
+        private final String operator;
+        private final Operand rightOperand;
+
+        BinaryOperation(Operand lhs, String operator, Operand rhs) {
+            this.leftOperand = lhs;
+            this.operator = operator;
+            this.rightOperand = rhs;
+        }
+
+        final String asSubstituted(SubstitutionContext context) {
+            return leftOperand.asSubstituted(context) + " " + operator + " "
+                    + rightOperand.asSubstituted(context);
+        }
+
+        Operand getLhs() {
+            return leftOperand;
+        }
+
+        String getOperator() {
+            return operator;
+        }
+
+        Operand getRhs() {
+            return rightOperand;
+        }
+    }
+
+    public static final class ComparatorCondition extends Condition {
+        private final String comparator;
+        private final Operand lhs;
+        private final Operand rhs;
+
+        ComparatorCondition(String comparator, Operand lhs, Operand rhs) {
+            this.comparator = comparator;
+            this.lhs = lhs;
+            this.rhs = rhs;
+        }
+
+        @Override
+        String asSubstituted(SubstitutionContext context) {
+            return lhs.asSubstituted(context) + " " + comparator + " "
+                    + rhs.asSubstituted(context);
+        }
+
+        @Override
+        boolean atomic() {
+            return true;
+        }
+
+        @Override
+        int precedence() {
+            return Precedence.Comparator.value();
+        }
+    }
+
+    public abstract static class Condition extends UnitOfExpression {
+
+        public final NegationCondition negate() {
+            return new NegationCondition(this);
+        }
+
+        public AndCondition and(Condition that) {
+            return new AndCondition(this, that.atomic() ? that : ExpressionSpecBuilder.parenthesize(that));
+        }
+
+        public OrCondition or(Condition that) {
+            return new OrCondition(this, that.atomic() ? that : ExpressionSpecBuilder.parenthesize(that));
+        }
+
+        abstract boolean atomic();
+
+        abstract int precedence();
+    }
+
+    public static final class DeleteAction extends UpdateAction {
+        DeleteAction(PathOperand attr, LiteralOperand value) {
+            super("DELETE", attr, value);
+        }
+    }
+
+    public static final class DeleteItemExpressionSpec extends ExpressionSpec {
+        private final String conditionExpression;
+
+        private final Map<String, String> nameMap;
+        private final Map<String, Object> valueMap;
+
+        DeleteItemExpressionSpec(ExpressionSpecBuilder builder) {
+            SubstitutionContext context = new SubstitutionContext();
+            this.conditionExpression = builder.buildConditionExpression(context);
+            final Map<String, String> nameMap = context.getNameMap();
+            this.nameMap = nameMap == null ? null : Collections.unmodifiableMap(nameMap);
+            Map<String, Object> valueMap = context.getValueMap();
+            this.valueMap = valueMap == null ? null : Collections.unmodifiableMap(valueMap);
+        }
+
+        public final String getConditionExpression() {
+            return conditionExpression;
+        }
+
+        @Override
+        public final Map<String, String> getNameMap() {
+            return nameMap;
+        }
+
+        public final Map<String, Object> getValueMap() {
+            return valueMap;
+        }
+    }
+
+    abstract static class ExpressionSpec {
+
+        public abstract Map<String, String> getNameMap();
+    }
+
+    public static final class FunctionCondition extends Condition {
+        private final String functionId;
+        private final PathOperand pathOperand;
+        private final Operand operand;
+
+        FunctionCondition(String functionId, PathOperand attribute) {
+            this.functionId = functionId;
+            this.pathOperand = attribute;
+            this.operand = null;
+        }
+
+        FunctionCondition(String functionId, PathOperand attribute, Operand operand) {
+            this.functionId = functionId;
+            this.pathOperand = attribute;
+            this.operand = operand;
+        }
+
+        @Override
+        String asSubstituted(SubstitutionContext context) {
+            StringBuilder sb = new StringBuilder(functionId).append("(").append(
+                    pathOperand.asSubstituted(context));
+            if (operand != null)
+                sb.append(", ").append(operand.asSubstituted(context));
+            return sb.append(")").toString();
+        }
+
+        String getFunctionId() {
+            return functionId;
+        }
+
+        PathOperand getPathOperand() {
+            return pathOperand;
+        }
+
+        Operand getOperand() {
+            return operand;
+        }
+
+        @Override
+        boolean atomic() {
+            return true;
+        }
+
+        @Override
+        int precedence() {
+            return Precedence.Function.value();
+        }
+    }
+
+    public abstract static class FunctionOperand extends Operand {
+    }
+
+    public static final class GetItemExpressionSpec extends ExpressionSpec {
+        private final String projectionExpression;
+        private final Map<String, String> nameMap;
+
+        GetItemExpressionSpec(ExpressionSpecBuilder builder) {
+            SubstitutionContext context = new SubstitutionContext();
+            this.projectionExpression = builder.buildProjectionExpression(context);
+            final Map<String, String> nameMap = context.getNameMap();
+            this.nameMap = nameMap == null ? null : Collections.unmodifiableMap(nameMap);
+        }
+
+        public final String getProjectionExpression() {
+            return projectionExpression;
+        }
+
+        @Override
+        public final Map<String, String> getNameMap() {
+            return nameMap;
+        }
+    }
+
+    public static final class IfNotExistsFunction<T> extends FunctionOperand {
+        private final PathOperand attr;
+        private final Operand operand;
+
+        IfNotExistsFunction(PathOperand attr, Operand operand) {
+            this.attr = attr;
+            this.operand = operand;
+        }
+
+        @Override
+        String asSubstituted(SubstitutionContext context) {
+            return "if_not_exists(" + attr.asSubstituted(context) + ","
+                    + operand.asSubstituted(context) + ")";
+        }
+    }
+
+    public static final class InCondition extends Condition {
+        private final PathOperand attribute;
+        private final List<? extends Operand> operands;
+
+        InCondition(PathOperand attribute, List<? extends Operand> operands) {
+            this.attribute = attribute;
+            this.operands = operands;
+        }
+
+        @Override
+        String asSubstituted(SubstitutionContext context) {
+            StringBuilder sb = new StringBuilder(attribute.asSubstituted(context))
+                    .append(" IN (");
+            boolean first = true;
+            for (Operand operand : operands) {
+                if (first) {
+                    sb.append(operand.asSubstituted(context));
+                    first = false;
+                } else {
+                    sb.append(", ").append(operand.asSubstituted(context));
+                }
+            }
+            return sb.append(")").toString();
+        }
+
+        @Override
+        boolean atomic() {
+            return true;
+        }
+
+        @Override
+        int precedence() {
+            return Precedence.IN.value();
+        }
+    }
+
+    public static final class L extends PathOperand {
+
+        L(String path) {
+            super(path);
+        }
+
+        public SetAction set(ListAppendFunction listAppendFunction) {
+            return new SetAction(this, listAppendFunction);
+        }
+
+        public FunctionCondition contains(Object value) {
+            return new FunctionCondition("contains", this,
+                    new LiteralOperand(value));
+        }
+
+        public ComparatorCondition eq(FunctionOperand value) {
+            return new ComparatorCondition("=", this, value);
+        }
+
+        public ComparatorCondition eq(L that) {
+            return new ComparatorCondition("=", this, that);
+        }
+
+        public ComparatorCondition ne(FunctionOperand value) {
+            return new ComparatorCondition("<>", this, value);
+        }
+
+        public ComparatorCondition ne(L that) {
+            return new ComparatorCondition("<>", this, that);
+        }
+
+        public IfNotExistsFunction<L> ifNotExists(L that) {
+            return new IfNotExistsFunction<L>(this, that);
+        }
+
+        public IfNotExistsFunction<L> ifNotExists(Object... defaultValues) {
+            return new IfNotExistsFunction<L>(this, new LiteralOperand(
+                    Arrays.asList(defaultValues)));
+        }
+
+        public ListAppendFunction listAppend(Object... values) {
+            return new ListAppendFunction(this, new LiteralOperand(
+                    Arrays.asList(values)));
+        }
+
+        public ListAppendFunction listAppend(List<?> values) {
+            return new ListAppendFunction(this, new LiteralOperand(values));
+        }
+
+        public ListAppendFunction listAppend(L that) {
+            return new ListAppendFunction(this, that);
+        }
+
+        public SetAction set(L source) {
+            return new SetAction(this, source);
+        }
+
+        public SetAction set(List<?> value) {
+            return new SetAction(this, new LiteralOperand(value));
+        }
+
+        public SetAction set(IfNotExistsFunction<L> ifNotExistsFunction) {
+            return new SetAction(this, ifNotExistsFunction);
+        }
+
+        public ComparatorCondition eq(List<?> value) {
+            return new ComparatorCondition("=", this, new LiteralOperand(value));
+        }
+
+        public ComparatorCondition ne(List<?> value) {
+            return new ComparatorCondition("<>", this, new LiteralOperand(value));
+        }
+
+        public IfNotExistsFunction<L> ifNotExists(List<?> defaultValue) {
+            return new IfNotExistsFunction<L>(this, new LiteralOperand(defaultValue));
+        }
+    }
+
+    public static final class ListAppendFunction extends FunctionOperand {
+        private final Operand first;
+        private final Operand second;
+
+        ListAppendFunction(Operand first, Operand second) {
+            this.first = first;
+            this.second = second;
+        }
+
+        @Override
+        String asSubstituted(SubstitutionContext context) {
+            return "list_append(" + first.asSubstituted(context) + ", "
+                    + second.asSubstituted(context) + ")";
+        }
+    }
+
+    static class ListLiteralOperand extends LiteralOperand {
+        ListLiteralOperand(List<?> value) {
+            super(value);
+        }
+    }
+
+    static class LiteralOperand extends Operand {
+        private final Object value;
+
+        LiteralOperand() {
+            this.value = null;
+        }
+
+        LiteralOperand(Object value) {
+            this.value = value;
+        }
+
+        LiteralOperand(Set<?> value) {
+            this.value = value;
+        }
+
+        LiteralOperand(List<?> value) {
+            this.value = value;
+        }
+
+        LiteralOperand(Map<String, ?> value) {
+            this.value = value;
+        }
+
+        LiteralOperand(boolean value) {
+            this.value = value;
+        }
+
+        @Override
+        final String asSubstituted(SubstitutionContext context) {
+            return context.valueTokenFor(value);
+        }
+
+        @Override
+        public String toString() {
+            return String.valueOf(value);
+        }
+    }
+
+    public static final class M extends PathOperand {
+
+        M(String attrName) {
+            super(attrName);
+        }
+
+        public ComparatorCondition eq(FunctionOperand value) {
+            return new ComparatorCondition("=", this, value);
+        }
+
+        public ComparatorCondition eq(M that) {
+            return new ComparatorCondition("=", this, that);
+        }
+
+        public ComparatorCondition ne(FunctionOperand value) {
+            return new ComparatorCondition("<>", this, value);
+        }
+
+        public ComparatorCondition ne(M that) {
+            return new ComparatorCondition("<>", this, that);
+        }
+
+        public IfNotExistsFunction<M> ifNotExists(M defaultValue) {
+            return new IfNotExistsFunction<M>(this, defaultValue);
+        }
+
+        public SetAction set(M source) {
+            return new SetAction(this, source);
+        }
+
+        public SetAction set(Map<String,?> value) {
+            return new SetAction(this, new LiteralOperand(value));
+        }
+
+        public SetAction set(IfNotExistsFunction<M> ifNotExistsFunction) {
+            return new SetAction(this, ifNotExistsFunction);
+        }
+
+        public ComparatorCondition eq(Map<String,?> value) {
+            return new ComparatorCondition("=", this, new LiteralOperand(value));
+        }
+
+        public ComparatorCondition ne(Map<String,?> value) {
+            return new ComparatorCondition("<>", this, new LiteralOperand(value));
+        }
+
+        public IfNotExistsFunction<M> ifNotExists(Map<String,?> defaultValue) {
+            return new IfNotExistsFunction<M>(this, new LiteralOperand(defaultValue));
+        }
+    }
+
+    public static final class MinusOperation extends BinaryOperation {
+        MinusOperation(Operand lhs, Operand rhs) {
+            super(lhs, "-", rhs);
+        }
+    }
+
+    public static final class N extends PathOperand {
+        N(String path) { super(path); }
+
+        public ComparatorCondition eq(N that) {
+            return new ComparatorCondition("=", this, that);
+        }
+
+        public ComparatorCondition ne(N that) {
+            return new ComparatorCondition("<>", this, that);
+        }
+
+        public ComparatorCondition le(Number value) {
+            return new ComparatorCondition("<=", this, new LiteralOperand(value));
+        }
+
+        public ComparatorCondition le(N that) {
+            return new ComparatorCondition("<=", this, that);
+        }
+
+        public ComparatorCondition lt(Number value) {
+            return new ComparatorCondition("<", this, new LiteralOperand(value));
+        }
+
+        public ComparatorCondition lt(N that) {
+            return new ComparatorCondition("<", this, that);
+        }
+
+        public ComparatorCondition ge(Number value) {
+            return new ComparatorCondition(">=", this, new LiteralOperand(value));
+        }
+
+        public ComparatorCondition ge(N that) {
+            return new ComparatorCondition(">=", this, that);
+        }
+
+        public ComparatorCondition gt(Number value) {
+            return new ComparatorCondition(">", this, new LiteralOperand(value));
+        }
+
+        public ComparatorCondition gt(N that) {
+            return new ComparatorCondition(">", this, that);
+        }
+
+        public BetweenCondition between(Number low, Number high) {
+            return new BetweenCondition(this,
+                    new LiteralOperand(low),
+                    new LiteralOperand(high));
+        }
+
+        public AddAction add(Number value) {
+            return new AddAction(this, new LiteralOperand(value));
+        }
+
+        public PlusOperation plus(Number value) {
+            return new PlusOperation(this, new LiteralOperand(value));
+        }
+
+        public PlusOperation plus(N attr) {
+            return new PlusOperation(this, attr);
+        }
+
+        public MinusOperation minus(Number value) {
+            return new MinusOperation(this, new LiteralOperand(value));
+        }
+
+        public MinusOperation minus(N attr) {
+            return new MinusOperation(this, attr);
+        }
+
+        public final SetAction set(PlusOperation plusOperation) {
+            return new SetAction(this, plusOperation);
+        }
+
+        public final SetAction set(MinusOperation minusOperation) {
+            return new SetAction(this, minusOperation);
+        }
+
+        public final InCondition in(Number... values) {
+            List<LiteralOperand> list = new LinkedList<LiteralOperand>();
+            for (Number v: values)
+                list.add(new LiteralOperand(v));
+            return new InCondition(this, list);
+        }
+
+        public final <T extends Number> InCondition in(List<T> values) {
+            List<LiteralOperand> list = new LinkedList<LiteralOperand>();
+            for (Number v: values)
+                list.add(new LiteralOperand(v));
+            return new InCondition(this, list);
+        }
+
+        public SetAction set(N source) {
+            return new SetAction(this, source);
+        }
+
+        public SetAction set(Number value) {
+            return new SetAction(this, new LiteralOperand(value));
+        }
+
+        public SetAction set(IfNotExistsFunction<N> ifNotExistsFunction) {
+            return new SetAction(this, ifNotExistsFunction);
+        }
+
+        public ComparatorCondition eq(Number value) {
+            return new ComparatorCondition("=", this, new LiteralOperand(value));
+        }
+
+        public ComparatorCondition ne(Number value) {
+            return new ComparatorCondition("<>", this, new LiteralOperand(value));
+        }
+
+        public IfNotExistsFunction<N> ifNotExists(Number defaultValue) {
+            return new IfNotExistsFunction<N>(this, new LiteralOperand(defaultValue));
+        }
+
+        public IfNotExistsFunction<N> ifNotExists(N defaultValue) {
+            return ExpressionSpecBuilder.if_not_exists(this, defaultValue);
+        }
+    }
+
+    public static final class NS extends PathOperand {
+        NS(String path) {
+            super(path);
+        }
+
+        public ComparatorCondition eq(Number... values) {
+            return new ComparatorCondition("=", this, new LiteralOperand(
+                    new LinkedHashSet<Number>(Arrays.asList(values))));
+        }
+
+        public ComparatorCondition eq(NS that) {
+            return new ComparatorCondition("=", this, that);
+        }
+
+        public ComparatorCondition ne(Number... values) {
+            return new ComparatorCondition("<>", this, new LiteralOperand(
+                    new LinkedHashSet<Number>(Arrays.asList(values))));
+        }
+
+        public ComparatorCondition ne(NS that) {
+            return new ComparatorCondition("<>", this, that);
+        }
+
+        public FunctionCondition contains(Number value) {
+            return new FunctionCondition("contains", this,
+                    new LiteralOperand(value));
+        }
+
+        public SetAction set(Number... values) {
+            return set(new LinkedHashSet<Number>(Arrays.asList(values)));
+        }
+
+        public AddAction append(Number... values) {
+            return append(new LinkedHashSet<Number>(Arrays.asList(values)));
+        }
+
+        public <T extends Number> AddAction append(Set<T> values) {
+            return new AddAction(this, new LiteralOperand(values));
+        }
+
+        public DeleteAction delete(Number... values) {
+            return delete(new LinkedHashSet<Number>(Arrays.asList(values)));
+        }
+
+        public <T extends Number> DeleteAction delete(Set<T> values) {
+            return new DeleteAction(this, new LiteralOperand(values));
+        }
+
+        public IfNotExistsFunction<NS> ifNotExists(Number... defaultValue) {
+            return new IfNotExistsFunction<NS>(this, new LiteralOperand(
+                    new LinkedHashSet<Number>(Arrays.asList(defaultValue))));
+        }
+
+        public IfNotExistsFunction<NS> ifNotExists(NS defaultValue) {
+            return new IfNotExistsFunction<NS>(this, defaultValue);
+        }
+
+        public SetAction set(NS source) {
+            return new SetAction(this, source);
+        }
+
+        public <T extends Number> SetAction set(Set<T> value) {
+            return new SetAction(this, new LiteralOperand(value));
+        }
+
+        public SetAction set(IfNotExistsFunction<NS> ifNotExistsFunction) {
+            return new SetAction(this, ifNotExistsFunction);
+        }
+
+        public <T extends Number> ComparatorCondition eq(Set<T> value) {
+            return new ComparatorCondition("=", this, new LiteralOperand(value));
+        }
+
+        public <T extends Number> ComparatorCondition ne(Set<T> value) {
+            return new ComparatorCondition("<>", this, new LiteralOperand(value));
+        }
+
+        public <T extends Number> IfNotExistsFunction<NS> ifNotExists(Set<T> defaultValue) {
+            return new IfNotExistsFunction<NS>(this, new LiteralOperand(defaultValue));
+        }
+    }
+
+    public static class NULL extends PathOperand {
+
+        NULL(String path) {
+            super(path);
+        }
+
+        public final SetAction set() {
+            return new SetAction(this, new LiteralOperand((Object)null));
+        }
+    }
+
+    static final class NamedElement extends PathElement {
+        private final String name;
+
+        NamedElement(String name) {
+            if (name == null) {
+                throw new NullPointerException("element");
+            }
+            if (name.trim().isEmpty()) {
+                throw new IllegalArgumentException("element cannot be empty");
+            }
+            this.name = name;
+        }
+
+        @Override
+        public String toString() {
+            return name;
+        }
+
+        @Override
+        public int hashCode() {
+            return name.hashCode();
+        }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) {
+                return true;
+            }
+            if (!(obj instanceof NamedElement)) {
+                return false;
+            }
+
+            return name.equals(((NamedElement) obj).name);
+        }
+
+        @Override
+        String asNestedPath() {
+            return "." + name;
+        }
+
+        @Override
+        String asToken(SubstitutionContext context) {
+            return context.nameTokenFor(name);
+        }
+
+        @Override
+        String asNestedToken(SubstitutionContext context) {
+            return "." + context.nameTokenFor(name);
+        }
+    }
+
+    public static final class NegationCondition extends Condition {
+        private final Condition condition;
+
+        NegationCondition(Condition condition) {
+            this.condition = condition;
+        }
+
+        @Override
+        String asSubstituted(SubstitutionContext context) {
+            if (this.precedence() > condition.precedence())
+                return "NOT " + ExpressionSpecBuilder.parenthesize(condition).asSubstituted(context);
+            else
+                return "NOT " + condition.asSubstituted(context);
+        }
+
+        @Override
+        boolean atomic() {
+            return true;
+        }
+
+        @Override
+        int precedence() {
+            return Precedence.NOT.value();
+        }
+    }
+
+    public abstract static class Operand extends UnitOfExpression {
+    }
+
+    public static final class OrCondition extends Condition {
+        private final Condition lhs;
+        private final Condition rhs;
+
+        OrCondition(Condition lhs, Condition rhs) {
+            this.lhs = lhs;
+            this.rhs = rhs;
+        }
+
+        @Override
+        String asSubstituted(SubstitutionContext context) {
+            return lhs.asSubstituted(context) + " OR " + rhs.asSubstituted(context);
+        }
+
+        @Override
+        public AndCondition and(Condition that) {
+            return new AndCondition(ExpressionSpecBuilder.parenthesize(this), that.atomic() ? that : ExpressionSpecBuilder.parenthesize(that));
+        }
+
+        @Override
+        boolean atomic() {
+            return false;
+        }
+
+        @Override
+        int precedence() {
+            return Precedence.OR.value();
+        }
+    }
+
+    public static final class ParenthesizedCondition extends Condition {
+        private final Condition condition;
+
+        public static ParenthesizedCondition getInstance(Condition condition) {
+            return condition instanceof ParenthesizedCondition ? (ParenthesizedCondition) condition
+                    : new ParenthesizedCondition(condition);
+        }
+
+        private ParenthesizedCondition(Condition condition) {
+            this.condition = condition;
+        }
+
+        @Override
+        String asSubstituted(SubstitutionContext context) {
+            return "(" + condition.asSubstituted(context) + ")";
+        }
+
+        @Override
+        boolean atomic() {
+            return true;
+        }
+
+        @Override
+        int precedence() {
+            return Precedence.Parentheses.value();
+        }
+    }
+
+    static final class Path extends UnitOfExpression {
+        private final List<PathElement> elements;
+
+        Path(String path) {
+            this.elements = parse(path);
+        }
+
+        private List<PathElement> parse(String path) {
+            if (path == null) {
+                throw new NullPointerException("path");
+            }
+
+            final String[] split = path.split(Pattern.quote("."));
+            final List<PathElement> elements = new ArrayList<PathElement>();
+
+            for (String element : split) {
+                int index = element.indexOf('[');
+                if (index == -1) {
+                    elements.add(new NamedElement(element));
+                    continue;
+                }
+
+                if (index == 0) {
+                    throw new IllegalArgumentException("Bogus path: " + path);
+                }
+
+                elements.add(new NamedElement(element.substring(0, index)));
+
+                do {
+                    element = element.substring(index + 1);
+                    index = element.indexOf(']');
+
+                    if (index == -1) {
+                        throw new IllegalArgumentException("Bogus path: " + path);
+                    }
+
+                    int arrayIndex = Integer.parseInt(element.substring(0, index));
+                    elements.add(new ArrayIndexElement(arrayIndex));
+
+                    element = element.substring(index + 1);
+                    index = element.indexOf('[');
+
+                    if (index > 0)
+                        throw new IllegalArgumentException("Bogus path: " + path);
+                } while (index != -1);
+
+                if (!element.isEmpty()) {
+                    throw new IllegalArgumentException("Bogus path: " + path);
+                }
+            }
+
+            return elements;
+        }
+
+        @Override
+        String asSubstituted(SubstitutionContext context) {
+            StringBuffer sb = new StringBuffer();
+            for (PathElement e: elements) {
+                if (sb.length() == 0)
+                    sb.append(e.asToken(context));
+                else {
+                    sb.append(e.asNestedToken(context));
+                }
+            }
+            return sb.toString();
+        }
+
+        @Override
+        public String toString() {
+            StringBuffer sb = new StringBuffer();
+            for (PathElement e: elements) {
+                if (sb.length() == 0)
+                    sb.append(e.toString());
+                else {
+                    sb.append(e.asNestedPath());
+                }
+            }
+            return sb.toString();
+        }
+
+        List<PathElement> getElements() {
+            return elements;
+        }
+    }
+
+    abstract static class PathElement {
+        abstract String asNestedPath();
+        abstract String asToken(SubstitutionContext context);
+        abstract String asNestedToken(SubstitutionContext context);
+    }
+
+    public static class PathOperand extends Operand {
+        private final Path path;
+        private final String pathString;
+
+        PathOperand(String path) {
+            this.path = new Path(path);
+            this.pathString = path;
+        }
+
+        @Override
+        String asSubstituted(SubstitutionContext context) {
+            return path.asSubstituted(context);
+        }
+
+        public final FunctionCondition exists() {
+            return ExpressionSpecBuilder.attribute_exists(this);
+        }
+
+        public final FunctionCondition notExists() {
+            return ExpressionSpecBuilder.attribute_not_exists(this);
+        }
+
+        public final RemoveAction remove() {
+            return new RemoveAction(this);
+        }
+
+        final String getPath() {
+            return pathString;
+        }
+
+        @Override
+        public final String toString() {
+            return pathString;
+        }
+
+        @Override
+        public final int hashCode() {
+            return pathString.hashCode();
+        }
+
+        @Override
+        public final boolean equals(Object o) {
+            if (!(o instanceof PathOperand))
+                return false;
+            PathOperand that = (PathOperand)o;
+            return this.getPath().equals(that.getPath());
+        }
+    }
+
+    public static final class PlusOperation extends BinaryOperation {
+        PlusOperation(Operand lhs, Operand rhs) {
+            super(lhs, "+", rhs);
+        }
+    }
+
+    enum Precedence {
+        Comparator(700),
+        IN(600),
+        BETWEEN(500),
+        Function(400),
+        Parentheses(300),
+        NOT(200),
+        AND(100),
+        OR(0),
+        ;
+
+        private final int value;
+
+        private Precedence(int value) { this.value = value; }
+
+        int value() {
+            return value;
+        }
+    }
+
+    public static class PutItemExpressionSpec extends ExpressionSpec {
+        private final String conditionExpression;
+
+        private final Map<String, String> nameMap;
+        private final Map<String, Object> valueMap;
+
+        PutItemExpressionSpec(ExpressionSpecBuilder builder) {
+            SubstitutionContext context = new SubstitutionContext();
+            this.conditionExpression = builder.buildConditionExpression(context);
+            final Map<String, String> nameMap = context.getNameMap();
+            this.nameMap = nameMap == null ? null : Collections.unmodifiableMap(nameMap);
+            Map<String, Object> valueMap = context.getValueMap();
+            this.valueMap = valueMap == null ? null : Collections.unmodifiableMap(valueMap);
+        }
+
+        public String getConditionExpression() {
+            return conditionExpression;
+        }
+
+        @Override
+        public Map<String, String> getNameMap() {
+            return nameMap;
+        }
+
+        public Map<String, Object> getValueMap() {
+            return valueMap;
+        }
+    }
+
+    public static final class QueryExpressionSpec extends ExpressionSpec {
+        private final String projectionExpression;
+        private final String filterExpression;
+
+        private final Map<String, String> nameMap;
+        private final Map<String, Object> valueMap;
+
+        private final String keyConditionExpression;
+
+        QueryExpressionSpec(ExpressionSpecBuilder builder) {
+            SubstitutionContext context = new SubstitutionContext();
+            this.keyConditionExpression = builder.buildKeyConditionExpression(context);
+            this.filterExpression = builder.buildConditionExpression(context);
+            this.projectionExpression = builder.buildProjectionExpression(context);
+
+            final Map<String, String> nameMap = context.getNameMap();
+            this.nameMap = nameMap == null ? null : Collections.unmodifiableMap(nameMap);
+            Map<String, Object> valueMap = context.getValueMap();
+            this.valueMap = valueMap == null ? null : Collections.unmodifiableMap(valueMap);
+        }
+
+        public String getProjectionExpression() {
+            return projectionExpression;
+        }
+
+        public String getFilterExpression() {
+            return filterExpression;
+        }
+
+        public String getKeyConditionExpression() {
+            return keyConditionExpression;
+        }
+
+        @Override
+        public Map<String, String> getNameMap() {
+            return nameMap;
+        }
+
+        public Map<String, Object> getValueMap() {
+            return valueMap;
+        }
+    }
+
+    public static final class RemoveAction extends UpdateAction {
+        RemoveAction(PathOperand attr) {
+            super("REMOVE", attr, null);
+        }
+    }
+
+    public static final class S extends PathOperand {
+        S(String path) { super(path); }
+
+        public FunctionCondition beginsWith(String value) {
+            return new FunctionCondition("begins_with", this, new LiteralOperand(value));
+        }
+
+        public FunctionCondition contains(String substring) {
+            return new FunctionCondition("contains", this, new LiteralOperand(substring));
+        }
+
+        public ComparatorCondition eq(S that) {
+            return new ComparatorCondition("=", this, that);
+        }
+
+        public ComparatorCondition ne(S that) {
+            return new ComparatorCondition("<>", this, that);
+        }
+
+        public ComparatorCondition le(String value) {
+            return new ComparatorCondition("<=", this, new LiteralOperand(value));
+        }
+
+        public ComparatorCondition le(S that) {
+            return new ComparatorCondition("<=", this, that);
+        }
+
+        public ComparatorCondition lt(String value) {
+            return new ComparatorCondition("<", this, new LiteralOperand(value));
+        }
+
+        public ComparatorCondition lt(S that) {
+            return new ComparatorCondition("<", this, that);
+        }
+
+        public ComparatorCondition ge(String value) {
+            return new ComparatorCondition(">=", this, new LiteralOperand(value));
+        }
+
+        public ComparatorCondition ge(S that) {
+            return new ComparatorCondition(">=", this, that);
+        }
+
+        public ComparatorCondition gt(String value) {
+            return new ComparatorCondition(">", this, new LiteralOperand(value));
+        }
+
+        public ComparatorCondition gt(S that) {
+            return new ComparatorCondition(">", this, that);
+        }
+
+        public BetweenCondition between(String low, String high) {
+            return new BetweenCondition(this,
+                    new LiteralOperand(low),
+                    new LiteralOperand(high));
+        }
+
+        public IfNotExistsFunction<S> ifNotExists(S defaultValue) {
+            return ExpressionSpecBuilder.if_not_exists(this, defaultValue);
+        }
+
+        public final InCondition in(String... values) {
+            List<LiteralOperand> list = new LinkedList<LiteralOperand>();
+            for (String v: values)
+                list.add(new LiteralOperand(v));
+            return new InCondition(this, list);
+        }
+
+        public final InCondition in(List<String> values) {
+            List<LiteralOperand> list = new LinkedList<LiteralOperand>();
+            for (String v: values)
+                list.add(new LiteralOperand(v));
+            return new InCondition(this, list);
+        }
+
+        public SetAction set(S source) {
+            return new SetAction(this, source);
+        }
+
+        public SetAction set(String value) {
+            return new SetAction(this, new LiteralOperand(value));
+        }
+
+        public SetAction set(IfNotExistsFunction<S> ifNotExistsFunction) {
+            return new SetAction(this, ifNotExistsFunction);
+        }
+
+        public ComparatorCondition eq(String value) {
+            return new ComparatorCondition("=", this, new LiteralOperand(value));
+        }
+
+        public ComparatorCondition ne(String value) {
+            return new ComparatorCondition("<>", this, new LiteralOperand(value));
+        }
+
+        public IfNotExistsFunction<S> ifNotExists(String defaultValue) {
+            return new IfNotExistsFunction<S>(this, new LiteralOperand(defaultValue));
+        }
+    }
+
+    public static final class SS extends PathOperand {
+        SS(String path) {
+            super(path);
+        }
+
+        public ComparatorCondition eq(String... values) {
+            return new ComparatorCondition("=", this, new LiteralOperand(
+                    new LinkedHashSet<String>(Arrays.asList(values))));
+        }
+
+        public ComparatorCondition eq(SS that) {
+            return new ComparatorCondition("=", this, that);
+        }
+
+        public ComparatorCondition ne(String... values) {
+            return new ComparatorCondition("<>", this, new LiteralOperand(
+                    new LinkedHashSet<String>(Arrays.asList(values))));
+        }
+
+        public ComparatorCondition ne(SS that) {
+            return new ComparatorCondition("<>", this, that);
+        }
+
+        public FunctionCondition contains(String value) {
+            return new FunctionCondition("contains", this,
+                    new LiteralOperand(value));
+        }
+
+        public final SetAction set(String... values) {
+            return new SetAction(this, new LiteralOperand(
+                    new LinkedHashSet<String>(Arrays.asList(values))));
+        }
+
+        public final SetAction set(SS source) {
+            return new SetAction(this, source);
+        }
+
+        public AddAction append(String... values) {
+            return new AddAction(this, new LiteralOperand(
+                    new LinkedHashSet<String>(Arrays.asList(values))));
+        }
+
+        public AddAction append(Set<String> values) {
+            return new AddAction(this, new LiteralOperand(values));
+        }
+
+        public DeleteAction delete(String... values) {
+            return new DeleteAction(this, new LiteralOperand(
+                    new LinkedHashSet<String>(Arrays.asList(values))));
+        }
+
+        public DeleteAction delete(Set<String> values) {
+            return new DeleteAction(this, new LiteralOperand(values));
+        }
+
+        public IfNotExistsFunction<SS> ifNotExists(String... defaultValue) {
+            return new IfNotExistsFunction<SS>(this, new LiteralOperand(
+                    new LinkedHashSet<String>(Arrays.asList(defaultValue))));
+        }
+
+        public IfNotExistsFunction<SS> ifNotExists(SS defaultValue) {
+            return new IfNotExistsFunction<SS>(this, defaultValue);
+        }
+
+        public SetAction set(Set<String> value) {
+            return new SetAction(this, new LiteralOperand(value));
+        }
+
+        public SetAction set(IfNotExistsFunction<SS> ifNotExistsFunction) {
+            return new SetAction(this, ifNotExistsFunction);
+        }
+
+        public ComparatorCondition eq(Set<String> value) {
+            return new ComparatorCondition("=", this, new LiteralOperand(value));
+        }
+
+        public ComparatorCondition ne(Set<String> value) {
+            return new ComparatorCondition("<>", this, new LiteralOperand(value));
+        }
+
+        public IfNotExistsFunction<SS> ifNotExists(Set<String> defaultValue) {
+            return new IfNotExistsFunction<SS>(this, new LiteralOperand(defaultValue));
+        }
+    }
+
+    public static final class ScanExpressionSpec extends ExpressionSpec {
+        private final String projectionExpression;
+        private final String filterExpression;
+
+        private final Map<String, String> nameMap;
+        private final Map<String, Object> valueMap;
+
+        ScanExpressionSpec(ExpressionSpecBuilder builder) {
+            SubstitutionContext context = new SubstitutionContext();
+            this.filterExpression = builder.buildConditionExpression(context);
+            this.projectionExpression = builder.buildProjectionExpression(context);
+
+            final Map<String, String> nameMap = context.getNameMap();
+            this.nameMap = nameMap == null ? null : Collections.unmodifiableMap(nameMap);
+            Map<String, Object> valueMap = context.getValueMap();
+            this.valueMap = valueMap == null ? null : Collections.unmodifiableMap(valueMap);
+        }
+
+        public String getProjectionExpression() {
+            return projectionExpression;
+        }
+
+        public String getFilterExpression() {
+            return filterExpression;
+        }
+
+        @Override
+        public Map<String, String> getNameMap() {
+            return nameMap;
+        }
+
+        public Map<String, Object> getValueMap() {
+            return valueMap;
+        }
+    }
+
+    public static final class SetAction extends UpdateAction {
+        SetAction(PathOperand attr, UnitOfExpression value) {
+            super("SET", attr, value);
+        }
+
+        @Override
+        String asSubstituted(SubstitutionContext context) {
+            return new StringBuilder(getPathOperand().asSubstituted(context))
+                    .append(" = ").append(getValue().asSubstituted(context))
+                    .toString();
+        }
+    }
+
+    static final class SubstitutionContext {
+        private final Map<String, Integer> nameToToken =
+            new LinkedHashMap<String, Integer>();
+        private final Map<Object, Integer> valueToToken =
+            new LinkedHashMap<Object, Integer>();
+
+        String nameTokenFor(String name) {
+            Integer token = nameToToken.get(name);
+            if (token == null) {
+                token = nameToToken.size();
+                nameToToken.put(name, token);
+            }
+            return "#" + token;
+        }
+
+        String valueTokenFor(Object value) {
+            Integer token = valueToToken.get(value);
+            if (token == null) {
+                token = valueToToken.size();
+                valueToToken.put(value, token);
+            }
+            return ":" + token;
+        }
+
+        Map<String, String> getNameMap() {
+            if (nameToToken.size() == 0)
+                return null;
+            Map<String, String> out = new LinkedHashMap<String, String>();
+            for (Map.Entry<String,Integer> e: nameToToken.entrySet()) {
+                out.put("#" + e.getValue(), e.getKey());
+            }
+            return out;
+        }
+
+        Map<String, Object> getValueMap() {
+            if (valueToToken.size() == 0)
+                return null;
+            Map<String, Object> out = new LinkedHashMap<String, Object>();
+            for (Map.Entry<Object,Integer> e: valueToToken.entrySet()) {
+                out.put(":" + e.getValue(), e.getKey());
+            }
+            return out;
+        }
+
+        int numNameTokens() {
+            return nameToToken.size();
+        }
+
+        int numValueTokens() {
+            return valueToToken.size();
+        }
+
+        String getNameByToken(int token) {
+            for (Map.Entry<String, Integer> e: nameToToken.entrySet()) {
+                if (e.getValue().intValue() == token)
+                    return e.getKey();
+            }
+            return null;
+        }
+
+        Object getValueByToken(int token) {
+            for (Map.Entry<Object, Integer> e: valueToToken.entrySet()) {
+                if (e.getValue().intValue() == token)
+                    return e.getKey();
+            }
+            return null;
+        }
+
+        @Override
+        public String toString() {
+            return "name-tokens: " + nameToToken.toString() + "\n"
+                    + "value-tokens: " + valueToToken.toString();
+        }
+    }
+
+    abstract static class UnitOfExpression {
+
+        abstract String asSubstituted(SubstitutionContext context);
+    }
+
+    public abstract static class UpdateAction extends UnitOfExpression {
+        private final String operator;
+
+        private final PathOperand attribute;
+        private final UnitOfExpression value;
+
+        UpdateAction(String operator, PathOperand attribute, UnitOfExpression value) {
+            this.operator = operator;
+            this.attribute = attribute;
+            this.value = value;
+        }
+
+        @Override
+        String asSubstituted(SubstitutionContext context) {
+            return value == null
+                 ? attribute.asSubstituted(context)
+                 : attribute.asSubstituted(context) + " " + value.asSubstituted(context);
+        }
+
+        final String getOperator() {
+            return operator;
+        }
+
+        final PathOperand getPathOperand() {
+            return attribute;
+        }
+
+        final UnitOfExpression getValue() {
+            return value;
+        }
+    }
+
+    public static class UpdateItemExpressionSpec extends ExpressionSpec {
+        private final String updateExpression;
+        private final String conditionExpression;
+
+        private final Map<String, String> nameMap;
+        private final Map<String, Object> valueMap;
+
+        UpdateItemExpressionSpec(ExpressionSpecBuilder builder) {
+            SubstitutionContext context = new SubstitutionContext();
+            this.updateExpression = builder.buildUpdateExpression(context);
+            this.conditionExpression = builder.buildConditionExpression(context);
+            final Map<String, String> nameMap = context.getNameMap();
+            this.nameMap = nameMap == null ? null : Collections.unmodifiableMap(nameMap);
+            Map<String, Object> valueMap = context.getValueMap();
+            this.valueMap = valueMap == null ? null : Collections.unmodifiableMap(valueMap);
+        }
+
+        public String getUpdateExpression() {
+            return updateExpression;
+        }
+
+        public String getConditionExpression() {
+            return conditionExpression;
+        }
+
+        @Override
+        public Map<String, String> getNameMap() {
+            return nameMap;
+        }
+
+        public Map<String, Object> getValueMap() {
+            return valueMap;
         }
     }
 }

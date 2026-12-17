@@ -25,6 +25,7 @@ import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.JavaParser;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaType;
+import org.openrewrite.java.tree.TypeUtils;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -49,6 +50,7 @@ public class MigrateDynamoDbDocumentApi extends ScanningRecipe<ProjectShims> {
 
     static final String SHIM = "DynamoDbDocumentApi";
     private static final String DOCUMENT = "com.amazonaws.services.dynamodbv2.document.";
+    private static final String XSPEC = "com.amazonaws.services.dynamodbv2.xspec.";
 
     // the v1 types the generated class has, by simple name
     private static final Map<String, String> TYPES = new LinkedHashMap<>();
@@ -58,25 +60,38 @@ public class MigrateDynamoDbDocumentApi extends ScanningRecipe<ProjectShims> {
                 "TableCollection", "QueryOutcome", "ScanOutcome", "GetItemOutcome", "PutItemOutcome", "UpdateItemOutcome",
                 "DeleteItemOutcome", "DeleteTableOutcome", "TableWriteItems", "BatchWriteItemOutcome", "ItemUtils",
                 "IncompatibleTypeException", "Expected", "RangeKeyCondition", "KeyConditions", "AttributeUpdate", "QueryFilter",
-                "ScanFilter")) {
+                "ScanFilter", "Page", "LowLevelResultListener", "TableKeysAndAttributes", "BatchGetItemOutcome")) {
             TYPES.put(type, DOCUMENT + type);
         }
-        for (String type : Arrays.asList("GetItemSpec", "PutItemSpec", "DeleteItemSpec", "UpdateItemSpec", "QuerySpec", "ScanSpec")) {
+        for (String type : Arrays.asList("GetItemSpec", "PutItemSpec", "DeleteItemSpec", "UpdateItemSpec", "QuerySpec", "ScanSpec",
+                "BatchGetItemSpec", "BatchWriteItemSpec")) {
             TYPES.put(type, DOCUMENT + "spec." + type);
         }
         for (String type : Arrays.asList("ValueMap", "NameMap")) {
             TYPES.put(type, DOCUMENT + "utils." + type);
         }
         TYPES.put("Filter", DOCUMENT + "internal.Filter");
+        TYPES.put("IteratorSupport", DOCUMENT + "internal.IteratorSupport");
+        for (String type : Arrays.asList("ExpressionSpecBuilder", "AddAction", "AndCondition", "B", "BOOL", "BS", "BetweenCondition",
+                "ComparatorCondition", "Condition", "DeleteAction", "DeleteItemExpressionSpec", "FunctionCondition",
+                "FunctionOperand", "GetItemExpressionSpec", "IfNotExistsFunction", "InCondition", "L",
+                "ListAppendFunction", "M", "MinusOperation", "N", "NS", "NULL", "NegationCondition", "Operand",
+                "OrCondition", "ParenthesizedCondition", "PathOperand", "PlusOperation", "PutItemExpressionSpec",
+                "QueryExpressionSpec", "RemoveAction", "S", "SS", "ScanExpressionSpec", "SetAction", "UpdateAction",
+                "UpdateItemExpressionSpec")) {
+            TYPES.put(type, XSPEC + type);
+        }
     }
 
     String displayName = "Migrate the AWS SDK v1 DynamoDB Document API";
 
     String description = "Runs before `software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2`. Moves the v1 Document API " +
                          "(`DynamoDB`, `Table`, `Item`, `PrimaryKey`, the item specs and outcomes, `ItemCollection`, `ValueMap`, " +
-                         "`NameMap`, `TableWriteItems`, `ItemUtils`, the legacy `Expected`, `RangeKeyCondition`, `AttributeUpdate`, " +
-                         "`QueryFilter` and `ScanFilter` conditions and `Item`'s JSON conversions) to a generated `DynamoDbDocumentApi` " +
-                         "with the same API and item values on the v2 `DynamoDbClient`, which still takes the legacy conditions.";
+                         "`NameMap`, `TableWriteItems`, `TableKeysAndAttributes`, the batch specs and outcomes, `ItemUtils`, the legacy " +
+                         "`Expected`, `RangeKeyCondition`, `AttributeUpdate`, `QueryFilter` and `ScanFilter` conditions, `Item`'s JSON " +
+                         "conversions, paging through `Page`, `IteratorSupport` and `LowLevelResultListener`, and the `xspec` expression " +
+                         "builder) to a generated `DynamoDbDocumentApi` with the same API and item values on the v2 `DynamoDbClient`, " +
+                         "which still takes the legacy conditions.";
 
     @Override
     public ProjectShims getInitialValue(ExecutionContext ctx) {
@@ -120,14 +135,44 @@ public class MigrateDynamoDbDocumentApi extends ScanningRecipe<ProjectShims> {
             @Override
             public J.CompilationUnit visitCompilationUnit(J.CompilationUnit cu, ExecutionContext ctx) {
                 String shim = acc.fqn(cu, SHIM);
-                if (shim != null) {
-                    for (Map.Entry<String, String> type : TYPES.entrySet()) {
-                        doAfterVisit(new ChangeType(type.getValue(), shim + "$" + type.getKey(), true).getVisitor());
-                    }
+                if (shim == null) {
+                    return cu;
                 }
-                return cu;
+                // xspec's builder has methods named for the operand types they return, as `S("name")` returns an `S`.
+                // ChangeType takes a statically imported one for a reference to the type, so they go by another name while
+                // the types change
+                J.CompilationUnit c = (J.CompilationUnit) new JavaIsoVisitor<ExecutionContext>() {
+                    @Override
+                    public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
+                        J.MethodInvocation m = super.visitMethodInvocation(method, ctx);
+                        return isOperandFactory(m) ? m.withName(m.getName().withSimpleName(m.getSimpleName() + OPERAND_FACTORY)) : m;
+                    }
+                }.visitNonNull(cu, ctx);
+                for (Map.Entry<String, String> type : TYPES.entrySet()) {
+                    doAfterVisit(new ChangeType(type.getValue(), shim + "$" + type.getKey(), true).getVisitor());
+                }
+                doAfterVisit(new JavaIsoVisitor<ExecutionContext>() {
+                    @Override
+                    public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
+                        J.MethodInvocation m = super.visitMethodInvocation(method, ctx);
+                        String name = m.getSimpleName();
+                        return name.endsWith(OPERAND_FACTORY) ?
+                                m.withName(m.getName().withSimpleName(name.substring(0, name.length() - OPERAND_FACTORY.length()))) : m;
+                    }
+                });
+                return c;
             }
         });
+    }
+
+    private static final String OPERAND_FACTORY = "$xspecOperand";
+
+    private static boolean isOperandFactory(J.MethodInvocation m) {
+        JavaType.Method type = m.getMethodType();
+        JavaType.FullyQualified returned = type == null ? null : TypeUtils.asFullyQualified(type.getReturnType());
+        return returned != null && m.getSelect() == null &&
+               type.getDeclaringType().getFullyQualifiedName().equals(XSPEC + "ExpressionSpecBuilder") &&
+               returned.getClassName().equals(m.getSimpleName());
     }
 
     private static boolean usesDocumentApi(J.CompilationUnit cu) {

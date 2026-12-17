@@ -217,6 +217,179 @@ class CompleteV2ModelMutationsTest implements RewriteTest {
         );
     }
 
+    private static RecipeSpec withDynamoDb(RecipeSpec spec) {
+        return spec.parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
+          "dynamodb", "sdk-core", "aws-core", "regions", "auth", "utils", "http-client-spi", "identity-spi"));
+    }
+
+    @Test
+    void setterOnANestedModelRebuildsEveryModelOnTheWay() {
+        rewriteRun(
+          CompleteV2ModelMutationsTest::withDynamoDb,
+          //language=java
+          java(
+            """
+              import software.amazon.awssdk.services.dynamodb.model.CreateTableRequest;
+              import software.amazon.awssdk.services.dynamodb.model.GlobalSecondaryIndex;
+              import software.amazon.awssdk.services.dynamodb.model.ProjectionType;
+
+              import java.util.List;
+
+              class Indexes {
+                  private CreateTableRequest request;
+
+                  GlobalSecondaryIndex include(GlobalSecondaryIndex template) {
+                      GlobalSecondaryIndex gsi = template.toBuilder().indexName("byDate").build();
+                      gsi.projection().setNonKeyAttributes(List.of("Date"));
+                      gsi.projection().setProjectionType(ProjectionType.INCLUDE);
+                      return gsi;
+                  }
+
+                  void throughput() {
+                      this.request.provisionedThroughput().setReadCapacityUnits(5L);
+                  }
+              }
+              """,
+            """
+              import software.amazon.awssdk.services.dynamodb.model.CreateTableRequest;
+              import software.amazon.awssdk.services.dynamodb.model.GlobalSecondaryIndex;
+              import software.amazon.awssdk.services.dynamodb.model.ProjectionType;
+
+              import java.util.List;
+
+              class Indexes {
+                  private CreateTableRequest request;
+
+                  GlobalSecondaryIndex include(GlobalSecondaryIndex template) {
+                      GlobalSecondaryIndex gsi = template.toBuilder().indexName("byDate").build();
+                      gsi = gsi.toBuilder().projection(gsi.projection().toBuilder().nonKeyAttributes(List.of("Date")).build()).build();
+                      gsi = gsi.toBuilder().projection(gsi.projection().toBuilder().projectionType(ProjectionType.INCLUDE).build()).build();
+                      return gsi;
+                  }
+
+                  void throughput() {
+                      this.request = this.request.toBuilder().provisionedThroughput(this.request.provisionedThroughput().toBuilder().readCapacityUnits(5L).build()).build();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void forEachThatChangesTheElementsOfAModelsListRebuildsTheModel() {
+        rewriteRun(
+          CompleteV2ModelMutationsTest::withDynamoDb,
+          //language=java
+          java(
+            """
+              import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
+              import software.amazon.awssdk.services.dynamodb.model.CreateTableRequest;
+              import software.amazon.awssdk.services.dynamodb.model.ProjectionType;
+              import software.amazon.awssdk.services.dynamodb.model.ProvisionedThroughput;
+
+              import java.util.List;
+
+              class Tables {
+                  void create(DynamoDbClient client, CreateTableRequest template) {
+                      CreateTableRequest tableRequest = template.toBuilder().tableName("SkiLifts").build();
+                      tableRequest.globalSecondaryIndexes().forEach(gsi -> {
+                          gsi = gsi.toBuilder().provisionedThroughput(ProvisionedThroughput.builder().readCapacityUnits(5L).writeCapacityUnits(5L)
+                                  .build()).build();
+                          gsi.projection().setNonKeyAttributes(List.of("Date"));
+                          gsi.projection().setProjectionType(ProjectionType.INCLUDE);
+                      });
+                      client.createTable(tableRequest);
+                  }
+              }
+              """,
+            """
+              import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
+              import software.amazon.awssdk.services.dynamodb.model.CreateTableRequest;
+              import software.amazon.awssdk.services.dynamodb.model.ProjectionType;
+              import software.amazon.awssdk.services.dynamodb.model.ProvisionedThroughput;
+
+              import java.util.List;
+              import java.util.stream.Collectors;
+
+              class Tables {
+                  void create(DynamoDbClient client, CreateTableRequest template) {
+                      CreateTableRequest tableRequest = template.toBuilder().tableName("SkiLifts").build();
+                      tableRequest = tableRequest.toBuilder().globalSecondaryIndexes(tableRequest.globalSecondaryIndexes().stream().map(gsi -> {
+                          gsi = gsi.toBuilder().provisionedThroughput(ProvisionedThroughput.builder().readCapacityUnits(5L).writeCapacityUnits(5L)
+                                  .build()).build();
+                          gsi = gsi.toBuilder().projection(gsi.projection().toBuilder().nonKeyAttributes(List.of("Date")).build()).build();
+                          gsi = gsi.toBuilder().projection(gsi.projection().toBuilder().projectionType(ProjectionType.INCLUDE).build()).build();
+                          return gsi;
+                      }).collect(Collectors.toList())).build();
+                      client.createTable(tableRequest);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void forEachOnAParameterCallersKeepIsMarked() {
+        rewriteRun(
+          CompleteV2ModelMutationsTest::withDynamoDb,
+          //language=java
+          java(
+            """
+              import software.amazon.awssdk.services.dynamodb.model.CreateTableRequest;
+              import software.amazon.awssdk.services.dynamodb.model.ProjectionType;
+
+              class Tables {
+                  public void include(CreateTableRequest tableRequest) {
+                      tableRequest.globalSecondaryIndexes().forEach(gsi -> {
+                          gsi.projection().setProjectionType(ProjectionType.INCLUDE);
+                      });
+                  }
+              }
+              """,
+            """
+              import software.amazon.awssdk.services.dynamodb.model.CreateTableRequest;
+              import software.amazon.awssdk.services.dynamodb.model.ProjectionType;
+
+              import java.util.stream.Collectors;
+
+              class Tables {
+                  public void include(CreateTableRequest tableRequest) {
+                      /*~~(v2 models are immutable, and rebuilding `tableRequest`, a parameter, whose caller keeps the object v1 changed in place, does not reach the object v1 changed in place: rebuild the object that holds it instead)~~>*/tableRequest.globalSecondaryIndexes(tableRequest.globalSecondaryIndexes().stream().map(gsi -> {
+                          gsi = gsi.toBuilder().projection(gsi.projection().toBuilder().projectionType(ProjectionType.INCLUDE).build()).build();
+                          return gsi;
+                      }).collect(Collectors.toList()));
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void forEachThatOnlyReadsTheElementsStays() {
+        rewriteRun(
+          CompleteV2ModelMutationsTest::withDynamoDb,
+          //language=java
+          java(
+            """
+              import software.amazon.awssdk.services.dynamodb.model.CreateTableRequest;
+
+              import java.util.List;
+
+              class Tables {
+                  void names(CreateTableRequest tableRequest, List<String> out) {
+                      tableRequest.globalSecondaryIndexes().forEach(gsi -> {
+                          out.add(gsi.indexName());
+                      });
+                  }
+              }
+              """
+          )
+        );
+    }
+
     @Test
     void chainedSettersOnOneModelRebuildItOnce() {
         rewriteRun(
