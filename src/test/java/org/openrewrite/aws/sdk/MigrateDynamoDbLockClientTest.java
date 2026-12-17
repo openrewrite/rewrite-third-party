@@ -22,6 +22,9 @@ import org.openrewrite.java.JavaParser;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
+import java.util.Arrays;
+import java.util.stream.Stream;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.openrewrite.java.Assertions.java;
 import static org.openrewrite.java.Assertions.mavenProject;
@@ -387,6 +390,58 @@ class MigrateDynamoDbLockClientTest implements RewriteTest {
                   """
               )
             )
+          )
+        );
+    }
+
+    @Test
+    void restoreWritesOutTheImportsThatStepsInBetweenFolded() {
+        String[] shielded = Arrays.stream(LOCK_CLIENT_ON_SDK_V2)
+          .map(stub -> stub.replace("package com.amazonaws.services.dynamodbv2", "package " + ShieldDynamoDbLockClient.SHIELD_PACKAGE))
+          .toArray(String[]::new);
+        rewriteRun(
+          spec -> spec.recipe(new ShieldDynamoDbLockClient(true))
+            .parser(parser(Stream.concat(Arrays.stream(LOCK_CLIENT_ON_SDK_V2), Arrays.stream(shielded)).toArray(String[]::new))),
+          //language=java
+          java(
+            """
+              import org.openrewrite.aws.sdk.shielded.dynamodblockclient.*;
+              import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
+
+              class Locks {
+                  private final AmazonDynamoDBLockClient lockClient;
+
+                  Locks(DynamoDbClient dynamoDb) {
+                      this.lockClient = new AmazonDynamoDBLockClient(AmazonDynamoDBLockClientOptions.builder(dynamoDb, "locks").build());
+                  }
+
+                  void withLock(String key) throws InterruptedException {
+                      LockItem lockItem = lockClient.acquireLock(AcquireLockOptions.builder(key).build());
+                      lockClient.releaseLock(ReleaseLockOptions.builder(lockItem).build());
+                  }
+              }
+              """,
+            """
+              import com.amazonaws.services.dynamodbv2.AcquireLockOptions;
+              import com.amazonaws.services.dynamodbv2.AmazonDynamoDBLockClient;
+              import com.amazonaws.services.dynamodbv2.AmazonDynamoDBLockClientOptions;
+              import com.amazonaws.services.dynamodbv2.LockItem;
+              import com.amazonaws.services.dynamodbv2.ReleaseLockOptions;
+              import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
+
+              class Locks {
+                  private final AmazonDynamoDBLockClient lockClient;
+
+                  Locks(DynamoDbClient dynamoDb) {
+                      this.lockClient = new AmazonDynamoDBLockClient(AmazonDynamoDBLockClientOptions.builder(dynamoDb, "locks").build());
+                  }
+
+                  void withLock(String key) throws InterruptedException {
+                      LockItem lockItem = lockClient.acquireLock(AcquireLockOptions.builder(key).build());
+                      lockClient.releaseLock(ReleaseLockOptions.builder(lockItem).build());
+                  }
+              }
+              """
           )
         );
     }
