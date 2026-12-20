@@ -17,10 +17,10 @@ Run everything from the root of rewrite-third-party.
 
 ```bash
 ./gradlew shadowJar
-python3 -I .claude/skills/sync-parser-classpath/scripts/check_parser_classpath.py build/libs/rewrite-third-party-*.jar
+java .claude/skills/sync-parser-classpath/scripts/CheckParserClasspath.java build/libs/rewrite-third-party-*.jar
 ```
 
-The script reads the jar's own `META-INF/rewrite/classpath.tsv.gz` and the bytecode of every class that calls `classpathFromResources`. It prints:
+`java` runs the checker straight from source, and needs JDK 24 or later for the `java.lang.classfile` API. It reads the jar's own `META-INF/rewrite/classpath.tsv.gz` and the bytecode of every class that calls `classpathFromResources`. It prints:
 
 - `MISSING <name> (<n> classes), e.g. <class>`: a constant name that no entry matches. It exits with 1 when there is one.
 - `not a constant, check by hand: <class>`: a call whose names come from a field or a list, such as `AwsRequestSigning.SHIM_CLASSPATH` or `AwsV2Parser`. Read the source and check those names against the table yourself.
@@ -57,6 +57,6 @@ Rebuild the shadow jar and run step 1 again. It should print no `MISSING` line a
 
 Commit `build.gradle.kts` and the type table together. In the body:
 
-- Name the library upgrade that moved the names, and list each added or replaced entry with the recipes that asked for it, taken from the script's output.
+- Name the library upgrade that moved the names, and list each added or replaced entry with the recipes that asked for it, taken from the checker's output.
 - List the versions that moved in the type table.
-- Say that the check script now exits with 0, and which tests ran.
+- Say that the checker now exits with 0, and which tests ran.
