@@ -88,6 +88,9 @@ dependencies {
     val httpcore5Floor =
         "CVE-2026-54399 (HIGH) — HTTP/1.1 message-parser memory-exhaustion DoS in Apache HttpComponents " +
             "Core <= 5.4.2; httpcore5-h2 5.4 is pulled transitively by awssdk v2-migration"
+    val commonsCodecFloor =
+        "CVE-2026-119078 (HIGH) — Blake3 KDF derives identical keys in Apache Commons Codec < 1.23.0; " +
+            "1.17.1 is pulled transitively by awssdk v2-migration's apache-client"
     // Repeated for `provided`, which extends nothing and so inherits no `implementation` constraints.
     constraints {
         runtimeOnly("com.google.guava:guava:33.8.0-jre") {
@@ -99,6 +102,8 @@ dependencies {
         "provided"("com.fasterxml.jackson.core:jackson-databind:2.21.5") { because(jacksonFloor) }
         "provided"("org.apache.httpcomponents.core5:httpcore5:5.4.3") { because(httpcore5Floor) }
         "provided"("org.apache.httpcomponents.core5:httpcore5-h2:5.4.3") { because(httpcore5Floor) }
+        implementation("commons-codec:commons-codec:1.23.0") { because(commonsCodecFloor) }
+        "provided"("commons-codec:commons-codec:1.23.0") { because(commonsCodecFloor) }
     }
 }
 
