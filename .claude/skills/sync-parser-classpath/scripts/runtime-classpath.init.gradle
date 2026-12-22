@@ -1,0 +1,6 @@
+allprojects {
+    tasks.register('printRuntimeClasspath') {
+        def classpath = provider { configurations.runtimeClasspath.asPath }
+        doLast { println classpath.get() }
+    }
+}
