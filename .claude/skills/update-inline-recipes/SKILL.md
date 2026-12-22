@@ -100,6 +100,8 @@ gh pr create --base main --head "$branch" --title "Update inline Guava recipes f
 
 For rewrite-logging-frameworks, use the title `Update inline Log4j API recipes for log4j-api <version>`.
 
-Write each body to a file. Lead with the release that prompted the update, linking its release notes. Then list the entries that were added or removed, any hand edit you moved out of the generated file, and the other dependency versions the type table refresh moved. End with the tests you ran. Don't enable auto-merge: new `@InlineMe` entries need a reviewer to read their tests.
+Write each body to a file. Lead with the release that prompted the update, linking its release notes. Then list the entries that were added or removed, any hand edit you moved out of the generated file, and the other dependency versions the type table refresh moved. End with the tests you ran, and name the test that covers each new entry.
+
+Then enable auto-merge on each PR with `gh pr merge <url> --auto --squash`, so it merges once its required checks pass. Leave it off when a new entry has no test that shows it fires, and say so in the body.
 
 Finish by switching rewrite-third-party back to the branch you started on, and report each PR URL, or say which targets were skipped and why.
