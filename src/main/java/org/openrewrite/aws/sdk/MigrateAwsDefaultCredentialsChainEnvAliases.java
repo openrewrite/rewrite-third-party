@@ -41,8 +41,8 @@ import static java.util.Collections.emptyList;
 public class MigrateAwsDefaultCredentialsChainEnvAliases extends ScanningRecipe<MigrateAwsDefaultCredentialsChainEnvAliases.Accumulator> {
 
     @Option(displayName = "Generate helpers",
-            description = AwsMigrationScope.GENERATE_HELPERS,
-            required = false)
+           description = AwsMigrationScope.GENERATE_HELPERS,
+           required = false)
     @Nullable
     Boolean generateHelpers;
 
@@ -59,9 +59,9 @@ public class MigrateAwsDefaultCredentialsChainEnvAliases extends ScanningRecipe<
 
     @Getter
     final String description = "When the repository references the `AWS_ACCESS_KEY` or `AWS_SECRET_KEY` environment variables, which only " +
-                               "AWS SDK v1 reads, `DefaultAWSCredentialsProviderChain` is replaced with a generated `LegacyDefaultCredentialsChain`. " +
-                               "It implements v2's `AwsCredentialsProvider` with v1's order and names: environment variables with aliases, " +
-                               "v1 system properties, web identity, profile, then container or instance profile. Every swap is reported.";
+           "AWS SDK v1 reads, `DefaultAWSCredentialsProviderChain` is replaced with a generated `LegacyDefaultCredentialsChain`. " +
+           "It implements v2's `AwsCredentialsProvider` with v1's order and names: environment variables with aliases, " +
+           "v1 system properties, web identity, profile, then container or instance profile. Every swap is reported.";
 
     public static class Accumulator implements AwsMigrationScope.Limitable {
         final ProjectShims shims = new ProjectShims();
@@ -176,10 +176,10 @@ public class MigrateAwsDefaultCredentialsChainEnvAliases extends ScanningRecipe<
                     return;
                 }
                 swaps.insertRow(ctx, new AwsCredentialChainSwaps.Row(
-                        getCursor().firstEnclosingOrThrow(J.CompilationUnit.class).getSourcePath().toString(),
-                        j.printTrimmed(getCursor().getParentOrThrow()),
-                        String.valueOf(shim),
-                        String.valueOf(acc.evidence)));
+                       getCursor().firstEnclosingOrThrow(J.CompilationUnit.class).getSourcePath().toString(),
+                       j.printTrimmed(getCursor().getParentOrThrow()),
+                       String.valueOf(shim),
+                       String.valueOf(acc.evidence)));
             }
         });
     }

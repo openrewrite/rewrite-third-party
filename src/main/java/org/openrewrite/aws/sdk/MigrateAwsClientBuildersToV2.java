@@ -38,7 +38,7 @@ import static org.openrewrite.aws.sdk.AwsClientChain.*;
 public class MigrateAwsClientBuildersToV2 extends ScanningRecipe<Set<String>> {
 
     private static final String[] V2_ARTIFACTS = {"apache-client", "auth", "aws-core", "http-client-spi", "identity-spi",
-            "netty-nio-client", "regions", "s3-2", "sdk-core", "utils"};
+           "netty-nio-client", "regions", "s3-2", "sdk-core", "utils"};
     private static final Pattern UNFOLDED_CLIENT_SETTING = Pattern.compile("(with|set)(MaxErrorRetry|Proxy(Host|Port|Username|Password))");
     private static final String V1_CLIENT_BASE = "com.amazonaws.AmazonWebServiceClient";
 
@@ -47,11 +47,11 @@ public class MigrateAwsClientBuildersToV2 extends ScanningRecipe<Set<String>> {
 
     @Getter
     String description = "Converts a v1 client builder chain to its v2 form when it contains something " +
-            "`software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2` cannot do: `withEndpointConfiguration`, path-style access, " +
-            "a `ClientConfiguration` with retries or a proxy, `RequestHandler2`s, or a legacy client constructor with arguments. " +
-            "`RequestHandler2` subclasses that only edit the request become `ExecutionInterceptor`s. Other chains are left for " +
-            "v2-migration, so this must run before it. Sites that cannot be converted are marked, as are reads of a builder's " +
-            "settings such as `getRegion()`, which v2 builders do not have.";
+           "`software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2` cannot do: `withEndpointConfiguration`, path-style access, " +
+           "a `ClientConfiguration` with retries or a proxy, `RequestHandler2`s, or a legacy client constructor with arguments. " +
+           "`RequestHandler2` subclasses that only edit the request become `ExecutionInterceptor`s. Other chains are left for " +
+           "v2-migration, so this must run before it. Sites that cannot be converted are marked, as are reads of a builder's " +
+           "settings such as `getRegion()`, which v2 builders do not have.";
 
     @Override
     public Set<String> getInitialValue(ExecutionContext ctx) {
@@ -116,12 +116,12 @@ public class MigrateAwsClientBuildersToV2 extends ScanningRecipe<Set<String>> {
                     return m;
                 }
                 if (TypeUtils.isOfClassType(mt.getDeclaringType(), V1_CLIENT_CONFIGURATION) &&
-                    UNFOLDED_CLIENT_SETTING.matcher(m.getSimpleName()).matches()) {
+                       UNFOLDED_CLIENT_SETTING.matcher(m.getSimpleName()).matches()) {
                     return SearchResult.found(m, "AWS SDK v1 ClientConfiguration setting not migrated: build the client from a local `new ClientConfiguration()` so it can be folded into the v2 builder");
                 }
                 String declaring = mt.getDeclaringType().getFullyQualifiedName();
                 if (("setEndpoint".equals(m.getSimpleName()) || "setRegion".equals(m.getSimpleName())) &&
-                    (V1_CLIENT_BASE.equals(declaring) || declaring.startsWith("com.amazonaws.services.") && !declaring.contains(".model."))) {
+                       (V1_CLIENT_BASE.equals(declaring) || declaring.startsWith("com.amazonaws.services.") && !declaring.contains(".model."))) {
                     return SearchResult.found(m, "v2 clients are immutable: move this endpoint or region into the client builder");
                 }
                 return m;
@@ -163,15 +163,15 @@ public class MigrateAwsClientBuildersToV2 extends ScanningRecipe<Set<String>> {
                     return original;
                 }
                 J result = JavaTemplate.builder(chain.template())
-                        .imports(chain.imports.toArray(new String[0]))
-                        .javaParser(javaParser(ctx, chain))
-                        .build()
-                        .apply(getCursor(), original.getCoordinates().replace(), chain.params.toArray());
+                       .imports(chain.imports.toArray(new String[0]))
+                       .javaParser(javaParser(ctx, chain))
+                       .build()
+                       .apply(getCursor(), original.getCoordinates().replace(), chain.params.toArray());
                 for (String fqn : chain.imports) {
                     maybeAddImport(fqn);
                 }
                 for (String v1 : Arrays.asList(V1_CLIENT_BUILDER, "com.amazonaws.client.builder.AwsClientBuilder.EndpointConfiguration",
-                        V1_CLIENT_CONFIGURATION, V1_PROTOCOL, V1_REGIONS)) {
+                       V1_CLIENT_CONFIGURATION, V1_PROTOCOL, V1_REGIONS)) {
                     maybeRemoveImport(v1);
                 }
                 new JavaIsoVisitor<Integer>() {
@@ -185,7 +185,7 @@ public class MigrateAwsClientBuildersToV2 extends ScanningRecipe<Set<String>> {
                     }
                 }.visit(original, 0);
                 JavaType.FullyQualified v1Type = TypeUtils.asFullyQualified(original instanceof J.MethodInvocation ?
-                        rootReturnType((J.MethodInvocation) original) : original.getType());
+                       rootReturnType((J.MethodInvocation) original) : original.getType());
                 if (v1Type != null) {
                     maybeRemoveImport(v1Type);
                 }
@@ -193,7 +193,7 @@ public class MigrateAwsClientBuildersToV2 extends ScanningRecipe<Set<String>> {
                     Set<UUID> ids = new HashSet<>();
                     chain.foldedStatements.forEach(s -> ids.add(s.getId()));
                     getCursor().dropParentUntil(p -> p instanceof J.Block && ((J.Block) p).getStatements().stream().anyMatch(s -> ids.contains(s.getId())))
-                            .computeMessageIfAbsent(REMOVE, k -> new HashSet<UUID>()).addAll(ids);
+                           .computeMessageIfAbsent(REMOVE, k -> new HashSet<UUID>()).addAll(ids);
                 }
                 return chain.warning == null ? result : SearchResult.found(result, chain.warning);
             }
@@ -217,7 +217,7 @@ public class MigrateAwsClientBuildersToV2 extends ScanningRecipe<Set<String>> {
             e = ((J.MethodInvocation) e).getSelect();
         }
         return e instanceof J.MethodInvocation && ((J.MethodInvocation) e).getMethodType() != null ?
-                ((J.MethodInvocation) e).getMethodType().getReturnType() : null;
+               ((J.MethodInvocation) e).getMethodType().getReturnType() : null;
     }
 
     /**
@@ -233,14 +233,14 @@ public class MigrateAwsClientBuildersToV2 extends ScanningRecipe<Set<String>> {
             String builder = client + "Builder";
             String base = chain.async ? "AwsAsyncClientBuilder" : "AwsSyncClientBuilder";
             sources.add(
-                    "package " + pkg + ";\n" +
-                    "import software.amazon.awssdk.awscore.client.builder.*;\n" +
-                    "public interface " + builder + " extends " + base + "<" + builder + ", " + client + ">, AwsClientBuilder<" + builder + ", " + client + "> {}");
+                   "package " + pkg + ";\n" +
+                          "import software.amazon.awssdk.awscore.client.builder.*;\n" +
+                          "public interface " + builder + " extends " + base + "<" + builder + ", " + client + ">, AwsClientBuilder<" + builder + ", " + client + "> {}");
             sources.add(
-                    "package " + pkg + ";\n" +
-                    "public interface " + client + " extends software.amazon.awssdk.awscore.AwsClient {\n" +
-                    "    static " + builder + " builder() { return null; }\n" +
-                    "}");
+                   "package " + pkg + ";\n" +
+                          "public interface " + client + " extends software.amazon.awssdk.awscore.AwsClient {\n" +
+                          "    static " + builder + " builder() { return null; }\n" +
+                          "}");
         }
         return sources.isEmpty() ? parser : parser.dependsOn(sources.toArray(new String[0]));
     }

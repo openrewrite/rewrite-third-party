@@ -56,9 +56,9 @@ public class MigrateAwsRequestSigningApacheInterceptorDependency extends Scannin
     private static final XPathMatcher REPOSITORY = new XPathMatcher("/project/repositories/repository");
 
     @Option(displayName = "Remove the JitPack repository",
-            description = "Remove the JitPack repository from build files that no longer declare any `com.github.*` dependency. " +
-                          "Defaults to `false`, since other builds may rely on it.",
-            required = false)
+           description = "Remove the JitPack repository from build files that no longer declare any `com.github.*` dependency. " +
+                  "Defaults to `false`, since other builds may rely on it.",
+           required = false)
     @Nullable
     Boolean removeJitPackRepository;
 
@@ -67,11 +67,11 @@ public class MigrateAwsRequestSigningApacheInterceptorDependency extends Scannin
 
     @Getter
     String description = "Replaces `com.github.awslabs:aws-request-signing-apache-interceptor` with `software.amazon.awssdk:auth`, " +
-                         "which provides the `AwsV4HttpSigner` the generated `AwsSigV4RequestInterceptor` uses. Adds `auth` to " +
-                         "modules that vendored the interceptor, raises an AWS SDK v2 BOM older than 2.21.0, removes a system-scope " +
-                         "jar that only added the interceptor to an SDK v1 jar the module already declares, and declares the " +
-                         "libraries the module used that only reached it through the removed artifact. Modules with a site the " +
-                         "interceptor migration could not handle keep the dependency.";
+           "which provides the `AwsV4HttpSigner` the generated `AwsSigV4RequestInterceptor` uses. Adds `auth` to " +
+           "modules that vendored the interceptor, raises an AWS SDK v2 BOM older than 2.21.0, removes a system-scope " +
+           "jar that only added the interceptor to an SDK v1 jar the module already declares, and declares the " +
+           "libraries the module used that only reached it through the removed artifact. Modules with a site the " +
+           "interceptor migration could not handle keep the dependency.";
 
     @Override
     public String getInstanceNameSuffix() {
@@ -124,9 +124,9 @@ public class MigrateAwsRequestSigningApacheInterceptorDependency extends Scannin
     }
 
     transient ChangeDependency change = new ChangeDependency(GROUP_ID, ARTIFACT_ID, V2_GROUP_ID, V2_AUTH, AwsSdkV2Coordinates.version(),
-            null, null, true);
+           null, null, true);
     transient UpgradeDependencyVersion upgradeBom = new UpgradeDependencyVersion(V2_GROUP_ID, V2_BOM, AwsSdkV2Coordinates.version(),
-            null, null, null);
+           null, null, null);
     transient PreserveNonAwsTransitives preserveNonAwsTransitives = new PreserveNonAwsTransitives();
     transient AwsRequestSigningRemnants remnants = new AwsRequestSigningRemnants(this);
     transient AwsSdkV2DependencyChanges dependencyChanges = new AwsSdkV2DependencyChanges(this);
@@ -215,7 +215,7 @@ public class MigrateAwsRequestSigningApacheInterceptorDependency extends Scannin
         }
         for (JavaType.FullyQualified type : provided) {
             if (!INTERCEPTOR.equals(type.getFullyQualifiedName()) && !type.getFullyQualifiedName().startsWith(INTERCEPTOR + "$") &&
-                !others.contains(type.getFullyQualifiedName())) {
+                   !others.contains(type.getFullyQualifiedName())) {
                 return false;
             }
         }
@@ -285,8 +285,8 @@ public class MigrateAwsRequestSigningApacheInterceptorDependency extends Scannin
                         t = inlineVersionProperty((Xml.Document) t, ctx);
                     }
                     t = build.declares(V2_GROUP_ID, V2_AUTH) ?
-                            removeDependency((SourceFile) t, GROUP_ID, ARTIFACT_ID, ctx) :
-                            changeVisitor.visit(t, ctx);
+                           removeDependency((SourceFile) t, GROUP_ID, ARTIFACT_ID, ctx) :
+                           changeVisitor.visit(t, ctx);
                     String bom = build.declaredVersion(V2_GROUP_ID, V2_BOM);
                     if (bom != null && compareVersions(bom, V2_MIN_SIGNER_VERSION) < 0 && t != null) {
                         t = bomVisitor.visit(t, ctx);
@@ -295,14 +295,14 @@ public class MigrateAwsRequestSigningApacheInterceptorDependency extends Scannin
                         t = preserveNonAwsTransitives.preserve((SourceFile) t, Objects.requireNonNull(acc.preserve), dependencyChanges, ctx);
                     }
                 } else if (module.migrates() && (module.migratableSites > 0 || module.vendored) &&
-                           !build.resolves(GROUP_ID, ARTIFACT_ID) && !build.resolvesSigner()) {
+                       !build.resolves(GROUP_ID, ARTIFACT_ID) && !build.resolvesSigner()) {
                     t = addDependency((SourceFile) t, build, V2_GROUP_ID, V2_AUTH, AwsSdkV2Coordinates.version(), ctx);
                 }
                 if (module.carrier != null && t instanceof Xml.Document) {
                     t = handleCarrier((Xml.Document) t, module, ctx);
                 }
                 if (Boolean.TRUE.equals(removeJitPackRepository) && t != null && module.migrates() &&
-                    !build.declaresOtherJitPackDependency()) {
+                       !build.declaresOtherJitPackDependency()) {
                     t = removeJitPack((SourceFile) t, ctx);
                 }
                 return t;
@@ -322,7 +322,7 @@ public class MigrateAwsRequestSigningApacheInterceptorDependency extends Scannin
                 @Override
                 public Xml.@Nullable Tag visitTag(Xml.Tag tag, ExecutionContext c) {
                     if (DEPENDENCY.matches(getCursor()) && gav[0].equals(tag.getChildValue("groupId").orElse(null)) &&
-                        gav[1].equals(tag.getChildValue("artifactId").orElse(null))) {
+                           gav[1].equals(tag.getChildValue("artifactId").orElse(null))) {
                         return null;
                     }
                     return super.visitTag(tag, c);
@@ -334,9 +334,9 @@ public class MigrateAwsRequestSigningApacheInterceptorDependency extends Scannin
             public Xml.Tag visitTag(Xml.Tag tag, ExecutionContext c) {
                 Xml.Tag t = super.visitTag(tag, c);
                 if (DEPENDENCY.matches(getCursor()) && gav[0].equals(t.getChildValue("groupId").orElse(null)) &&
-                    gav[1].equals(t.getChildValue("artifactId").orElse(null))) {
+                       gav[1].equals(t.getChildValue("artifactId").orElse(null))) {
                     remnants.insertRow(c, new AwsRequestSigningRemnants.Row(pom.getSourcePath().toString(), "system jar",
-                            carrier + " provides AWSRequestSigningApacheInterceptor along with types no other dependency provides"));
+                           carrier + " provides AWSRequestSigningApacheInterceptor along with types no other dependency provides"));
                     return SearchResult.found(t, "Provides awslabs' AWSRequestSigningApacheInterceptor along with types no other dependency provides; remove it by hand once nothing needs them");
                 }
                 return t;
@@ -354,7 +354,7 @@ public class MigrateAwsRequestSigningApacheInterceptorDependency extends Scannin
             @Override
             public Xml.Tag visitTag(Xml.Tag tag, Integer p) {
                 if (DEPENDENCY.matches(getCursor()) && GROUP_ID.equals(tag.getChildValue("groupId").orElse(null)) &&
-                    ARTIFACT_ID.equals(tag.getChildValue("artifactId").orElse(null))) {
+                       ARTIFACT_ID.equals(tag.getChildValue("artifactId").orElse(null))) {
                     String version = tag.getChildValue("version").orElse("");
                     if (version.startsWith("${") && version.endsWith("}")) {
                         property[0] = version.substring(2, version.length() - 1);
@@ -393,8 +393,8 @@ public class MigrateAwsRequestSigningApacheInterceptorDependency extends Scannin
                 }
                 Xml.Tag t = super.visitTag(tag, c);
                 if ("properties".equals(t.getName()) && (t.getContent() == null || t.getContent().isEmpty()) &&
-                    getCursor().getParentTreeCursor().getValue() instanceof Xml.Tag &&
-                    "project".equals(((Xml.Tag) getCursor().getParentTreeCursor().getValue()).getName())) {
+                       getCursor().getParentTreeCursor().getValue() instanceof Xml.Tag &&
+                       "project".equals(((Xml.Tag) getCursor().getParentTreeCursor().getValue()).getName())) {
                     return null;
                 }
                 if ("version".equals(t.getName()) && reference.equals(t.getValue().orElse(null))) {
@@ -413,13 +413,13 @@ public class MigrateAwsRequestSigningApacheInterceptorDependency extends Scannin
     }
 
     private static Tree addDependency(SourceFile sf, BuildFile build, String groupId, String artifactId, String version,
-                                      ExecutionContext ctx) {
+           ExecutionContext ctx) {
         if (sf instanceof Xml.Document) {
             return new org.openrewrite.maven.AddDependencyVisitor(groupId, artifactId, version, null, null, null, null,
-                    null, null, null).visitNonNull(sf, ctx);
+                   null, null, null).visitNonNull(sf, ctx);
         }
         return new org.openrewrite.gradle.AddDependencyVisitor(groupId, artifactId, version, null, build.mainConfiguration(),
-                null, null, null, MigrateAwsRequestSigningApacheInterceptorDependency::isTopLevelDependencies, null).visitNonNull(sf, ctx);
+               null, null, null, MigrateAwsRequestSigningApacheInterceptorDependency::isTopLevelDependencies, null).visitNonNull(sf, ctx);
     }
 
     // keeps the dependency out of buildscript { dependencies {} }
@@ -452,7 +452,7 @@ public class MigrateAwsRequestSigningApacheInterceptorDependency extends Scannin
                 if ("maven".equals(method.getSimpleName()) && method.printTrimmed(getCursor()).contains("jitpack.io")) {
                     Cursor parent = getCursor().dropParentUntil(p -> p instanceof J.MethodInvocation || p == Cursor.ROOT_VALUE);
                     if (parent.getValue() instanceof J.MethodInvocation &&
-                        "repositories".equals(((J.MethodInvocation) parent.getValue()).getSimpleName())) {
+                           "repositories".equals(((J.MethodInvocation) parent.getValue()).getSimpleName())) {
                         return null;
                     }
                 }
@@ -494,7 +494,7 @@ public class MigrateAwsRequestSigningApacheInterceptorDependency extends Scannin
         boolean declaresOtherJitPackDependency() {
             for (Dependency d : requested()) {
                 if (d.getGroupId() != null && d.getGroupId().startsWith("com.github.") &&
-                    !(GROUP_ID.equals(d.getGroupId()) && ARTIFACT_ID.equals(d.getArtifactId()))) {
+                       !(GROUP_ID.equals(d.getGroupId()) && ARTIFACT_ID.equals(d.getArtifactId()))) {
                     return true;
                 }
             }
@@ -525,7 +525,7 @@ public class MigrateAwsRequestSigningApacheInterceptorDependency extends Scannin
                 String declaredVersion(String groupId, String artifactId) {
                     for (ResolvedManagedDependency dm : mrr.getPom().getDependencyManagement()) {
                         if (dm.getBomGav() != null && groupId.equals(dm.getBomGav().getGroupId()) &&
-                            artifactId.equals(dm.getBomGav().getArtifactId())) {
+                               artifactId.equals(dm.getBomGav().getArtifactId())) {
                             return dm.getBomGav().getVersion();
                         }
                     }

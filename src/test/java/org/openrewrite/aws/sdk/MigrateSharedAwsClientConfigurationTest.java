@@ -31,73 +31,73 @@ class MigrateSharedAwsClientConfigurationTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipe(new MigrateSharedAwsClientConfiguration(null))
-          .parser(JavaParser.fromJavaVersion()
-            .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-sns"))
-          // The generated class is attributed without the Apache HTTP client on the parser classpath
-          .typeValidationOptions(TypeValidation.none());
+               .parser(JavaParser.fromJavaVersion()
+                      .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-sns"))
+               // The generated class is attributed without the Apache HTTP client on the parser classpath
+               .typeValidationOptions(TypeValidation.none());
     }
 
     @DocumentExample
     @Test
     void configurationBuiltInFactoryMethod() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              package com.example;
+               //language=java
+               java(
+                      """
+                             package com.example;
 
-              import com.amazonaws.ClientConfiguration;
+                             import com.amazonaws.ClientConfiguration;
 
-              class ClientConfigurationBuilder {
-                  static ClientConfiguration build(int retries, String proxy) {
-                      return new ClientConfiguration().withMaxErrorRetry(retries).withProxyHost(proxy).withGzip(true);
-                  }
-              }
-              """,
-            """
-              package com.example;
+                             class ClientConfigurationBuilder {
+                                 static ClientConfiguration build(int retries, String proxy) {
+                                     return new ClientConfiguration().withMaxErrorRetry(retries).withProxyHost(proxy).withGzip(true);
+                                 }
+                             }
+                             """,
+                      """
+                             package com.example;
 
-              class ClientConfigurationBuilder {
-                  static AwsClientConfiguration build(int retries, String proxy) {
-                      return new AwsClientConfiguration().withMaxErrorRetry(retries).withProxyHost(proxy).withGzip(true);
-                  }
-              }
-              """
-          ),
-          java(
-            """
-              package com.example;
+                             class ClientConfigurationBuilder {
+                                 static AwsClientConfiguration build(int retries, String proxy) {
+                                     return new AwsClientConfiguration().withMaxErrorRetry(retries).withProxyHost(proxy).withGzip(true);
+                                 }
+                             }
+                             """
+               ),
+               java(
+                      """
+                             package com.example;
 
-              import com.amazonaws.ClientConfiguration;
-              import com.amazonaws.services.sns.AmazonSNS;
-              import com.amazonaws.services.sns.AmazonSNSClientBuilder;
+                             import com.amazonaws.ClientConfiguration;
+                             import com.amazonaws.services.sns.AmazonSNS;
+                             import com.amazonaws.services.sns.AmazonSNSClientBuilder;
 
-              class SnsConnection {
-                  AmazonSNS connect() {
-                      ClientConfiguration cc = ClientConfigurationBuilder.build(3, "proxy");
-                      return AmazonSNSClientBuilder.standard().withClientConfiguration(cc).build();
-                  }
-              }
-              """,
-            """
-              package com.example;
+                             class SnsConnection {
+                                 AmazonSNS connect() {
+                                     ClientConfiguration cc = ClientConfigurationBuilder.build(3, "proxy");
+                                     return AmazonSNSClientBuilder.standard().withClientConfiguration(cc).build();
+                                 }
+                             }
+                             """,
+                      """
+                             package com.example;
 
-              import com.amazonaws.services.sns.AmazonSNS;
-              import com.amazonaws.services.sns.AmazonSNSClientBuilder;
+                             import com.amazonaws.services.sns.AmazonSNS;
+                             import com.amazonaws.services.sns.AmazonSNSClientBuilder;
 
-              class SnsConnection {
-                  AmazonSNS connect() {
-                      AwsClientConfiguration cc = ClientConfigurationBuilder.build(3, "proxy");
-                      return AwsClientConfiguration.applyTo(AmazonSNSClientBuilder.standard(), cc).build();
-                  }
-              }
-              """
-          ),
-          java(
-            doesNotExist(),
-            AwsClientConfigurationShim.source("com.example"),
-            spec -> spec.path("com/example/AwsClientConfiguration.java")
-          )
+                             class SnsConnection {
+                                 AmazonSNS connect() {
+                                     AwsClientConfiguration cc = ClientConfigurationBuilder.build(3, "proxy");
+                                     return AwsClientConfiguration.applyTo(AmazonSNSClientBuilder.standard(), cc).build();
+                                 }
+                             }
+                             """
+               ),
+               java(
+                      doesNotExist(),
+                      AwsClientConfigurationShim.source("com.example"),
+                      spec -> spec.path("com/example/AwsClientConfiguration.java")
+               )
         );
     }
 
@@ -106,21 +106,21 @@ class MigrateSharedAwsClientConfigurationTest implements RewriteTest {
         @Test
         void localConfigurationIsLeftForBuilderFolding() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import com.amazonaws.ClientConfiguration;
-                  import com.amazonaws.services.sns.AmazonSNS;
-                  import com.amazonaws.services.sns.AmazonSNSClientBuilder;
+                   //language=java
+                   java(
+                          """
+                                 import com.amazonaws.ClientConfiguration;
+                                 import com.amazonaws.services.sns.AmazonSNS;
+                                 import com.amazonaws.services.sns.AmazonSNSClientBuilder;
 
-                  class SnsConnection {
-                      AmazonSNS connect() {
-                          ClientConfiguration cc = new ClientConfiguration().withMaxErrorRetry(3);
-                          return AmazonSNSClientBuilder.standard().withClientConfiguration(cc).build();
-                      }
-                  }
-                  """
-              )
+                                 class SnsConnection {
+                                     AmazonSNS connect() {
+                                         ClientConfiguration cc = new ClientConfiguration().withMaxErrorRetry(3);
+                                         return AmazonSNSClientBuilder.standard().withClientConfiguration(cc).build();
+                                     }
+                                 }
+                                 """
+                   )
             );
         }
     }

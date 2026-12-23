@@ -45,8 +45,8 @@ import static java.util.Collections.emptyList;
 public class MigrateCloudFrontSigners extends ScanningRecipe<MigrateCloudFrontSigners.Accumulator> {
 
     @Option(displayName = "Generate helpers",
-            description = AwsMigrationScope.GENERATE_HELPERS,
-            required = false)
+           description = AwsMigrationScope.GENERATE_HELPERS,
+           required = false)
     @Nullable
     Boolean generateHelpers;
 
@@ -63,9 +63,9 @@ public class MigrateCloudFrontSigners extends ScanningRecipe<MigrateCloudFrontSi
 
     @Getter
     final String description = "Replaces `CloudFrontUrlSigner`, `CloudFrontCookieSigner` and `SignerUtils` with generated classes " +
-                               "that have the same API: signed URLs and canned- and custom-policy cookies are produced by v2's " +
-                               "`CloudFrontUtilities`, and URLs for a caller-built policy, policy building and key loading are " +
-                               "done as v1 did.";
+           "that have the same API: signed URLs and canned- and custom-policy cookies are produced by v2's " +
+           "`CloudFrontUtilities`, and URLs for a caller-built policy, policy building and key loading are " +
+           "done as v1 did.";
 
     public static class Accumulator implements AwsMigrationScope.Limitable {
         final ProjectShims shims = new ProjectShims();
@@ -138,8 +138,8 @@ public class MigrateCloudFrontSigners extends ScanningRecipe<MigrateCloudFrontSi
             }
         }
         JavaParser.Builder<?, ?> parser = JavaParser.fromJavaVersion()
-                .classpathFromResources(ctx, "cloudfront-2", "sdk-core-2", "http-client-spi-2", "utils-2")
-                .dependsOn(utilsSources.toArray(new String[0]));
+               .classpathFromResources(ctx, "cloudfront-2", "sdk-core-2", "http-client-spi-2", "utils-2")
+               .dependsOn(utilsSources.toArray(new String[0]));
         List<SourceFile> generated = new ArrayList<>(acc.shims.generate(SIGNER_UTILS, pkg -> source(SIGNER_UTILS, pkg), ctx));
         if (acc.cookieSigner) {
             generated.addAll(acc.shims.generate(COOKIE_SIGNER, pkg -> source(COOKIE_SIGNER, pkg), parser, ctx));
@@ -179,7 +179,7 @@ public class MigrateCloudFrontSigners extends ScanningRecipe<MigrateCloudFrontSi
     static String source(String name, String pkg) {
         try (InputStream in = MigrateCloudFrontSigners.class.getResourceAsStream("/META-INF/rewrite/aws-sdk/" + name + ".java.template")) {
             return StringUtils.readFully(Objects.requireNonNull(in), StandardCharsets.UTF_8)
-                    .replace("__PACKAGE__", ProjectShims.packageLine(pkg));
+                   .replace("__PACKAGE__", ProjectShims.packageLine(pkg));
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }

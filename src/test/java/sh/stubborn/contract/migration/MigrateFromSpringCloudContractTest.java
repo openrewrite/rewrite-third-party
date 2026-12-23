@@ -36,53 +36,53 @@ class MigrateFromSpringCloudContractTest implements RewriteTest {
     @Test
     void migrateMavenPlugin() {
         rewriteRun(
-          pomXml(
-            """
-              <project>
-                  <modelVersion>4.0.0</modelVersion>
-                  <groupId>com.example</groupId>
-                  <artifactId>demo</artifactId>
-                  <version>1.0.0</version>
-                  <build>
-                      <plugins>
-                          <plugin>
-                              <groupId>org.springframework.cloud</groupId>
-                              <artifactId>spring-cloud-contract-maven-plugin</artifactId>
-                              <version>4.1.4</version>
-                          </plugin>
-                      </plugins>
-                  </build>
-              </project>
-              """,
-            spec -> spec.after(actual -> assertThat(actual)
-              .containsPattern("<groupId>sh\\.stubborn</groupId>\\s*<artifactId>stubborn-contract-maven-plugin</artifactId>\\s*<version>\\d+\\.\\d+\\.\\d+</version>")
-              .actual())
-          )
+               pomXml(
+                      """
+                             <project>
+                                 <modelVersion>4.0.0</modelVersion>
+                                 <groupId>com.example</groupId>
+                                 <artifactId>demo</artifactId>
+                                 <version>1.0.0</version>
+                                 <build>
+                                     <plugins>
+                                         <plugin>
+                                             <groupId>org.springframework.cloud</groupId>
+                                             <artifactId>spring-cloud-contract-maven-plugin</artifactId>
+                                             <version>4.1.4</version>
+                                         </plugin>
+                                     </plugins>
+                                 </build>
+                             </project>
+                             """,
+                      spec -> spec.after(actual -> assertThat(actual)
+                             .containsPattern("<groupId>sh\\.stubborn</groupId>\\s*<artifactId>stubborn-contract-maven-plugin</artifactId>\\s*<version>\\d+\\.\\d+\\.\\d+</version>")
+                             .actual())
+               )
         );
     }
 
     @Test
     void migrateStubRunnerProperties() {
         rewriteRun(
-          properties(
-            "spring.cloud.contract.stubrunner.ids=com.example:service:+:stubs:8080",
-            "stubborn.contract.stubrunner.ids=com.example:service:+:stubs:8080",
-            spec -> spec.path("src/test/resources/application.properties")
-          ),
-          yaml(
-            """
-              spring:
-                cloud:
-                  contract:
-                    stubrunner:
-                      stubs-mode: LOCAL
-              """,
-            """
-              stubborn.contract.stubrunner:
-                stubs-mode: LOCAL
-              """,
-            spec -> spec.path("src/test/resources/application.yml")
-          )
+               properties(
+                      "spring.cloud.contract.stubrunner.ids=com.example:service:+:stubs:8080",
+                      "stubborn.contract.stubrunner.ids=com.example:service:+:stubs:8080",
+                      spec -> spec.path("src/test/resources/application.properties")
+               ),
+               yaml(
+                      """
+                             spring:
+                               cloud:
+                                 contract:
+                                   stubrunner:
+                                     stubs-mode: LOCAL
+                             """,
+                      """
+                             stubborn.contract.stubrunner:
+                               stubs-mode: LOCAL
+                             """,
+                      spec -> spec.path("src/test/resources/application.yml")
+               )
         );
     }
 }

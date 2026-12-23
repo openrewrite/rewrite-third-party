@@ -59,10 +59,10 @@ public class FindAwsSdkV1Remnants extends ScanningRecipe<FindAwsSdkV1Remnants.Ac
 
     @Getter
     final String description = "Finds AWS SDK for Java v1 types, dependencies (declared or transitive, including v1-bound " +
-            "libraries such as Kinesis Client Library 1.x), textual references and TODO comments left by AWS's v2-migration. " +
-            "Libraries that merely share the `com.amazonaws` package root (Lambda runtime, X-Ray, Serverless Java Container, " +
-            "Secrets Manager caching) are not reported. Each finding gets a reason: `unmigratable` when a recipe deliberately " +
-            "left and marked it, otherwise `missed`.";
+           "libraries such as Kinesis Client Library 1.x), textual references and TODO comments left by AWS's v2-migration. " +
+           "Libraries that merely share the `com.amazonaws` package root (Lambda runtime, X-Ray, Serverless Java Container, " +
+           "Secrets Manager caching) are not reported. Each finding gets a reason: `unmigratable` when a recipe deliberately " +
+           "left and marked it, otherwise `missed`.";
 
     @Getter
     transient AwsSdkV1Remnants remnants = new AwsSdkV1Remnants(this);
@@ -198,10 +198,10 @@ public class FindAwsSdkV1Remnants extends ScanningRecipe<FindAwsSdkV1Remnants.Ac
                 J.Identifier id = super.visitIdentifier(identifier, ctx);
                 JavaType.FullyQualified fq = TypeUtils.asFullyQualified(id.getType());
                 if (fq != null && id.getFieldType() == null && fq.getClassName().endsWith(id.getSimpleName()) &&
-                    getCursor().firstEnclosing(J.Import.class) == null &&
-                    getCursor().firstEnclosing(J.Package.class) == null &&
-                    isV1(fq.getFullyQualifiedName(), declared) &&
-                    !reported.contains(fq.getFullyQualifiedName())) {
+                       getCursor().firstEnclosing(J.Import.class) == null &&
+                       getCursor().firstEnclosing(J.Package.class) == null &&
+                       isV1(fq.getFullyQualifiedName(), declared) &&
+                       !reported.contains(fq.getFullyQualifiedName())) {
                     return report(id, fq.getFullyQualifiedName());
                 }
                 return id;
@@ -214,7 +214,7 @@ public class FindAwsSdkV1Remnants extends ScanningRecipe<FindAwsSdkV1Remnants.Ac
                     if (text.contains(MIGRATION_COMMENT)) {
                         String todo = text.replaceAll("^/\\*+|\\*+/$|^//", "").trim();
                         remnants.insertRow(ctx, new AwsSdkV1Remnants.Row(path, "migration-comment", todo, UNMIGRATABLE,
-                                "AWS's v2-migration could not convert this and left a TODO"));
+                               "AWS's v2-migration could not convert this and left a TODO"));
                         return SearchResult.found(tree, "AWS SDK v2 migration TODO");
                     }
                 }
@@ -225,10 +225,10 @@ public class FindAwsSdkV1Remnants extends ScanningRecipe<FindAwsSdkV1Remnants.Ac
                 boolean unmigratable = fileMarked || hasUnmigratableMarker(tree) || AwsSdkV2Coordinates.isKclV1Type(fqn);
                 if (reported.add(fqn)) {
                     remnants.insertRow(ctx, new AwsSdkV1Remnants.Row(path, "type", fqn,
-                            unmigratable ? UNMIGRATABLE : MISSED,
-                            AwsSdkV2Coordinates.isKclV1Type(fqn) ?
-                                    "Kinesis Client Library 1.x only works with SDK v1; port to KCL 2.x/3.x" :
-                                    "Still references AWS SDK v1"));
+                           unmigratable ? UNMIGRATABLE : MISSED,
+                           AwsSdkV2Coordinates.isKclV1Type(fqn) ?
+                                  "Kinesis Client Library 1.x only works with SDK v1; port to KCL 2.x/3.x" :
+                                  "Still references AWS SDK v1"));
                 }
                 return SearchResult.found(tree, "AWS SDK v1 type " + fqn);
             }
@@ -285,7 +285,7 @@ public class FindAwsSdkV1Remnants extends ScanningRecipe<FindAwsSdkV1Remnants.Ac
                 }
                 acc.transitives.put(key, v1);
                 acc.versions.computeIfAbsent(direct.getGroupId() + ":" + direct.getArtifactId(), k -> ConcurrentHashMap.newKeySet())
-                        .add(direct.getVersion());
+                       .add(direct.getVersion());
             }
         }
     }
@@ -316,7 +316,7 @@ public class FindAwsSdkV1Remnants extends ScanningRecipe<FindAwsSdkV1Remnants.Ac
         }
         MavenResolutionResult start = parent == mrr.getParent() ? mrr : mrr.withParent(parent);
         Xml.Document updated = (Xml.Document) new UpdateMavenModel<ExecutionContext>()
-                .visitNonNull(pom.withMarkers(pom.getMarkers().setByType(start)), ctx);
+               .visitNonNull(pom.withMarkers(pom.getMarkers().setByType(start)), ctx);
         MavenResolutionResult result = MavenExecutionContextView.view(ctx).getResolutionResult(updated).get();
         if (result == start) {
             return mrr;
@@ -328,7 +328,7 @@ public class FindAwsSdkV1Remnants extends ScanningRecipe<FindAwsSdkV1Remnants.Ac
     private static MavenResolutionResult withRefreshedAncestors(MavenResolutionResult r, Accumulator acc) {
         MavenResolutionResult parent = r.getParent() == null ? null : withRefreshedAncestors(r.getParent(), acc);
         Pom refreshed = r.getPom().getRequested().getSourcePath() == null ? null :
-                acc.refreshedPoms.get(r.getPom().getRequested().getSourcePath());
+               acc.refreshedPoms.get(r.getPom().getRequested().getSourcePath());
         MavenResolutionResult result = parent == r.getParent() ? r : r.withParent(parent);
         return refreshed == null ? result : result.withPom(result.getPom().withRequested(refreshed));
     }
@@ -360,7 +360,7 @@ public class FindAwsSdkV1Remnants extends ScanningRecipe<FindAwsSdkV1Remnants.Ac
             if (reason != null && reported.add(ga)) {
                 String item = ga + (version == null ? "" : ":" + version);
                 remnants.insertRow(ctx, new AwsSdkV1Remnants.Row(path, "dependency", item,
-                        "amazon-kinesis-client".equals(d.getArtifactId()) ? UNMIGRATABLE : MISSED, reason + ", declared directly"));
+                       "amazon-kinesis-client".equals(d.getArtifactId()) ? UNMIGRATABLE : MISSED, reason + ", declared directly"));
                 v1.add(item);
             }
             Set<String> transitive = new TreeSet<>();
@@ -380,8 +380,8 @@ public class FindAwsSdkV1Remnants extends ScanningRecipe<FindAwsSdkV1Remnants.Ac
                 String[] gav = t.split(":", 3);
                 if (reported.add(gav[0] + ":" + gav[1] + "<" + ga)) {
                     remnants.insertRow(ctx, new AwsSdkV1Remnants.Row(path, "dependency", t,
-                            "amazon-kinesis-client".equals(gav[1]) ? UNMIGRATABLE : MISSED,
-                            v1Reason(gav[0], gav[1], gav[2]) + ", brought in by " + ga));
+                           "amazon-kinesis-client".equals(gav[1]) ? UNMIGRATABLE : MISSED,
+                           v1Reason(gav[0], gav[1], gav[2]) + ", brought in by " + ga));
                     v1.add(t);
                 }
             }
@@ -455,8 +455,8 @@ public class FindAwsSdkV1Remnants extends ScanningRecipe<FindAwsSdkV1Remnants.Ac
         }
         for (String ref : found) {
             remnants.insertRow(ctx, new AwsSdkV1Remnants.Row(s.getSourcePath().toString(), "text", ref,
-                    hasUnmigratableMarker(s) || AwsSdkV2Coordinates.isKclV1Type(ref) ? UNMIGRATABLE : MISSED,
-                    "Textual reference to an AWS SDK v1 class, package or logger"));
+                   hasUnmigratableMarker(s) || AwsSdkV2Coordinates.isKclV1Type(ref) ? UNMIGRATABLE : MISSED,
+                   "Textual reference to an AWS SDK v1 class, package or logger"));
         }
         return SearchResult.found(s, "AWS SDK v1 references: " + String.join(", ", found));
     }

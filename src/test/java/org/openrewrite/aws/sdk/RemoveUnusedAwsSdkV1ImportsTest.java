@@ -31,36 +31,36 @@ class RemoveUnusedAwsSdkV1ImportsTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipe(new RemoveUnusedAwsSdkV1Imports())
-          .parser(JavaParser.fromJavaVersion()
-            .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-s3"));
+               .parser(JavaParser.fromJavaVersion()
+                      .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-s3"));
     }
 
     @DocumentExample
     @Test
     void removesUnusedImport() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              package com.example;
+               //language=java
+               java(
+                      """
+                             package com.example;
 
-              import com.amazonaws.Response;
-              import java.util.List;
+                             import com.amazonaws.Response;
+                             import java.util.List;
 
-              class Controller {
-                  List<String> names;
-              }
-              """,
-            """
-              package com.example;
+                             class Controller {
+                                 List<String> names;
+                             }
+                             """,
+                      """
+                             package com.example;
 
-              import java.util.List;
+                             import java.util.List;
 
-              class Controller {
-                  List<String> names;
-              }
-              """
-          )
+                             class Controller {
+                                 List<String> names;
+                             }
+                             """
+               )
         );
     }
 
@@ -69,35 +69,35 @@ class RemoveUnusedAwsSdkV1ImportsTest implements RewriteTest {
         @Test
         void keepsUsedImports() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import com.amazonaws.services.s3.AmazonS3;
+                   //language=java
+                   java(
+                          """
+                                 import com.amazonaws.services.s3.AmazonS3;
 
-                  class Storage {
-                      AmazonS3 s3;
-                  }
-                  """
-              )
+                                 class Storage {
+                                     AmazonS3 s3;
+                                 }
+                                 """
+                   )
             );
         }
 
         @Test
         void keepsUnusedImportOfV2TypeThatExists() {
             rewriteRun(
-              spec -> spec.parser(JavaParser.fromJavaVersion()
-                .classpathFromResources(new InMemoryExecutionContext(), "aws-core")),
-              //language=java
-              java(
-                """
-                  package com.example;
+                   spec -> spec.parser(JavaParser.fromJavaVersion()
+                          .classpathFromResources(new InMemoryExecutionContext(), "aws-core")),
+                   //language=java
+                   java(
+                          """
+                                 package com.example;
 
-                  import software.amazon.awssdk.awscore.client.builder.AwsClientBuilder;
+                                 import software.amazon.awssdk.awscore.client.builder.AwsClientBuilder;
 
-                  class Builders {
-                  }
-                  """
-              )
+                                 class Builders {
+                                 }
+                                 """
+                   )
             );
         }
     }
@@ -105,32 +105,32 @@ class RemoveUnusedAwsSdkV1ImportsTest implements RewriteTest {
     @Test
     void removesUnusedImportOfV2TypeThatDoesNotExist() {
         rewriteRun(
-          // The import names a type the v1 type mapping invented, so it can't be attributed
-          spec -> spec.parser(JavaParser.fromJavaVersion()
-              .classpathFromResources(new InMemoryExecutionContext(), "aws-core"))
-            .typeValidationOptions(TypeValidation.none()),
-          //language=java
-          java(
-            """
-              package com.example;
+               // The import names a type the v1 type mapping invented, so it can't be attributed
+               spec -> spec.parser(JavaParser.fromJavaVersion()
+                      .classpathFromResources(new InMemoryExecutionContext(), "aws-core"))
+                      .typeValidationOptions(TypeValidation.none()),
+               //language=java
+               java(
+                      """
+                             package com.example;
 
-              import software.amazon.awssdk.awscore.client.builder.AwsClientBuilder.EndpointConfiguration;
-              import java.net.URI;
+                             import software.amazon.awssdk.awscore.client.builder.AwsClientBuilder.EndpointConfiguration;
+                             import java.net.URI;
 
-              class Endpoints {
-                  URI local = URI.create("http://localhost:8000");
-              }
-              """,
-            """
-              package com.example;
+                             class Endpoints {
+                                 URI local = URI.create("http://localhost:8000");
+                             }
+                             """,
+                      """
+                             package com.example;
 
-              import java.net.URI;
+                             import java.net.URI;
 
-              class Endpoints {
-                  URI local = URI.create("http://localhost:8000");
-              }
-              """
-          )
+                             class Endpoints {
+                                 URI local = URI.create("http://localhost:8000");
+                             }
+                             """
+               )
         );
     }
 }

@@ -42,8 +42,8 @@ import static java.util.Collections.emptyList;
 public class MigrateDynamoDbDocumentApi extends ScanningRecipe<ProjectShims> {
 
     @Option(displayName = "Generate helpers",
-            description = AwsMigrationScope.GENERATE_HELPERS,
-            required = false)
+           description = AwsMigrationScope.GENERATE_HELPERS,
+           required = false)
     @Nullable
     Boolean generateHelpers;
 
@@ -55,10 +55,10 @@ public class MigrateDynamoDbDocumentApi extends ScanningRecipe<ProjectShims> {
 
     static {
         for (String type : Arrays.asList("DynamoDB", "Table", "Index", "Item", "PrimaryKey", "KeyAttribute", "ItemCollection",
-                "TableCollection", "QueryOutcome", "ScanOutcome", "GetItemOutcome", "PutItemOutcome", "UpdateItemOutcome",
-                "DeleteItemOutcome", "DeleteTableOutcome", "TableWriteItems", "BatchWriteItemOutcome", "ItemUtils",
-                "IncompatibleTypeException", "Expected", "RangeKeyCondition", "KeyConditions", "AttributeUpdate", "QueryFilter",
-                "ScanFilter")) {
+               "TableCollection", "QueryOutcome", "ScanOutcome", "GetItemOutcome", "PutItemOutcome", "UpdateItemOutcome",
+               "DeleteItemOutcome", "DeleteTableOutcome", "TableWriteItems", "BatchWriteItemOutcome", "ItemUtils",
+               "IncompatibleTypeException", "Expected", "RangeKeyCondition", "KeyConditions", "AttributeUpdate", "QueryFilter",
+               "ScanFilter")) {
             TYPES.put(type, DOCUMENT + type);
         }
         for (String type : Arrays.asList("GetItemSpec", "PutItemSpec", "DeleteItemSpec", "UpdateItemSpec", "QuerySpec", "ScanSpec")) {
@@ -73,10 +73,10 @@ public class MigrateDynamoDbDocumentApi extends ScanningRecipe<ProjectShims> {
     String displayName = "Migrate the AWS SDK v1 DynamoDB Document API";
 
     String description = "Runs before `software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2`. Moves the v1 Document API " +
-                         "(`DynamoDB`, `Table`, `Item`, `PrimaryKey`, the item specs and outcomes, `ItemCollection`, `ValueMap`, " +
-                         "`NameMap`, `TableWriteItems`, `ItemUtils`, the legacy `Expected`, `RangeKeyCondition`, `AttributeUpdate`, " +
-                         "`QueryFilter` and `ScanFilter` conditions and `Item`'s JSON conversions) to a generated `DynamoDbDocumentApi` " +
-                         "with the same API and item values on the v2 `DynamoDbClient`, which still takes the legacy conditions.";
+           "(`DynamoDB`, `Table`, `Item`, `PrimaryKey`, the item specs and outcomes, `ItemCollection`, `ValueMap`, " +
+           "`NameMap`, `TableWriteItems`, `ItemUtils`, the legacy `Expected`, `RangeKeyCondition`, `AttributeUpdate`, " +
+           "`QueryFilter` and `ScanFilter` conditions and `Item`'s JSON conversions) to a generated `DynamoDbDocumentApi` " +
+           "with the same API and item values on the v2 `DynamoDbClient`, which still takes the legacy conditions.";
 
     @Override
     public ProjectShims getInitialValue(ExecutionContext ctx) {
@@ -105,7 +105,7 @@ public class MigrateDynamoDbDocumentApi extends ScanningRecipe<ProjectShims> {
             return emptyList();
         }
         return acc.generate(SHIM, MigrateDynamoDbDocumentApi::source,
-                JavaParser.fromJavaVersion().classpathFromResources(ctx, "dynamodb-2", "aws-core-2", "sdk-core-2", "utils-2"), ctx);
+               JavaParser.fromJavaVersion().classpathFromResources(ctx, "dynamodb-2", "aws-core-2", "sdk-core-2", "utils-2"), ctx);
     }
 
     @Override
@@ -114,7 +114,7 @@ public class MigrateDynamoDbDocumentApi extends ScanningRecipe<ProjectShims> {
             @Override
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
                 return tree instanceof J.CompilationUnit && usesDocumentApi((J.CompilationUnit) tree) ?
-                        org.openrewrite.marker.SearchResult.found(tree) : tree;
+                       org.openrewrite.marker.SearchResult.found(tree) : tree;
             }
         }, new JavaIsoVisitor<ExecutionContext>() {
             @Override
@@ -142,7 +142,7 @@ public class MigrateDynamoDbDocumentApi extends ScanningRecipe<ProjectShims> {
     static String source(String pkg) {
         try (InputStream in = MigrateDynamoDbDocumentApi.class.getResourceAsStream("/META-INF/rewrite/aws-sdk/" + SHIM + ".java.template")) {
             return StringUtils.readFully(Objects.requireNonNull(in), StandardCharsets.UTF_8)
-                    .replace("__PACKAGE__", ProjectShims.packageLine(pkg));
+                   .replace("__PACKAGE__", ProjectShims.packageLine(pkg));
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }

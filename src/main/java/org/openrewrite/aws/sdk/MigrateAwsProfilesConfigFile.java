@@ -53,16 +53,16 @@ public class MigrateAwsProfilesConfigFile extends Recipe {
 
     @Getter
     final String description = "Runs before `software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2`, which does not map " +
-            "`ProfilesConfigFile` nor the `ProfileCredentialsProvider` constructors that take a profile name, as v2's provider has " +
-            "no public constructors. A profiles file becomes a `ProfileFileSupplier` that reloads the file when it changes, and " +
-            "`ProfileCredentialsProvider` built from one or from a file path becomes the v2 provider's builder; one built from " +
-            "only a profile name becomes `ProfileCredentialsProvider.create(profileName)`. v1's timed refresh setters are removed, " +
-            "since the supplier already rereads a changed file.";
+           "`ProfilesConfigFile` nor the `ProfileCredentialsProvider` constructors that take a profile name, as v2's provider has " +
+           "no public constructors. A profiles file becomes a `ProfileFileSupplier` that reloads the file when it changes, and " +
+           "`ProfileCredentialsProvider` built from one or from a file path becomes the v2 provider's builder; one built from " +
+           "only a profile name becomes `ProfileCredentialsProvider.create(profileName)`. v1's timed refresh setters are removed, " +
+           "since the supplier already rereads a changed file.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
         return JavaOnly.check(Preconditions.or(new UsesType<>(V1_CONFIG_FILE, false), new UsesMethod<>(PROVIDER_WITH_NAME),
-                new UsesMethod<>(PROVIDER_WITH_PATH)), new JavaVisitor<ExecutionContext>() {
+               new UsesMethod<>(PROVIDER_WITH_PATH)), new JavaVisitor<ExecutionContext>() {
 
             @Override
             public J visitCompilationUnit(J.CompilationUnit cu, ExecutionContext ctx) {
@@ -89,12 +89,12 @@ public class MigrateAwsProfilesConfigFile extends Recipe {
                 }
                 // v1 reads the path through a ProfilesConfigFile, as if it were passed one
                 String profileFile = PROVIDER_WITH_PATH.matches(n) ? supplier("Paths.get(#{any(String)})") :
-                        PROVIDER_WITH_FILE.matches(n) ? "#{any(" + V2_SUPPLIER + ")}" : null;
+                       PROVIDER_WITH_FILE.matches(n) ? "#{any(" + V2_SUPPLIER + ")}" : null;
                 if (profileFile != null) {
                     // A null file means the default profiles file in v2's builder too
                     return template("ProfileCredentialsProvider.builder().profileFile(" + profileFile + ")" +
-                                    ".profileName(#{any(String)}).build()", n, ctx,
-                            n.getArguments().get(0), n.getArguments().get(1));
+                           ".profileName(#{any(String)}).build()", n, ctx,
+                           n.getArguments().get(0), n.getArguments().get(1));
                 }
                 if (PROVIDER_WITH_NAME.matches(n)) {
                     return template("ProfileCredentialsProvider.create(#{any(String)})", n, ctx, n.getArguments().get(0));
@@ -129,10 +129,10 @@ public class MigrateAwsProfilesConfigFile extends Recipe {
 
             private J template(String code, J.NewClass n, ExecutionContext ctx, Object... args) {
                 return JavaTemplate.builder(code)
-                        .imports(V2_SUPPLIER, V2_PROFILE_FILE, V2_PROVIDER, "java.nio.file.Paths")
-                        .javaParser(AwsV2Parser.parser(ctx, "profiles-2"))
-                        .build()
-                        .apply(getCursor(), n.getCoordinates().replace(), args);
+                       .imports(V2_SUPPLIER, V2_PROFILE_FILE, V2_PROVIDER, "java.nio.file.Paths")
+                       .javaParser(AwsV2Parser.parser(ctx, "profiles-2"))
+                       .build()
+                       .apply(getCursor(), n.getCoordinates().replace(), args);
             }
         });
     }
@@ -146,7 +146,7 @@ public class MigrateAwsProfilesConfigFile extends Recipe {
             @Override
             public J.NewClass visitNewClass(J.NewClass newClass, AtomicBoolean f) {
                 if (TypeUtils.isOfClassType(newClass.getType(), V1_PROVIDER) && !PROVIDER_WITH_FILE.matches(newClass) &&
-                    !PROVIDER_WITH_NAME.matches(newClass) && !PROVIDER_WITH_PATH.matches(newClass)) {
+                       !PROVIDER_WITH_NAME.matches(newClass) && !PROVIDER_WITH_PATH.matches(newClass)) {
                     f.set(true);
                 }
                 return super.visitNewClass(newClass, f);
@@ -160,7 +160,7 @@ public class MigrateAwsProfilesConfigFile extends Recipe {
         }
         J.Binary b = (J.Binary) condition;
         Expression other = J.Literal.isLiteralValue(b.getRight(), null) ? b.getLeft() :
-                J.Literal.isLiteralValue(b.getLeft(), null) ? b.getRight() : null;
+               J.Literal.isLiteralValue(b.getLeft(), null) ? b.getRight() : null;
         return other instanceof J.Identifier || other instanceof J.FieldAccess ||
                other instanceof J.MethodInvocation && ((J.MethodInvocation) other).getArguments().stream().allMatch(J.Empty.class::isInstance);
     }

@@ -33,18 +33,18 @@ import java.util.List;
 public class FindSourcesInAwsMigrationScope extends ScanningRecipe<AwsMigrationScope> {
 
     @Option(displayName = "Only modules depending on",
-            description = "Finds only the sources of modules that depend on one of these libraries. " +
-                          AwsMigrationScope.ENTRY_DESCRIPTION + " Every module is in scope when not set.",
-            example = "*:spring-data-dynamodb using com.amazonaws.services.dynamodbv2..*",
-            required = false)
+           description = "Finds only the sources of modules that depend on one of these libraries. " +
+                  AwsMigrationScope.ENTRY_DESCRIPTION + " Every module is in scope when not set.",
+           example = "*:spring-data-dynamodb using com.amazonaws.services.dynamodbv2..*",
+           required = false)
     @Nullable
     List<String> onlyModulesDependingOn;
 
     @Option(displayName = "Except modules depending on",
-            description = "Finds no sources of modules that depend on one of these libraries. " +
-                          AwsMigrationScope.ENTRY_DESCRIPTION,
-            example = "org.springframework.cloud:spring-cloud-*aws*",
-            required = false)
+           description = "Finds no sources of modules that depend on one of these libraries. " +
+                  AwsMigrationScope.ENTRY_DESCRIPTION,
+           example = "org.springframework.cloud:spring-cloud-*aws*",
+           required = false)
     @Nullable
     List<String> exceptModulesDependingOn;
 
@@ -55,8 +55,8 @@ public class FindSourcesInAwsMigrationScope extends ScanningRecipe<AwsMigrationS
     @Override
     public Validated<Object> validate() {
         return super.validate()
-                .and(AwsMigrationScope.validate("onlyModulesDependingOn", onlyModulesDependingOn))
-                .and(AwsMigrationScope.validate("exceptModulesDependingOn", exceptModulesDependingOn));
+               .and(AwsMigrationScope.validate("onlyModulesDependingOn", onlyModulesDependingOn))
+               .and(AwsMigrationScope.validate("exceptModulesDependingOn", exceptModulesDependingOn));
     }
 
     @Override

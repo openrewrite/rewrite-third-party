@@ -31,54 +31,54 @@ class UseV2StringSettersOfEnumPropertiesTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipe(new UseV2StringSettersOfEnumProperties())
-          .parser(JavaParser.fromJavaVersion()
-            .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-sqs"));
+               .parser(JavaParser.fromJavaVersion()
+                      .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-sqs"));
     }
 
     @DocumentExample
     @Test
     void stringListOfEnumValues() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.amazonaws.services.sqs.model.GetQueueAttributesRequest;
+               //language=java
+               java(
+                      """
+                             import com.amazonaws.services.sqs.model.GetQueueAttributesRequest;
 
-              import java.util.List;
+                             import java.util.List;
 
-              class Queues {
-                  GetQueueAttributesRequest request(List<String> names) {
-                      return new GetQueueAttributesRequest().withAttributeNames(names).withQueueUrl("url");
-                  }
-              }
-              """,
-            """
-              import com.amazonaws.services.sqs.model.GetQueueAttributesRequest;
+                             class Queues {
+                                 GetQueueAttributesRequest request(List<String> names) {
+                                     return new GetQueueAttributesRequest().withAttributeNames(names).withQueueUrl("url");
+                                 }
+                             }
+                             """,
+                      """
+                             import com.amazonaws.services.sqs.model.GetQueueAttributesRequest;
 
-              import java.util.List;
+                             import java.util.List;
 
-              class Queues {
-                  GetQueueAttributesRequest request(List<String> names) {
-                      return new GetQueueAttributesRequest().withAttributeNamesWithStrings(names).withQueueUrl("url");
-                  }
-              }
-              """
-          )
+                             class Queues {
+                                 GetQueueAttributesRequest request(List<String> names) {
+                                     return new GetQueueAttributesRequest().withAttributeNamesWithStrings(names).withQueueUrl("url");
+                                 }
+                             }
+                             """
+               )
         );
     }
 
     @Test
     void kotlinIsLeftToTheKotlinMigration() {
         rewriteRun(
-          spec -> spec.parser(KotlinParser.builder()
-            .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-sqs")),
-          kotlin(
-            """
-              import com.amazonaws.services.sqs.model.GetQueueAttributesRequest
+               spec -> spec.parser(KotlinParser.builder()
+                      .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-sqs")),
+               kotlin(
+                      """
+                             import com.amazonaws.services.sqs.model.GetQueueAttributesRequest
 
-              fun request(names: List<String>) = GetQueueAttributesRequest().withAttributeNames(names)
-              """
-          )
+                             fun request(names: List<String>) = GetQueueAttributesRequest().withAttributeNames(names)
+                             """
+               )
         );
     }
 }

@@ -43,18 +43,18 @@ public class CompleteV2MockitoStubs extends Recipe {
     private static final String V2_TRANSFER_MODEL = "software.amazon.awssdk.transfer.s3.model.";
     private static final Pattern V2_ASYNC_CLIENT = Pattern.compile("software\\.amazon\\.awssdk\\.services\\.[a-z0-9]+\\.[A-Za-z0-9]+AsyncClient");
     private static final Set<String> MATCHERS = new HashSet<>(Arrays.asList("any", "anyString", "anyInt", "anyLong", "anyBoolean",
-            "anyList", "anyMap", "anyCollection", "anySet", "eq", "isA", "notNull", "isNull", "argThat", "same", "nullable", "contains",
-            "startsWith", "endsWith", "matches", "refEq"));
+           "anyList", "anyMap", "anyCollection", "anySet", "eq", "isA", "notNull", "isNull", "argThat", "same", "nullable", "contains",
+           "startsWith", "endsWith", "matches", "refEq"));
 
     @Getter
     final String displayName = "Complete Mockito stubs of AWS SDK v2 clients";
 
     @Getter
     final String description = "Runs after `software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2`. A request builder full of argument " +
-            "matchers inside a stub becomes `any(Request.class)`; stubs of `doesObjectExist`, `doesBucketExistV2` and `doesBucketExist` " +
-            "stub the HEAD or ACL call the generated `S3Compat` makes, with `true` as a response and `false` as a 404; a value a v2 " +
-            "async client call is stubbed to return is wrapped in `CompletableFuture.completedFuture`; and stubs of a transfer's " +
-            "`waitForCompletion()` or `isDone()` complete its `completionFuture()`.";
+           "matchers inside a stub becomes `any(Request.class)`; stubs of `doesObjectExist`, `doesBucketExistV2` and `doesBucketExist` " +
+           "stub the HEAD or ACL call the generated `S3Compat` makes, with `true` as a response and `false` as a 404; a value a v2 " +
+           "async client call is stubbed to return is wrapped in `CompletableFuture.completedFuture`; and stubs of a transfer's " +
+           "`waitForCompletion()` or `isDone()` complete its `completionFuture()`.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -76,7 +76,7 @@ public class CompleteV2MockitoStubs extends Recipe {
                     if (request != null) {
                         maybeAddImport("org.mockito.ArgumentMatchers");
                         return template("ArgumentMatchers.any(" + request + ".class)", ctx, "org.mockito.ArgumentMatchers")
-                                .apply(getCursor(), method.getCoordinates().replace());
+                               .apply(getCursor(), method.getCoordinates().replace());
                     }
                 }
                 if (isChainTop(getCursor())) {
@@ -86,9 +86,9 @@ public class CompleteV2MockitoStubs extends Recipe {
                     }
                 }
                 if ("waitForCompletion".equals(m.getSimpleName()) && m.getSelect() instanceof J.MethodInvocation &&
-                    "when".equals(((J.MethodInvocation) m.getSelect()).getSimpleName()) &&
-                    isMockito(((J.MethodInvocation) m.getSelect()).getMethodType()) &&
-                    ((J.MethodInvocation) m.getSelect()).getArguments().size() == 1) {
+                       "when".equals(((J.MethodInvocation) m.getSelect()).getSimpleName()) &&
+                       isMockito(((J.MethodInvocation) m.getSelect()).getMethodType()) &&
+                       ((J.MethodInvocation) m.getSelect()).getArguments().size() == 1) {
                     Expression transfer = ((J.MethodInvocation) m.getSelect()).getArguments().get(0);
                     String completed = completed(transfer);
                     if (completed != null) {
@@ -107,33 +107,33 @@ public class CompleteV2MockitoStubs extends Recipe {
                 J.VariableDeclarations.NamedVariable var = v.getVariables().get(0);
                 Plan plan = getCursor().getNearestMessage(PLAN);
                 if (plan != null && plan.contents.containsKey(var.getSimpleName()) && var.getInitializer() != null &&
-                    getCursor().getParentTreeCursor().getValue() instanceof J.Block) {
+                       getCursor().getParentTreeCursor().getValue() instanceof J.Block) {
                     // v2 returns content and metadata as one stream, built where the content stub was
                     Expression md = plan.streamMetadata.get(var.getSimpleName());
                     String response = md == null ? "GetObjectResponse.builder().build()" : shimName(md) + ".getObjectResponse(#{any()})";
                     maybeAddImport("software.amazon.awssdk.http.AbortableInputStream");
                     maybeAddImport("software.amazon.awssdk.services.s3.model.GetObjectResponse");
                     JavaTemplate t = template("new ResponseInputStream<>(" + response + ", AbortableInputStream.create(#{any(java.io.InputStream)}))", ctx,
-                            "software.amazon.awssdk.core.ResponseInputStream", "software.amazon.awssdk.http.AbortableInputStream",
-                            "software.amazon.awssdk.services.s3.model.GetObjectResponse");
+                           "software.amazon.awssdk.core.ResponseInputStream", "software.amazon.awssdk.http.AbortableInputStream",
+                           "software.amazon.awssdk.services.s3.model.GetObjectResponse");
                     Expression content = plan.contents.get(var.getSimpleName());
                     Cursor init = new Cursor(new Cursor(getCursor(), var), var.getInitializer());
                     Expression built = md == null ? t.apply(init, var.getInitializer().getCoordinates().replace(), content) :
-                            t.apply(init, var.getInitializer().getCoordinates().replace(), md, content);
+                           t.apply(init, var.getInitializer().getCoordinates().replace(), md, content);
                     return v.withVariables(singletonList(var.withInitializer(built)))
-                            .withMarkers(v.getMarkers().add(new SearchResult(Tree.randomId(), MOVE_FROM + var.getSimpleName())));
+                           .withMarkers(v.getMarkers().add(new SearchResult(Tree.randomId(), MOVE_FROM + var.getSimpleName())));
                 }
                 // v1's S3ObjectInputStream wrapped a stream for tests; v2 has no such type
                 if (v.getTypeExpression() != null && v.getTypeExpression().printTrimmed(getCursor()).endsWith("S3ObjectInputStream") &&
-                    var.getInitializer() instanceof J.NewClass && !((J.NewClass) var.getInitializer()).getArguments().isEmpty() &&
-                    !(((J.NewClass) var.getInitializer()).getArguments().get(0) instanceof J.Empty)) {
+                       var.getInitializer() instanceof J.NewClass && !((J.NewClass) var.getInitializer()).getArguments().isEmpty() &&
+                       !(((J.NewClass) var.getInitializer()).getArguments().get(0) instanceof J.Empty)) {
                     maybeRemoveImport("software.amazon.awssdk.services.s3.model.S3ObjectInputStream");
                     maybeRemoveImport("com.amazonaws.services.s3.model.S3ObjectInputStream");
                     maybeAddImport("java.io.InputStream");
                     return JavaTemplate.builder("InputStream " + var.getSimpleName() + " = #{any(java.io.InputStream)};")
-                            .imports("java.io.InputStream")
-                            .build()
-                            .apply(getCursor(), v.getCoordinates().replace(), ((J.NewClass) var.getInitializer()).getArguments().get(0));
+                           .imports("java.io.InputStream")
+                           .build()
+                           .apply(getCursor(), v.getCoordinates().replace(), ((J.NewClass) var.getInitializer()).getArguments().get(0));
                 }
                 return v;
             }
@@ -147,14 +147,14 @@ public class CompleteV2MockitoStubs extends Recipe {
                 Set<String> futures = new HashSet<>();
                 return b.withStatements(ListUtils.map(b.getStatements(), st -> {
                     if (st instanceof J.MethodInvocation && ("thenReturn".equals(((J.MethodInvocation) st).getSimpleName()) ||
-                                                             "thenAnswer".equals(((J.MethodInvocation) st).getSimpleName())) &&
-                        ((J.MethodInvocation) st).getSelect() instanceof J.MethodInvocation) {
+                           "thenAnswer".equals(((J.MethodInvocation) st).getSimpleName())) &&
+                           ((J.MethodInvocation) st).getSelect() instanceof J.MethodInvocation) {
                         J.MethodInvocation when = (J.MethodInvocation) ((J.MethodInvocation) st).getSelect();
                         if ("when".equals(when.getSimpleName()) && when.getArguments().size() == 1 &&
-                            when.getArguments().get(0) instanceof J.MethodInvocation &&
-                            "completionFuture".equals(((J.MethodInvocation) when.getArguments().get(0)).getSimpleName()) &&
-                            ((J.MethodInvocation) when.getArguments().get(0)).getSelect() instanceof J.Identifier &&
-                            !futures.add(((J.Identifier) ((J.MethodInvocation) when.getArguments().get(0)).getSelect()).getSimpleName())) {
+                               when.getArguments().get(0) instanceof J.MethodInvocation &&
+                               "completionFuture".equals(((J.MethodInvocation) when.getArguments().get(0)).getSimpleName()) &&
+                               ((J.MethodInvocation) when.getArguments().get(0)).getSelect() instanceof J.Identifier &&
+                               !futures.add(((J.Identifier) ((J.MethodInvocation) when.getArguments().get(0)).getSelect()).getSimpleName())) {
                             return null;
                         }
                     }
@@ -167,12 +167,12 @@ public class CompleteV2MockitoStubs extends Recipe {
                 J j = super.visitNewClass(newClass, ctx);
                 // v1's TransferProgress was a class tests built; v2's is an interface
                 if (j instanceof J.NewClass && TypeUtils.isOfClassType(((J.NewClass) j).getType(),
-                        "software.amazon.awssdk.transfer.s3.progress.TransferProgress") &&
-                    ((J.NewClass) j).getArguments().stream().allMatch(J.Empty.class::isInstance)) {
+                       "software.amazon.awssdk.transfer.s3.progress.TransferProgress") &&
+                       ((J.NewClass) j).getArguments().stream().allMatch(J.Empty.class::isInstance)) {
                     maybeAddImport("org.mockito.Mockito");
                     return template("Mockito.mock(TransferProgress.class)", ctx, "org.mockito.Mockito",
-                            "software.amazon.awssdk.transfer.s3.progress.TransferProgress")
-                            .apply(getCursor(), newClass.getCoordinates().replace());
+                           "software.amazon.awssdk.transfer.s3.progress.TransferProgress")
+                           .apply(getCursor(), newClass.getCoordinates().replace());
                 }
                 return j;
             }
@@ -185,8 +185,8 @@ public class CompleteV2MockitoStubs extends Recipe {
                     e = ((J.MethodInvocation) e).getSelect();
                 }
                 if (!(e instanceof J.MethodInvocation) || links.isEmpty() || !isMockito(((J.MethodInvocation) e).getMethodType()) ||
-                    ((J.MethodInvocation) e).getArguments().size() != 1 ||
-                    !(((J.MethodInvocation) e).getArguments().get(0) instanceof J.MethodInvocation)) {
+                       ((J.MethodInvocation) e).getArguments().size() != 1 ||
+                       !(((J.MethodInvocation) e).getArguments().get(0) instanceof J.MethodInvocation)) {
                     return null;
                 }
                 J.MethodInvocation stubbed = (J.MethodInvocation) ((J.MethodInvocation) e).getArguments().get(0);
@@ -198,29 +198,29 @@ public class CompleteV2MockitoStubs extends Recipe {
                 String clientFqn = clientType == null ? "" : clientType.getFullyQualifiedName();
                 String name = stubbed.getSimpleName();
                 if ("software.amazon.awssdk.services.s3.S3Client".equals(clientFqn) &&
-                    ("doesObjectExist".equals(name) || "doesBucketExistV2".equals(name) || "doesBucketExist".equals(name))) {
+                       ("doesObjectExist".equals(name) || "doesBucketExistV2".equals(name) || "doesBucketExist".equals(name))) {
                     return existenceStub(client, name, links, original, ctx);
                 }
                 if ("software.amazon.awssdk.services.s3.S3Client".equals(clientFqn) && "headObject".equals(name) &&
-                    links.size() == 1 && "thenReturn".equals(links.get(0).getSimpleName()) && links.get(0).getArguments().size() == 1 &&
-                    isMetadataShim(links.get(0).getArguments().get(0))) {
+                       links.size() == 1 && "thenReturn".equals(links.get(0).getSimpleName()) && links.get(0).getArguments().size() == 1 &&
+                       isMetadataShim(links.get(0).getArguments().get(0))) {
                     // The generated ObjectMetadata stands for a HEAD response in v1 stubs of getObjectMetadata
                     Expression md = links.get(0).getArguments().get(0);
                     J.MethodInvocation link = links.get(0);
                     J.MethodInvocation converted = LstFactory.noArgCall(md, "toHeadObjectResponse", TypeUtils.asFullyQualified(md.getType()),
-                            JavaType.ShallowClass.build("software.amazon.awssdk.services.s3.model.HeadObjectResponse"));
+                           JavaType.ShallowClass.build("software.amazon.awssdk.services.s3.model.HeadObjectResponse"));
                     return top == link ? link.withArguments(singletonList(converted)) : null;
                 }
                 if (client instanceof J.MethodInvocation && stubbed.getArguments().stream().allMatch(J.Empty.class::isInstance) &&
-                    links.size() == 1 && top == links.get(0) && "thenReturn".equals(top.getSimpleName()) && top.getArguments().size() == 1) {
+                       links.size() == 1 && top == links.get(0) && "thenReturn".equals(top.getSimpleName()) && top.getArguments().size() == 1) {
                     String response = v2Response((J.MethodInvocation) client);
                     if (response != null) {
                         // Mockito cannot stub a getter of a call's result; stub the call with a response holding the value
                         maybeAddImport(response);
                         String simple = response.substring(response.lastIndexOf('.') + 1);
                         return template("Mockito.when(#{any()}).thenReturn(" + simple + ".builder()." + name + "(#{any()}).build())", ctx,
-                                "org.mockito.Mockito", response)
-                                .apply(getCursor(), original.getCoordinates().replace(), client, top.getArguments().get(0));
+                               "org.mockito.Mockito", response)
+                               .apply(getCursor(), original.getCoordinates().replace(), client, top.getArguments().get(0));
                     }
                 }
                 if (isMockitoStub(links) && clientType != null && V2_ASYNC_CLIENT.matcher(clientFqn).matches()) {
@@ -233,7 +233,7 @@ public class CompleteV2MockitoStubs extends Recipe {
             }
 
             private @Nullable J existenceStub(Expression client, String name, List<J.MethodInvocation> links,
-                                              J.MethodInvocation original, ExecutionContext ctx) {
+                   J.MethodInvocation original, ExecutionContext ctx) {
                 List<Boolean> outcomes = new ArrayList<>();
                 for (J.MethodInvocation link : links) {
                     if (!"thenReturn".equals(link.getSimpleName())) {
@@ -249,24 +249,24 @@ public class CompleteV2MockitoStubs extends Recipe {
                 String call = "doesObjectExist".equals(name) ? "headObject" : "doesBucketExist".equals(name) ? "headBucket" : "getBucketAcl";
                 String model = "doesObjectExist".equals(name) ? "HeadObject" : "doesBucketExist".equals(name) ? "HeadBucket" : "GetBucketAcl";
                 StringBuilder stub = new StringBuilder("Mockito.when(#{any()}." + call + "(ArgumentMatchers.<Consumer<" + model +
-                                                       "Request.Builder>>any()))");
+                       "Request.Builder>>any()))");
                 for (Boolean exists : outcomes) {
                     // S3Compat treats a 404 as absent
                     stub.append(exists ? ".thenReturn(" + model + "Response.builder().build())" :
-                            ".thenThrow(S3Exception.builder().statusCode(404).build())");
+                           ".thenThrow(S3Exception.builder().statusCode(404).build())");
                 }
                 String pkg = "software.amazon.awssdk.services.s3.model.";
                 for (String i : Arrays.asList("org.mockito.Mockito", "org.mockito.ArgumentMatchers", "java.util.function.Consumer",
-                        pkg + model + "Request", pkg + model + "Response", pkg + "S3Exception")) {
+                       pkg + model + "Request", pkg + model + "Response", pkg + "S3Exception")) {
                     maybeAddImport(i);
                 }
                 return template(stub.toString(), ctx, "org.mockito.Mockito", "org.mockito.ArgumentMatchers", "java.util.function.Consumer",
-                        pkg + model + "Request", pkg + model + "Response", pkg + "S3Exception")
-                        .apply(getCursor(), original.getCoordinates().replace(), client);
+                       pkg + model + "Request", pkg + model + "Response", pkg + "S3Exception")
+                       .apply(getCursor(), original.getCoordinates().replace(), client);
             }
 
             private @Nullable J asyncStub(J.MethodInvocation top, List<J.MethodInvocation> links, J.MethodInvocation original,
-                                          ExecutionContext ctx) {
+                   ExecutionContext ctx) {
                 boolean changed = false;
                 Map<J.MethodInvocation, J.MethodInvocation> wrapped = new IdentityHashMap<>();
                 for (J.MethodInvocation link : links) {
@@ -293,8 +293,8 @@ public class CompleteV2MockitoStubs extends Recipe {
                 if (wrapped.containsKey(e)) {
                     link = link.withArguments(link.getArguments().stream().map(a -> {
                         J.MethodInvocation future = (J.MethodInvocation) template("CompletableFuture.completedFuture(#{any()})", ctx,
-                                "java.util.concurrent.CompletableFuture")
-                                .apply(new Cursor(getCursor(), a), a.getCoordinates().replace(), a);
+                               "java.util.concurrent.CompletableFuture")
+                               .apply(new Cursor(getCursor(), a), a.getCoordinates().replace(), a);
                         return (Expression) future.withPrefix(a.getPrefix());
                     }).collect(toList()));
                 }
@@ -314,13 +314,13 @@ public class CompleteV2MockitoStubs extends Recipe {
                     return KEEP;
                 }
                 if (stub.target instanceof J.MethodInvocation && "getObjectMetadata".equals(((J.MethodInvocation) stub.target).getSimpleName()) &&
-                    plan.downloadMetadata.containsKey(stub.targetName)) {
+                       plan.downloadMetadata.containsKey(stub.targetName)) {
                     Expression transfer = Objects.requireNonNull(((J.MethodInvocation) stub.target).getSelect());
                     String completed = completed(transfer);
                     return completed == null ? KEEP : completeTransfer(transfer, completed, m, ctx);
                 }
                 if (stub.target instanceof J.MethodInvocation && "response".equals(((J.MethodInvocation) stub.target).getSimpleName()) &&
-                    plan.contents.containsKey(stub.targetName)) {
+                       plan.contents.containsKey(stub.targetName)) {
                     return null;
                 }
                 if (stub.target instanceof J.Identifier && plan.contents.containsKey(stub.targetName)) {
@@ -333,28 +333,28 @@ public class CompleteV2MockitoStubs extends Recipe {
             private J completeTransfer(Expression transfer, String completed, J.MethodInvocation original, ExecutionContext ctx) {
                 Plan plan = getCursor().getNearestMessage(PLAN);
                 Expression md = plan == null || !(transfer instanceof J.Identifier) ? null :
-                        plan.downloadMetadata.get(((J.Identifier) transfer).getSimpleName());
+                       plan.downloadMetadata.get(((J.Identifier) transfer).getSimpleName());
                 if (md != null && "CompletedFileDownload".equals(completed)) {
                     // Answered lazily, since the metadata's own stubs usually follow
                     maybeAddImport("org.mockito.Mockito");
                     maybeAddImport("java.util.concurrent.CompletableFuture");
                     maybeAddImport(V2_TRANSFER_MODEL + completed);
                     return template("Mockito.when(#{any()}.completionFuture()).thenAnswer(invocation -> CompletableFuture.completedFuture(" +
-                                    completed + ".builder().response(" + shimName(md) + ".getObjectResponse(#{any()})).build()))", ctx,
-                            "org.mockito.Mockito", "java.util.concurrent.CompletableFuture", V2_TRANSFER_MODEL + completed)
-                            .apply(getCursor(), original.getCoordinates().replace(), transfer, md);
+                           completed + ".builder().response(" + shimName(md) + ".getObjectResponse(#{any()})).build()))", ctx,
+                           "org.mockito.Mockito", "java.util.concurrent.CompletableFuture", V2_TRANSFER_MODEL + completed)
+                           .apply(getCursor(), original.getCoordinates().replace(), transfer, md);
                 }
                 String response = completed.endsWith("FileDownload") || completed.endsWith("Download") ? "GetObjectResponse" :
-                        completed.endsWith("Copy") ? "CopyObjectResponse" : "PutObjectResponse";
+                       completed.endsWith("Copy") ? "CopyObjectResponse" : "PutObjectResponse";
                 maybeAddImport("org.mockito.Mockito");
                 maybeAddImport("java.util.concurrent.CompletableFuture");
                 maybeAddImport(V2_TRANSFER_MODEL + completed);
                 maybeAddImport("software.amazon.awssdk.services.s3.model." + response);
                 return template("Mockito.when(#{any()}.completionFuture()).thenReturn(CompletableFuture.completedFuture(" + completed +
-                                ".builder().response(" + response + ".builder().build()).build()))", ctx,
-                        "org.mockito.Mockito", "java.util.concurrent.CompletableFuture", V2_TRANSFER_MODEL + completed,
-                        "software.amazon.awssdk.services.s3.model." + response)
-                        .apply(getCursor(), original.getCoordinates().replace(), transfer);
+                       ".builder().response(" + response + ".builder().build()).build()))", ctx,
+                       "org.mockito.Mockito", "java.util.concurrent.CompletableFuture", V2_TRANSFER_MODEL + completed,
+                       "software.amazon.awssdk.services.s3.model." + response)
+                       .apply(getCursor(), original.getCoordinates().replace(), transfer);
             }
         });
     }
@@ -398,7 +398,7 @@ public class CompleteV2MockitoStubs extends Recipe {
             String name = moveMarker(st, MOVE_HERE);
             if (name != null) {
                 return declarations.containsKey(name) ? withoutMoveMarkers(declarations.get(name)).withPrefix(st.getPrefix()) :
-                        withoutMoveMarkers(st);
+                       withoutMoveMarkers(st);
             }
             return st;
         }));
@@ -408,7 +408,7 @@ public class CompleteV2MockitoStubs extends Recipe {
         List<Marker> kept = new ArrayList<>();
         for (Marker mk : st.getMarkers().getMarkers()) {
             if (!(mk instanceof SearchResult) || ((SearchResult) mk).getDescription() == null ||
-                !((SearchResult) mk).getDescription().startsWith(MOVE_FROM) && !((SearchResult) mk).getDescription().startsWith(MOVE_HERE)) {
+                   !((SearchResult) mk).getDescription().startsWith(MOVE_FROM) && !((SearchResult) mk).getDescription().startsWith(MOVE_HERE)) {
                 kept.add(mk);
             }
         }
@@ -438,7 +438,7 @@ public class CompleteV2MockitoStubs extends Recipe {
 
         static @Nullable Stub of(Statement st) {
             if (!(st instanceof J.MethodInvocation) || !"thenReturn".equals(((J.MethodInvocation) st).getSimpleName()) ||
-                ((J.MethodInvocation) st).getArguments().size() != 1 || !(((J.MethodInvocation) st).getSelect() instanceof J.MethodInvocation)) {
+                   ((J.MethodInvocation) st).getArguments().size() != 1 || !(((J.MethodInvocation) st).getSelect() instanceof J.MethodInvocation)) {
                 return null;
             }
             J.MethodInvocation when = (J.MethodInvocation) ((J.MethodInvocation) st).getSelect();
@@ -469,7 +469,7 @@ public class CompleteV2MockitoStubs extends Recipe {
             Set<String> mockedStreams = new HashSet<>();
             for (Statement st : block.getStatements()) {
                 if (st instanceof J.VariableDeclarations && ((J.VariableDeclarations) st).getVariables().size() == 1 &&
-                    TypeUtils.isOfClassType(((J.VariableDeclarations) st).getType(), "software.amazon.awssdk.core.ResponseInputStream")) {
+                       TypeUtils.isOfClassType(((J.VariableDeclarations) st).getType(), "software.amazon.awssdk.core.ResponseInputStream")) {
                     Expression init = ((J.VariableDeclarations) st).getVariables().get(0).getInitializer();
                     if (init instanceof J.MethodInvocation && "mock".equals(((J.MethodInvocation) init).getSimpleName())) {
                         mockedStreams.add(((J.VariableDeclarations) st).getVariables().get(0).getSimpleName());
@@ -497,10 +497,10 @@ public class CompleteV2MockitoStubs extends Recipe {
 
     private static JavaTemplate template(String code, ExecutionContext ctx, String... imports) {
         return JavaTemplate.builder(code)
-                .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "mockito-core", "s3-2", "s3-transfer-manager",
-                        "sdk-core", "aws-core", "utils", "http-client-spi"))
-                .imports(imports)
-                .build();
+               .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "mockito-core", "s3-2", "s3-transfer-manager",
+                      "sdk-core", "aws-core", "utils", "http-client-spi"))
+               .imports(imports)
+               .build();
     }
 
     /**

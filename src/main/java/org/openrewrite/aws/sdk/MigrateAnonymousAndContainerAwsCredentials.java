@@ -41,62 +41,62 @@ public class MigrateAnonymousAndContainerAwsCredentials extends Recipe {
 
     @Getter
     final String description = "v2-migration has no mapping for `AnonymousAWSCredentials` or `EC2ContainerCredentialsProviderWrapper`. " +
-                               "`new AWSStaticCredentialsProvider(new AnonymousAWSCredentials())` becomes `AnonymousCredentialsProvider.create()`, " +
-                               "and the wrapper becomes a chain of `ContainerCredentialsProvider` and `InstanceProfileCredentialsProvider`, " +
-                               "which resolves the same source the wrapper selected from the container environment variables.";
+           "`new AWSStaticCredentialsProvider(new AnonymousAWSCredentials())` becomes `AnonymousCredentialsProvider.create()`, " +
+           "and the wrapper becomes a chain of `ContainerCredentialsProvider` and `InstanceProfileCredentialsProvider`, " +
+           "which resolves the same source the wrapper selected from the container environment variables.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
         return JavaOnly.check(Preconditions.or(new UsesType<>(ANONYMOUS, false), new UsesType<>(CONTAINER_WRAPPER, false)),
-                new JavaVisitor<ExecutionContext>() {
-                    @Override
-                    public J visitNewClass(J.NewClass newClass, ExecutionContext ctx) {
-                        // The whole static-provider expression is replaced before its anonymous argument is visited
-                        if (NEW_STATIC_PROVIDER.matches(newClass) && isNewAnonymous(newClass.getArguments().get(0))) {
-                            J.NewClass n = newClass;
-                            maybeRemoveImport(ANONYMOUS);
-                            maybeRemoveImport("com.amazonaws.auth.AWSStaticCredentialsProvider");
-                            maybeAddImport("software.amazon.awssdk.auth.credentials.AnonymousCredentialsProvider");
-                            return JavaTemplate.builder("AnonymousCredentialsProvider.create()")
-                                    .imports("software.amazon.awssdk.auth.credentials.AnonymousCredentialsProvider")
-                                    .javaParser(AwsV2Parser.parser(ctx))
-                                    .build()
-                                    .apply(getCursor(), n.getCoordinates().replace());
-                        }
-                        J j = super.visitNewClass(newClass, ctx);
-                        if (!(j instanceof J.NewClass)) {
-                            return j;
-                        }
-                        J.NewClass n = (J.NewClass) j;
-                        if (NEW_ANONYMOUS.matches(n)) {
-                            maybeRemoveImport(ANONYMOUS);
-                            maybeAddImport("software.amazon.awssdk.auth.credentials.AnonymousCredentialsProvider");
-                            return JavaTemplate.builder("AnonymousCredentialsProvider.create().resolveCredentials()")
-                                    .imports("software.amazon.awssdk.auth.credentials.AnonymousCredentialsProvider")
-                                    .javaParser(AwsV2Parser.parser(ctx))
-                                    .build()
-                                    .apply(getCursor(), n.getCoordinates().replace());
-                        }
-                        if (NEW_CONTAINER_WRAPPER.matches(n)) {
-                            maybeAddImport("software.amazon.awssdk.auth.credentials.AwsCredentialsProviderChain");
-                            maybeAddImport("software.amazon.awssdk.auth.credentials.ContainerCredentialsProvider");
-                            maybeAddImport("software.amazon.awssdk.auth.credentials.InstanceProfileCredentialsProvider");
-                            doAfterVisit(new ChangeType(CONTAINER_WRAPPER,
-                                    "software.amazon.awssdk.auth.credentials.AwsCredentialsProviderChain", true).getVisitor());
-                            return JavaTemplate.builder("AwsCredentialsProviderChain.of(ContainerCredentialsProvider.create(), InstanceProfileCredentialsProvider.create())")
-                                    .imports("software.amazon.awssdk.auth.credentials.AwsCredentialsProviderChain",
-                                            "software.amazon.awssdk.auth.credentials.ContainerCredentialsProvider",
-                                            "software.amazon.awssdk.auth.credentials.InstanceProfileCredentialsProvider")
-                                    .javaParser(AwsV2Parser.parser(ctx))
-                                    .build()
-                                    .apply(getCursor(), n.getCoordinates().replace());
-                        }
-                        return n;
-                    }
+               new JavaVisitor<ExecutionContext>() {
+                   @Override
+                   public J visitNewClass(J.NewClass newClass, ExecutionContext ctx) {
+                       // The whole static-provider expression is replaced before its anonymous argument is visited
+                       if (NEW_STATIC_PROVIDER.matches(newClass) && isNewAnonymous(newClass.getArguments().get(0))) {
+                           J.NewClass n = newClass;
+                           maybeRemoveImport(ANONYMOUS);
+                           maybeRemoveImport("com.amazonaws.auth.AWSStaticCredentialsProvider");
+                           maybeAddImport("software.amazon.awssdk.auth.credentials.AnonymousCredentialsProvider");
+                           return JavaTemplate.builder("AnonymousCredentialsProvider.create()")
+                                  .imports("software.amazon.awssdk.auth.credentials.AnonymousCredentialsProvider")
+                                  .javaParser(AwsV2Parser.parser(ctx))
+                                  .build()
+                                  .apply(getCursor(), n.getCoordinates().replace());
+                       }
+                       J j = super.visitNewClass(newClass, ctx);
+                       if (!(j instanceof J.NewClass)) {
+                           return j;
+                       }
+                       J.NewClass n = (J.NewClass) j;
+                       if (NEW_ANONYMOUS.matches(n)) {
+                           maybeRemoveImport(ANONYMOUS);
+                           maybeAddImport("software.amazon.awssdk.auth.credentials.AnonymousCredentialsProvider");
+                           return JavaTemplate.builder("AnonymousCredentialsProvider.create().resolveCredentials()")
+                                  .imports("software.amazon.awssdk.auth.credentials.AnonymousCredentialsProvider")
+                                  .javaParser(AwsV2Parser.parser(ctx))
+                                  .build()
+                                  .apply(getCursor(), n.getCoordinates().replace());
+                       }
+                       if (NEW_CONTAINER_WRAPPER.matches(n)) {
+                           maybeAddImport("software.amazon.awssdk.auth.credentials.AwsCredentialsProviderChain");
+                           maybeAddImport("software.amazon.awssdk.auth.credentials.ContainerCredentialsProvider");
+                           maybeAddImport("software.amazon.awssdk.auth.credentials.InstanceProfileCredentialsProvider");
+                           doAfterVisit(new ChangeType(CONTAINER_WRAPPER,
+                                  "software.amazon.awssdk.auth.credentials.AwsCredentialsProviderChain", true).getVisitor());
+                           return JavaTemplate.builder("AwsCredentialsProviderChain.of(ContainerCredentialsProvider.create(), InstanceProfileCredentialsProvider.create())")
+                                  .imports("software.amazon.awssdk.auth.credentials.AwsCredentialsProviderChain",
+                                         "software.amazon.awssdk.auth.credentials.ContainerCredentialsProvider",
+                                         "software.amazon.awssdk.auth.credentials.InstanceProfileCredentialsProvider")
+                                  .javaParser(AwsV2Parser.parser(ctx))
+                                  .build()
+                                  .apply(getCursor(), n.getCoordinates().replace());
+                       }
+                       return n;
+                   }
 
-                    private boolean isNewAnonymous(Expression e) {
-                        return e instanceof J.NewClass && NEW_ANONYMOUS.matches((J.NewClass) e);
-                    }
-                });
+                   private boolean isNewAnonymous(Expression e) {
+                       return e instanceof J.NewClass && NEW_ANONYMOUS.matches((J.NewClass) e);
+                   }
+               });
     }
 }

@@ -46,8 +46,8 @@ public class CompleteDynamoDbBinaryAttributeValues extends Recipe {
 
     @Getter
     final String description = "Runs after `software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2`. Wraps the `ByteBuffer`s that v1's " +
-            "`setB`, `withBS` and `setBS` took in v2's `SdkBytes.fromByteBuffer`, and converts the `SdkBytes` that v2's `bs()` " +
-            "returns back to the `ByteBuffer`s v1's `getBS()` returned.";
+           "`setB`, `withBS` and `setBS` took in v2's `SdkBytes.fromByteBuffer`, and converts the `SdkBytes` that v2's `bs()` " +
+           "returns back to the `ByteBuffer`s v1's `getBS()` returned.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -64,7 +64,7 @@ public class CompleteDynamoDbBinaryAttributeValues extends Recipe {
                 }
                 boolean noArguments = m.getArguments().isEmpty() || m.getArguments().get(0) instanceof J.Empty;
                 if ("b".equals(m.getSimpleName()) && !noArguments && m.getArguments().size() == 1 &&
-                    TypeUtils.isOfClassType(m.getArguments().get(0).getType(), BYTE_BUFFER)) {
+                       TypeUtils.isOfClassType(m.getArguments().get(0).getType(), BYTE_BUFFER)) {
                     return m.withArguments(ListUtils.map(m.getArguments(), a -> fromByteBuffer(a, ctx)));
                 }
                 if (!"bs".equals(m.getSimpleName())) {
@@ -76,9 +76,9 @@ public class CompleteDynamoDbBinaryAttributeValues extends Recipe {
                         maybeAddImport("java.util.stream.Collectors");
                         // typed as v2's getter, so that the next cycle leaves the converted call alone
                         J.MethodInvocation v2 = m.withMethodType(m.getMethodType().withReturnType(new JavaType.Parameterized(null,
-                                JavaType.ShallowClass.build("java.util.List"), singletonList(JavaType.ShallowClass.build(SDK_BYTES)))));
+                               JavaType.ShallowClass.build("java.util.List"), singletonList(JavaType.ShallowClass.build(SDK_BYTES)))));
                         return template("#{any(java.util.List)}.stream().map(SdkBytes::asByteBuffer).collect(Collectors.toList())", ctx)
-                                .apply(getCursor(), m.getCoordinates().replace(), v2);
+                               .apply(getCursor(), m.getCoordinates().replace(), v2);
                     }
                     return m;
                 }
@@ -90,7 +90,7 @@ public class CompleteDynamoDbBinaryAttributeValues extends Recipe {
                     maybeAddImport(SDK_BYTES);
                     maybeAddImport("java.util.stream.Collectors");
                     Expression converted = template("#{any(java.util.Collection)}.stream().map(SdkBytes::fromByteBuffer).collect(Collectors.toList())", ctx)
-                            .apply(new Cursor(getCursor(), arg), arg.getCoordinates().replace(), arg);
+                           .apply(new Cursor(getCursor(), arg), arg.getCoordinates().replace(), arg);
                     return m.withArguments(ListUtils.mapFirst(m.getArguments(), a -> converted.withPrefix(a.getPrefix())));
                 }
                 return m;
@@ -99,7 +99,7 @@ public class CompleteDynamoDbBinaryAttributeValues extends Recipe {
             private Expression fromByteBuffer(Expression arg, ExecutionContext ctx) {
                 maybeAddImport(SDK_BYTES);
                 Expression converted = template("SdkBytes.fromByteBuffer(#{any(java.nio.ByteBuffer)})", ctx)
-                        .apply(new Cursor(getCursor(), arg), arg.getCoordinates().replace(), arg);
+                       .apply(new Cursor(getCursor(), arg), arg.getCoordinates().replace(), arg);
                 return converted.withPrefix(arg.getPrefix());
             }
         });
@@ -107,9 +107,9 @@ public class CompleteDynamoDbBinaryAttributeValues extends Recipe {
 
     private static JavaTemplate template(String code, ExecutionContext ctx) {
         return JavaTemplate.builder(code)
-                .imports(SDK_BYTES, "java.util.stream.Collectors")
-                .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "sdk-core"))
-                .build();
+               .imports(SDK_BYTES, "java.util.stream.Collectors")
+               .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "sdk-core"))
+               .build();
     }
 
     private static boolean isCollectionOfByteBuffers(@Nullable JavaType type) {
@@ -131,7 +131,7 @@ public class CompleteDynamoDbBinaryAttributeValues extends Recipe {
         }
         JavaType.FullyQualified type = TypeUtils.asFullyQualified(e.getType());
         if (type != null && (ATTRIBUTE_VALUE.equals(type.getFullyQualifiedName()) ||
-                             (ATTRIBUTE_VALUE + "$Builder").equals(type.getFullyQualifiedName()))) {
+               (ATTRIBUTE_VALUE + "$Builder").equals(type.getFullyQualifiedName()))) {
             return true;
         }
         // the builder chains v2-migration writes are not always type attributed

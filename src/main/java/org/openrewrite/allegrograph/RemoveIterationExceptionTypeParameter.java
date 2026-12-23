@@ -39,32 +39,32 @@ public class RemoveIterationExceptionTypeParameter extends Recipe {
 
     @Getter
     final String description = "RDF4J 5 dropped the exception type parameter of `CloseableIteration`, so " +
-            "`CloseableIteration<Statement, RepositoryException>` becomes `CloseableIteration<Statement>`. " +
-            "`Iteration<T, X>` is treated the same way, ahead of becoming `CloseableIteration<T>`.";
+           "`CloseableIteration<Statement, RepositoryException>` becomes `CloseableIteration<Statement>`. " +
+           "`Iteration<T, X>` is treated the same way, ahead of becoming `CloseableIteration<T>`.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
         return Preconditions.check(
-                Preconditions.or(new UsesType<>(ITERATION, false), new UsesType<>(CLOSEABLE_ITERATION, false)),
-                new JavaIsoVisitor<ExecutionContext>() {
-                    @Override
-                    public J.ParameterizedType visitParameterizedType(J.ParameterizedType type, ExecutionContext ctx) {
-                        J.ParameterizedType pt = super.visitParameterizedType(type, ctx);
-                        if (pt.getTypeParameters() == null || pt.getTypeParameters().size() != 2 || !isIteration(pt.getClazz().getType())) {
-                            return pt;
-                        }
-                        JavaType.FullyQualified dropped = TypeUtils.asFullyQualified(pt.getTypeParameters().get(1).getType());
-                        if (dropped != null) {
-                            maybeRemoveImport(dropped.getFullyQualifiedName());
-                        }
-                        pt = pt.withTypeParameters(singletonList(pt.getTypeParameters().get(0)));
-                        JavaType.Parameterized attributed = TypeUtils.asParameterized(pt.getType());
-                        if (attributed != null && attributed.getTypeParameters().size() == 2) {
-                            pt = pt.withType(attributed.withTypeParameters(singletonList(attributed.getTypeParameters().get(0))));
-                        }
-                        return pt;
-                    }
-                });
+               Preconditions.or(new UsesType<>(ITERATION, false), new UsesType<>(CLOSEABLE_ITERATION, false)),
+               new JavaIsoVisitor<ExecutionContext>() {
+                   @Override
+                   public J.ParameterizedType visitParameterizedType(J.ParameterizedType type, ExecutionContext ctx) {
+                       J.ParameterizedType pt = super.visitParameterizedType(type, ctx);
+                       if (pt.getTypeParameters() == null || pt.getTypeParameters().size() != 2 || !isIteration(pt.getClazz().getType())) {
+                           return pt;
+                       }
+                       JavaType.FullyQualified dropped = TypeUtils.asFullyQualified(pt.getTypeParameters().get(1).getType());
+                       if (dropped != null) {
+                           maybeRemoveImport(dropped.getFullyQualifiedName());
+                       }
+                       pt = pt.withTypeParameters(singletonList(pt.getTypeParameters().get(0)));
+                       JavaType.Parameterized attributed = TypeUtils.asParameterized(pt.getType());
+                       if (attributed != null && attributed.getTypeParameters().size() == 2) {
+                           pt = pt.withType(attributed.withTypeParameters(singletonList(attributed.getTypeParameters().get(0))));
+                       }
+                       return pt;
+                   }
+               });
     }
 
     private static boolean isIteration(@Nullable JavaType type) {

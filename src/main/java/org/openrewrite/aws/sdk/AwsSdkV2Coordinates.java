@@ -49,12 +49,12 @@ public final class AwsSdkV2Coordinates {
      * itself. Kinesis Client Library 1.x is deliberately absent: it pins SDK v1.
      */
     public static final List<String> NON_SDK_PACKAGES = unmodifiableList(Arrays.asList(
-            "com.amazonaws.encryptionsdk",
-            "com.amazonaws.lambda",
-            "com.amazonaws.secretsmanager.caching",
-            "com.amazonaws.serverless",
-            "com.amazonaws.services.lambda.runtime",
-            "com.amazonaws.xray"
+           "com.amazonaws.encryptionsdk",
+           "com.amazonaws.lambda",
+           "com.amazonaws.secretsmanager.caching",
+           "com.amazonaws.serverless",
+           "com.amazonaws.services.lambda.runtime",
+           "com.amazonaws.xray"
     ));
 
     /**
@@ -63,18 +63,18 @@ public final class AwsSdkV2Coordinates {
      * {@code com.amazonaws.encryptionsdk.kmssdkv2}.
      */
     public static final List<String> V1_BOUND_NON_SDK_PACKAGES = unmodifiableList(Arrays.asList(
-            "com.amazonaws.encryptionsdk.kms.AwsKmsMrkAwareMasterKey",
-            "com.amazonaws.encryptionsdk.kms.AwsKmsMrkAwareMasterKeyProvider",
-            "com.amazonaws.encryptionsdk.kms.KmsMasterKey",
-            "com.amazonaws.encryptionsdk.kms.KmsMasterKeyProvider",
-            "com.amazonaws.xray.handlers"
+           "com.amazonaws.encryptionsdk.kms.AwsKmsMrkAwareMasterKey",
+           "com.amazonaws.encryptionsdk.kms.AwsKmsMrkAwareMasterKeyProvider",
+           "com.amazonaws.encryptionsdk.kms.KmsMasterKey",
+           "com.amazonaws.encryptionsdk.kms.KmsMasterKeyProvider",
+           "com.amazonaws.xray.handlers"
     ));
 
     public static final List<String> KCL_V1_PACKAGES = unmodifiableList(Arrays.asList(
-            "com.amazonaws.services.kinesis.clientlibrary",
-            "com.amazonaws.services.kinesis.leases",
-            "com.amazonaws.services.kinesis.metrics",
-            "com.amazonaws.services.kinesis.multilang"
+           "com.amazonaws.services.kinesis.clientlibrary",
+           "com.amazonaws.services.kinesis.leases",
+           "com.amazonaws.services.kinesis.metrics",
+           "com.amazonaws.services.kinesis.multilang"
     ));
 
     /**
@@ -83,9 +83,9 @@ public final class AwsSdkV2Coordinates {
      * service names share the root but name no v1 package.
      */
     private static final Set<String> V1_SDK_ROOT_PACKAGES = new HashSet<>(Arrays.asList(
-            "adapters", "annotation", "arn", "auth", "cache", "client", "endpointdiscovery", "endpoints", "event",
-            "global", "handlers", "http", "internal", "jmespath", "jmx", "log", "metrics", "monitoring", "partitions",
-            "profile", "protocol", "regions", "retry", "sdk", "services", "thirdparty", "transform", "util", "waiters"
+           "adapters", "annotation", "arn", "auth", "cache", "client", "endpointdiscovery", "endpoints", "event",
+           "global", "handlers", "http", "internal", "jmespath", "jmx", "log", "metrics", "monitoring", "partitions",
+           "profile", "protocol", "regions", "retry", "sdk", "services", "thirdparty", "transform", "util", "waiters"
     ));
 
     private static final String KPL_V0_PACKAGE = "com.amazonaws.services.kinesis.producer";
@@ -253,8 +253,8 @@ public final class AwsSdkV2Coordinates {
             m.version = FALLBACK_VERSION;
         }
         for (String core : Arrays.asList("aws-core", "auth", "regions", "sdk-core", "utils", "apache-client",
-                "netty-nio-client", "url-connection-client", "s3-transfer-manager", "s3-event-notifications",
-                "dynamodb-enhanced", "imds", "iam-policy-builder")) {
+               "netty-nio-client", "url-connection-client", "s3-transfer-manager", "s3-event-notifications",
+               "dynamodb-enhanced", "imds", "iam-policy-builder")) {
             m.v2Artifacts.add(core);
         }
         return m;

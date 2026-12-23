@@ -45,46 +45,46 @@ import static org.openrewrite.maven.Assertions.pomXml;
 class FindSourcesInAwsMigrationScopeTest implements RewriteTest {
 
     private static final String DYNAMODB_POM = """
-      <project>
-          <modelVersion>4.0.0</modelVersion>
-          <groupId>com.example</groupId>
-          <artifactId>%s</artifactId>
-          <version>1.0.0</version>
-          <dependencies>
-              <dependency>
-                  <groupId>com.amazonaws</groupId>
-                  <artifactId>aws-java-sdk-dynamodb</artifactId>
-                  <version>1.12.782</version>
-              </dependency>
-          </dependencies>
-      </project>
-      """;
+           <project>
+               <modelVersion>4.0.0</modelVersion>
+               <groupId>com.example</groupId>
+               <artifactId>%s</artifactId>
+               <version>1.0.0</version>
+               <dependencies>
+                   <dependency>
+                       <groupId>com.amazonaws</groupId>
+                       <artifactId>aws-java-sdk-dynamodb</artifactId>
+                       <version>1.12.782</version>
+                   </dependency>
+               </dependencies>
+           </project>
+           """;
 
     @Override
     public void defaults(RecipeSpec spec) {
         spec.parser(JavaParser.fromJavaVersion()
-          .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-dynamodb"));
+               .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-dynamodb"));
     }
 
     @Test
     void contextAwareScanUsesUpdatedModelAndLegacyOverloadKeepsMarkerBehavior() {
         var ctx = new InMemoryExecutionContext();
         Xml.Document pom = (Xml.Document) MavenParser.builder().build().parse(ctx, """
-          <project>
-              <modelVersion>4.0.0</modelVersion>
-              <groupId>com.example</groupId>
-              <artifactId>app</artifactId>
-              <version>1</version>
-          </project>
-          """).findFirst().orElseThrow();
+               <project>
+                   <modelVersion>4.0.0</modelVersion>
+                   <groupId>com.example</groupId>
+                   <artifactId>app</artifactId>
+                   <version>1</version>
+               </project>
+               """).findFirst().orElseThrow();
         MavenResolutionResult marker = pom.getMarkers().findFirst(MavenResolutionResult.class).orElseThrow();
         ResolvedDependency dependency = ResolvedDependency.builder()
-          .gav(new ResolvedGroupArtifactVersion(null, "com.amazonaws", "aws-java-sdk-core", "1.12.782", null))
-          .requested(Dependency.builder()
-            .gav(new GroupArtifactVersion("com.amazonaws", "aws-java-sdk-core", "1.12.782")).build())
-          .type("jar").build();
+               .gav(new ResolvedGroupArtifactVersion(null, "com.amazonaws", "aws-java-sdk-core", "1.12.782", null))
+               .requested(Dependency.builder()
+                      .gav(new GroupArtifactVersion("com.amazonaws", "aws-java-sdk-core", "1.12.782")).build())
+               .type("jar").build();
         MavenExecutionContextView.view(ctx).updateResolutionResult(marker,
-          marker.withDependencies(Map.of(Scope.Compile, List.of(dependency))));
+               marker.withDependencies(Map.of(Scope.Compile, List.of(dependency))));
         var current = AwsMigrationScope.of(List.of("com.amazonaws:aws-java-sdk-core"), null);
         var legacy = AwsMigrationScope.of(List.of("com.amazonaws:aws-java-sdk-core"), null);
 
@@ -100,60 +100,60 @@ class FindSourcesInAwsMigrationScopeTest implements RewriteTest {
     @Test
     void onlySourcesUsingTheTypesOfMatchingModules() {
         rewriteRun(
-          spec -> spec.recipe(new FindSourcesInAwsMigrationScope(
-            List.of("com.amazonaws:aws-java-sdk-dynamodb using com.amazonaws.services.dynamodbv2..*"), null)),
-          mavenProject("ddb",
-            // with `using`, a build file is never one of the sources that use the types
-            pomXml(DYNAMODB_POM.formatted("ddb")),
-            srcMainJava(
-              //language=java
-              java(
-                """
-                  import com.amazonaws.services.dynamodbv2.AmazonDynamoDB;
-                  class Orders {
-                      AmazonDynamoDB client;
-                  }
-                  """,
-                """
-                  /*~~>*/import com.amazonaws.services.dynamodbv2.AmazonDynamoDB;
-                  class Orders {
-                      AmazonDynamoDB client;
-                  }
-                  """
-              ),
-              //language=java
-              java(
-                """
-                  class Unrelated {
-                  }
-                  """
-              )
-            )
-          ),
-          mavenProject("other",
-            //language=xml
-            pomXml(
-              """
-                <project>
-                    <modelVersion>4.0.0</modelVersion>
-                    <groupId>com.example</groupId>
-                    <artifactId>other</artifactId>
-                    <version>1.0.0</version>
-                </project>
-                """
-            ),
-            srcMainJava(
-              //language=java
-              java(
-                """
-                  import com.amazonaws.services.dynamodbv2.AmazonDynamoDB;
-                  class Elsewhere {
-                      AmazonDynamoDB client;
-                  }
-                  """
-              )
-            )
-          )
+               spec -> spec.recipe(new FindSourcesInAwsMigrationScope(
+                      List.of("com.amazonaws:aws-java-sdk-dynamodb using com.amazonaws.services.dynamodbv2..*"), null)),
+               mavenProject("ddb",
+                      // with `using`, a build file is never one of the sources that use the types
+                      pomXml(DYNAMODB_POM.formatted("ddb")),
+                      srcMainJava(
+                             //language=java
+                             java(
+                                    """
+                                           import com.amazonaws.services.dynamodbv2.AmazonDynamoDB;
+                                           class Orders {
+                                               AmazonDynamoDB client;
+                                           }
+                                           """,
+                                    """
+                                           /*~~>*/import com.amazonaws.services.dynamodbv2.AmazonDynamoDB;
+                                           class Orders {
+                                               AmazonDynamoDB client;
+                                           }
+                                           """
+                             ),
+                             //language=java
+                             java(
+                                    """
+                                           class Unrelated {
+                                           }
+                                           """
+                             )
+                      )
+               ),
+               mavenProject("other",
+                      //language=xml
+                      pomXml(
+                             """
+                                    <project>
+                                        <modelVersion>4.0.0</modelVersion>
+                                        <groupId>com.example</groupId>
+                                        <artifactId>other</artifactId>
+                                        <version>1.0.0</version>
+                                    </project>
+                                    """
+                      ),
+                      srcMainJava(
+                             //language=java
+                             java(
+                                    """
+                                           import com.amazonaws.services.dynamodbv2.AmazonDynamoDB;
+                                           class Elsewhere {
+                                               AmazonDynamoDB client;
+                                           }
+                                           """
+                             )
+                      )
+               )
         );
     }
 
@@ -161,19 +161,19 @@ class FindSourcesInAwsMigrationScopeTest implements RewriteTest {
     void exceptModulesWinOverOnly() {
         var dynamoDb = List.of("com.amazonaws:aws-java-sdk-dynamodb");
         rewriteRun(
-          spec -> spec.recipe(new FindSourcesInAwsMigrationScope(dynamoDb, List.of("com.amazonaws:aws-java-sdk-core:1.x"))),
-          mavenProject("ddb",
-            pomXml(DYNAMODB_POM.formatted("ddb")),
-            srcMainJava(
-              //language=java
-              java(
-                """
-                  class Orders {
-                  }
-                  """
-              )
-            )
-          )
+               spec -> spec.recipe(new FindSourcesInAwsMigrationScope(dynamoDb, List.of("com.amazonaws:aws-java-sdk-core:1.x"))),
+               mavenProject("ddb",
+                      pomXml(DYNAMODB_POM.formatted("ddb")),
+                      srcMainJava(
+                             //language=java
+                             java(
+                                    """
+                                           class Orders {
+                                           }
+                                           """
+                             )
+                      )
+               )
         );
     }
 }

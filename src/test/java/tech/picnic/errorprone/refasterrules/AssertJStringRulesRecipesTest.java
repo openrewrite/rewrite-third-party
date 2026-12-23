@@ -28,8 +28,8 @@ class AssertJStringRulesRecipesTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec
-          .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "assertj-core-3"))
-          .recipe(new AssertJStringRulesRecipes());
+               .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "assertj-core-3"))
+               .recipe(new AssertJStringRulesRecipes());
     }
 
     @DocumentExample
@@ -37,26 +37,26 @@ class AssertJStringRulesRecipesTest implements RewriteTest {
     void assertThatStringIsEmpty() {
         //language=java
         rewriteRun(
-          java(
-            """
-              import static org.assertj.core.api.Assertions.assertThat;
+               java(
+                      """
+                             import static org.assertj.core.api.Assertions.assertThat;
 
-              class Test {
-                  void test(String actual) {
-                      assertThat(actual).isEqualTo("");
-                  }
-              }
-              """,
-            """
-              import static org.assertj.core.api.Assertions.assertThat;
+                             class Test {
+                                 void test(String actual) {
+                                     assertThat(actual).isEqualTo("");
+                                 }
+                             }
+                             """,
+                      """
+                             import static org.assertj.core.api.Assertions.assertThat;
 
-              class Test {
-                  void test(String actual) {
-                      assertThat(actual).isEmpty();
-                  }
-              }
-              """
-          )
+                             class Test {
+                                 void test(String actual) {
+                                     assertThat(actual).isEmpty();
+                                 }
+                             }
+                             """
+               )
         );
     }
 }

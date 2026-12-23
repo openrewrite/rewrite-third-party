@@ -34,32 +34,32 @@ public class AwsSdkV1Remnants extends DataTable<AwsSdkV1Remnants.Row> {
 
     public AwsSdkV1Remnants(Recipe recipe) {
         super(recipe,
-                "AWS SDK v1 remnants",
-                "AWS SDK for Java v1 types, dependencies and references that remain after the migration, and why.");
+               "AWS SDK v1 remnants",
+               "AWS SDK for Java v1 types, dependencies and references that remain after the migration, and why.");
     }
 
     @Value
     public static class Row {
         @Column(displayName = "Source path",
-                description = "The file containing the remnant.")
+               description = "The file containing the remnant.")
         String sourcePath;
 
         @Column(displayName = "Kind",
-                description = "`type`, `dependency`, `text`, `code` (a statement that could not be migrated) or `migration-comment` " +
-                        "(a TODO left by AWS's v2-migration).")
+               description = "`type`, `dependency`, `text`, `code` (a statement that could not be migrated) or `migration-comment` " +
+                      "(a TODO left by AWS's v2-migration).")
         String kind;
 
         @Column(displayName = "Item",
-                description = "The v1 type, the dependency coordinates, or the matched text.")
+               description = "The v1 type, the dependency coordinates, or the matched text.")
         String item;
 
         @Column(displayName = "Reason",
-                description = "`prerequisite` (module skipped until a prerequisite migration runs), " +
-                        "`unmigratable` (deliberately left and marked in a migrated module) or `missed` (anything else).")
+               description = "`prerequisite` (module skipped until a prerequisite migration runs), " +
+                      "`unmigratable` (deliberately left and marked in a migrated module) or `missed` (anything else).")
         String reason;
 
         @Column(displayName = "Detail",
-                description = "What needs to be done, or how the remnant is reached.")
+               description = "What needs to be done, or how the remnant is reached.")
         String detail;
     }
 }

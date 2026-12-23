@@ -27,78 +27,78 @@ final class InterceptorStubs {
 
     @Language("java")
     static final String INTERCEPTOR_JAVA = """
-      package com.amazonaws.http;
-      import com.amazonaws.auth.AWSCredentialsProvider;
-      import com.amazonaws.auth.Signer;
-      import org.apache.http.HttpRequest;
-      import org.apache.http.HttpRequestInterceptor;
-      import org.apache.http.protocol.HttpContext;
-      public class AWSRequestSigningApacheInterceptor implements HttpRequestInterceptor {
-          public AWSRequestSigningApacheInterceptor(String service, Signer signer, AWSCredentialsProvider awsCredentialsProvider) {
-          }
-          @Override
-          public void process(HttpRequest request, HttpContext context) {
-          }
-      }
-      """;
+           package com.amazonaws.http;
+           import com.amazonaws.auth.AWSCredentialsProvider;
+           import com.amazonaws.auth.Signer;
+           import org.apache.http.HttpRequest;
+           import org.apache.http.HttpRequestInterceptor;
+           import org.apache.http.protocol.HttpContext;
+           public class AWSRequestSigningApacheInterceptor implements HttpRequestInterceptor {
+               public AWSRequestSigningApacheInterceptor(String service, Signer signer, AWSCredentialsProvider awsCredentialsProvider) {
+               }
+               @Override
+               public void process(HttpRequest request, HttpContext context) {
+               }
+           }
+           """;
 
     @Language("kotlin")
     static final String INTERCEPTOR_KOTLIN = """
-      package com.amazonaws.http
-      import com.amazonaws.auth.AWSCredentialsProvider
-      import com.amazonaws.auth.Signer
-      import org.apache.http.HttpRequest
-      import org.apache.http.HttpRequestInterceptor
-      import org.apache.http.protocol.HttpContext
-      open class AWSRequestSigningApacheInterceptor(service: String, signer: Signer, awsCredentialsProvider: AWSCredentialsProvider) : HttpRequestInterceptor {
-          override fun process(request: HttpRequest, context: HttpContext) {
-          }
-      }
-      """;
+           package com.amazonaws.http
+           import com.amazonaws.auth.AWSCredentialsProvider
+           import com.amazonaws.auth.Signer
+           import org.apache.http.HttpRequest
+           import org.apache.http.HttpRequestInterceptor
+           import org.apache.http.protocol.HttpContext
+           open class AWSRequestSigningApacheInterceptor(service: String, signer: Signer, awsCredentialsProvider: AWSCredentialsProvider) : HttpRequestInterceptor {
+               override fun process(request: HttpRequest, context: HttpContext) {
+               }
+           }
+           """;
 
     // vc.inreach's interceptor, with the Guava supplier its signer takes
     static final String[] INREACH_JAVA = {
-      """
-      package com.google.common.base;
-      public interface Supplier<T> {
-          T get();
-      }
-      """,
-      """
-      package vc.inreach.aws.request;
-      import com.amazonaws.auth.AWSCredentialsProvider;
-      import com.google.common.base.Supplier;
-      import java.time.LocalDateTime;
-      public class AWSSigner {
-          public AWSSigner(AWSCredentialsProvider credentialsProvider, String region, String service, Supplier<LocalDateTime> clock) {
-          }
-      }
-      """,
-      """
-      package vc.inreach.aws.request;
-      import org.apache.http.HttpRequest;
-      import org.apache.http.HttpRequestInterceptor;
-      import org.apache.http.protocol.HttpContext;
-      public class AWSSigningRequestInterceptor implements HttpRequestInterceptor {
-          public AWSSigningRequestInterceptor(AWSSigner signer) {
-          }
-          @Override
-          public void process(HttpRequest request, HttpContext context) {
-          }
-      }
-      """
+           """
+                  package com.google.common.base;
+                  public interface Supplier<T> {
+                      T get();
+                  }
+                  """,
+           """
+                  package vc.inreach.aws.request;
+                  import com.amazonaws.auth.AWSCredentialsProvider;
+                  import com.google.common.base.Supplier;
+                  import java.time.LocalDateTime;
+                  public class AWSSigner {
+                      public AWSSigner(AWSCredentialsProvider credentialsProvider, String region, String service, Supplier<LocalDateTime> clock) {
+                      }
+                  }
+                  """,
+           """
+                  package vc.inreach.aws.request;
+                  import org.apache.http.HttpRequest;
+                  import org.apache.http.HttpRequestInterceptor;
+                  import org.apache.http.protocol.HttpContext;
+                  public class AWSSigningRequestInterceptor implements HttpRequestInterceptor {
+                      public AWSSigningRequestInterceptor(AWSSigner signer) {
+                      }
+                      @Override
+                      public void process(HttpRequest request, HttpContext context) {
+                      }
+                  }
+                  """
     };
 
     static final String[] CLASSPATH = {"aws-java-sdk-core", "aws-java-sdk-elasticsearch", "httpclient-4", "httpcore-4",
-      "auth-2", "regions-2", "http-auth-aws-2", "http-auth-spi-2", "identity-spi-2", "utils-2", "http-client-spi-2", "sdk-core-2"};
+           "auth-2", "regions-2", "http-auth-aws-2", "http-auth-spi-2", "identity-spi-2", "utils-2", "http-client-spi-2", "sdk-core-2"};
 
     private InterceptorStubs() {
     }
 
     static JavaParser.Builder<?, ?> java() {
         return JavaParser.fromJavaVersion()
-          .classpathFromResources(new InMemoryExecutionContext(), CLASSPATH)
-          .dependsOn(INTERCEPTOR_JAVA);
+               .classpathFromResources(new InMemoryExecutionContext(), CLASSPATH)
+               .dependsOn(INTERCEPTOR_JAVA);
     }
 
     static JavaParser.Builder<?, ?> javaWithInreach() {
@@ -107,13 +107,13 @@ final class InterceptorStubs {
 
     static JavaParser.Builder<?, ?> javaWithoutStub() {
         return JavaParser.fromJavaVersion()
-          .classpathFromResources(new InMemoryExecutionContext(), CLASSPATH);
+               .classpathFromResources(new InMemoryExecutionContext(), CLASSPATH);
     }
 
     static KotlinParser.Builder kotlin() {
         return KotlinParser.builder()
-          .classpathFromResources(new InMemoryExecutionContext(), CLASSPATH)
-          .dependsOn(INTERCEPTOR_KOTLIN);
+               .classpathFromResources(new InMemoryExecutionContext(), CLASSPATH)
+               .dependsOn(INTERCEPTOR_KOTLIN);
     }
 
     static String shim(String pkg) {

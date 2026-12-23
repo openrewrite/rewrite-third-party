@@ -30,61 +30,61 @@ class MigrateDynamoDbTableUtilsTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipe(new MigrateDynamoDbTableUtils(null))
-          .parser(JavaParser.fromJavaVersion()
-            .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-dynamodb"))
-          // The helper is attributed without the v2 DynamoDB client on the parser classpath
-          .typeValidationOptions(TypeValidation.none());
+               .parser(JavaParser.fromJavaVersion()
+                      .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-dynamodb"))
+               // The helper is attributed without the v2 DynamoDB client on the parser classpath
+               .typeValidationOptions(TypeValidation.none());
     }
 
     @DocumentExample
     @Test
     void tableUtilsCallsUseGeneratedHelper() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              package com.example;
+               //language=java
+               java(
+                      """
+                             package com.example;
 
-              import com.amazonaws.services.dynamodbv2.AmazonDynamoDB;
-              import com.amazonaws.services.dynamodbv2.model.CreateTableRequest;
-              import com.amazonaws.services.dynamodbv2.util.TableUtils;
+                             import com.amazonaws.services.dynamodbv2.AmazonDynamoDB;
+                             import com.amazonaws.services.dynamodbv2.model.CreateTableRequest;
+                             import com.amazonaws.services.dynamodbv2.util.TableUtils;
 
-              class Tables {
-                  void create(AmazonDynamoDB dynamo, CreateTableRequest request) throws InterruptedException {
-                      if (TableUtils.createTableIfNotExists(dynamo, request)) {
-                          try {
-                              TableUtils.waitUntilActive(dynamo, request.getTableName());
-                          } catch (TableUtils.TableNeverTransitionedToStateException e) {
-                              throw new IllegalStateException(e);
-                          }
-                      }
-                  }
-              }
-              """,
-            """
-              package com.example;
+                             class Tables {
+                                 void create(AmazonDynamoDB dynamo, CreateTableRequest request) throws InterruptedException {
+                                     if (TableUtils.createTableIfNotExists(dynamo, request)) {
+                                         try {
+                                             TableUtils.waitUntilActive(dynamo, request.getTableName());
+                                         } catch (TableUtils.TableNeverTransitionedToStateException e) {
+                                             throw new IllegalStateException(e);
+                                         }
+                                     }
+                                 }
+                             }
+                             """,
+                      """
+                             package com.example;
 
-              import com.amazonaws.services.dynamodbv2.AmazonDynamoDB;
-              import com.amazonaws.services.dynamodbv2.model.CreateTableRequest;
+                             import com.amazonaws.services.dynamodbv2.AmazonDynamoDB;
+                             import com.amazonaws.services.dynamodbv2.model.CreateTableRequest;
 
-              class Tables {
-                  void create(AmazonDynamoDB dynamo, CreateTableRequest request) throws InterruptedException {
-                      if (AwsTableUtils.createTableIfNotExists(dynamo, request)) {
-                          try {
-                              AwsTableUtils.waitUntilActive(dynamo, request.getTableName());
-                          } catch (AwsTableUtils.TableNeverTransitionedToStateException e) {
-                              throw new IllegalStateException(e);
-                          }
-                      }
-                  }
-              }
-              """
-          ),
-          java(
-            doesNotExist(),
-            AwsTableUtilsShim.source("com.example"),
-            spec -> spec.path("com/example/AwsTableUtils.java")
-          )
+                             class Tables {
+                                 void create(AmazonDynamoDB dynamo, CreateTableRequest request) throws InterruptedException {
+                                     if (AwsTableUtils.createTableIfNotExists(dynamo, request)) {
+                                         try {
+                                             AwsTableUtils.waitUntilActive(dynamo, request.getTableName());
+                                         } catch (AwsTableUtils.TableNeverTransitionedToStateException e) {
+                                             throw new IllegalStateException(e);
+                                         }
+                                     }
+                                 }
+                             }
+                             """
+               ),
+               java(
+                      doesNotExist(),
+                      AwsTableUtilsShim.source("com.example"),
+                      spec -> spec.path("com/example/AwsTableUtils.java")
+               )
         );
     }
 }

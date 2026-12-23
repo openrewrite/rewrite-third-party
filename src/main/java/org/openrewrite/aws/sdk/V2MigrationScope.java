@@ -35,9 +35,9 @@ final class V2MigrationScope {
 
     static TreeVisitor<?, ExecutionContext> javaFilesUsing(String typePattern) {
         return Preconditions.and(
-                JavaOnly.javaSources(),
-                Preconditions.not(new UsesType<>("com.amazonaws.services.kinesis.clientlibrary..*", true)),
-                new UsesType<>(typePattern, true));
+               JavaOnly.javaSources(),
+               Preconditions.not(new UsesType<>("com.amazonaws.services.kinesis.clientlibrary..*", true)),
+               new UsesType<>(typePattern, true));
     }
 
     /**

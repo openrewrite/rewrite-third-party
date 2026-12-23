@@ -29,90 +29,90 @@ class MigrateAwsSdkV1GroovyTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipe(new MigrateAwsSdkV1Groovy())
-          .parser(GroovyParser.builder().classpathFromResource(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-sqs"));
+               .parser(GroovyParser.builder().classpathFromResource(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-sqs"));
     }
 
     @DocumentExample
     @Test
     void spockTestOfMigratedAsyncClientCode() {
         rewriteRun(
-          //language=groovy
-          groovy(
-            """
-              import com.amazonaws.services.sqs.AmazonSQSAsync
-              import com.amazonaws.services.sqs.model.GetQueueUrlResult
+               //language=groovy
+               groovy(
+                      """
+                             import com.amazonaws.services.sqs.AmazonSQSAsync
+                             import com.amazonaws.services.sqs.model.GetQueueUrlResult
 
-              class QueueTemplateTest {
-                  def "send test"() {
-                      given:
-                      def amazonSqs = Mock(AmazonSQSAsync) { getQueueUrl(_) >> getDummyQueueUrlResult() }
-                      def counted = Mock(AmazonSQSAsync) { 1 * getQueueUrl(_) >> getDummyQueueUrlResult() }
-                  }
+                             class QueueTemplateTest {
+                                 def "send test"() {
+                                     given:
+                                     def amazonSqs = Mock(AmazonSQSAsync) { getQueueUrl(_) >> getDummyQueueUrlResult() }
+                                     def counted = Mock(AmazonSQSAsync) { 1 * getQueueUrl(_) >> getDummyQueueUrlResult() }
+                                 }
 
-                  def getDummyQueueUrlResult() {
-                      def getQueueUrlResult = new GetQueueUrlResult()
-                      getQueueUrlResult.setQueueUrl("dummyQueue")
-                      return getQueueUrlResult
-                  }
+                                 def getDummyQueueUrlResult() {
+                                     def getQueueUrlResult = new GetQueueUrlResult()
+                                     getQueueUrlResult.setQueueUrl("dummyQueue")
+                                     return getQueueUrlResult
+                                 }
 
-                  def emptyResult() {
-                      return new GetQueueUrlResult()
-                  }
-              }
-              """,
-            """
-              import software.amazon.awssdk.services.sqs.SqsAsyncClient
-              import software.amazon.awssdk.services.sqs.model.GetQueueUrlResponse
+                                 def emptyResult() {
+                                     return new GetQueueUrlResult()
+                                 }
+                             }
+                             """,
+                      """
+                             import software.amazon.awssdk.services.sqs.SqsAsyncClient
+                             import software.amazon.awssdk.services.sqs.model.GetQueueUrlResponse
 
-              import java.util.concurrent.CompletableFuture
+                             import java.util.concurrent.CompletableFuture
 
-              class QueueTemplateTest {
-                  def "send test"() {
-                      given:
-                      def amazonSqs = Mock(SqsAsyncClient) { getQueueUrl(_) >> CompletableFuture.completedFuture(getDummyQueueUrlResult()) }
-                      def counted = Mock(SqsAsyncClient) { 1 * getQueueUrl(_) >> CompletableFuture.completedFuture(getDummyQueueUrlResult()) }
-                  }
+                             class QueueTemplateTest {
+                                 def "send test"() {
+                                     given:
+                                     def amazonSqs = Mock(SqsAsyncClient) { getQueueUrl(_) >> CompletableFuture.completedFuture(getDummyQueueUrlResult()) }
+                                     def counted = Mock(SqsAsyncClient) { 1 * getQueueUrl(_) >> CompletableFuture.completedFuture(getDummyQueueUrlResult()) }
+                                 }
 
-                  def getDummyQueueUrlResult() {
-                      def getQueueUrlResult = GetQueueUrlResponse.builder().queueUrl("dummyQueue").build()
-                      return getQueueUrlResult
-                  }
+                                 def getDummyQueueUrlResult() {
+                                     def getQueueUrlResult = GetQueueUrlResponse.builder().queueUrl("dummyQueue").build()
+                                     return getQueueUrlResult
+                                 }
 
-                  def emptyResult() {
-                      return GetQueueUrlResponse.builder().build()
-                  }
-              }
-              """
-          )
+                                 def emptyResult() {
+                                     return GetQueueUrlResponse.builder().build()
+                                 }
+                             }
+                             """
+               )
         );
     }
 
     @Test
     void syncClientStubsKeepTheirValue() {
         rewriteRun(
-          //language=groovy
-          groovy(
-            """
-              import com.amazonaws.services.sqs.AmazonSQS
+               //language=groovy
+               groovy(
+                      """
+                             import com.amazonaws.services.sqs.AmazonSQS
 
-              class SyncTest {
-                  def "receive"() {
-                      given:
-                      def sqs = Mock(AmazonSQS) { getQueueUrl(_) >> null }
-                  }
-              }
-              """,
-            """
-              import software.amazon.awssdk.services.sqs.SqsClient
+                             class SyncTest {
+                                 def "receive"() {
+                                     given:
+                                     def sqs = Mock(AmazonSQS) { getQueueUrl(_) >> null }
+                                 }
+                             }
+                             """,
+                      """
+                             import software.amazon.awssdk.services.sqs.SqsClient
 
-              class SyncTest {
-                  def "receive"() {
-                      given:
-                      def sqs = Mock(SqsClient) { getQueueUrl(_) >> null }
-                  }
-              }
-              """
-          )
+                             class SyncTest {
+                                 def "receive"() {
+                                     given:
+                                     def sqs = Mock(SqsClient) { getQueueUrl(_) >> null }
+                                 }
+                             }
+                             """
+               )
         );
     }
 }

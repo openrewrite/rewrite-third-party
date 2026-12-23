@@ -43,8 +43,8 @@ import static java.util.Collections.singletonList;
 public class MigrateAwsClientBuilderSubclasses extends ScanningRecipe<MigrateAwsClientBuilderSubclasses.Accumulator> {
 
     @Option(displayName = "Generate helpers",
-            description = AwsMigrationScope.GENERATE_HELPERS,
-            required = false)
+           description = AwsMigrationScope.GENERATE_HELPERS,
+           required = false)
     @Nullable
     Boolean generateHelpers;
 
@@ -55,10 +55,10 @@ public class MigrateAwsClientBuilderSubclasses extends ScanningRecipe<MigrateAws
 
     @Getter
     final String description = "Runs before builder folding. A class that extends v1's `AwsClientBuilder` and only defines " +
-            "constructors and `build()` extends a generated `RecordingAwsClientBuilder` that implements v2's `AwsSyncClientBuilder` " +
-            "and records the endpoint, region and other settings. `getEndpoint()`, `getRegion()` and `getCredentials()` on a v1 " +
-            "builder in the same source set read the recorded values; in tests, also on a service client builder, whose v2 " +
-            "builder is built to read its configuration.";
+           "constructors and `build()` extends a generated `RecordingAwsClientBuilder` that implements v2's `AwsSyncClientBuilder` " +
+           "and records the endpoint, region and other settings. `getEndpoint()`, `getRegion()` and `getCredentials()` on a v1 " +
+           "builder in the same source set read the recorded values; in tests, also on a service client builder, whose v2 " +
+           "builder is built to read its configuration.";
 
     public static class Accumulator implements AwsMigrationScope.Limitable {
         final ProjectShims shims = new ProjectShims();
@@ -119,8 +119,8 @@ public class MigrateAwsClientBuilderSubclasses extends ScanningRecipe<MigrateAws
             return emptyList();
         }
         return acc.shims.generate(RecordingAwsClientBuilderShim.SHIM, RecordingAwsClientBuilderShim::source,
-                JavaParser.fromJavaVersion().classpathFromResources(ctx, "auth-2", "aws-core-2", "http-client-spi-2",
-                        "identity-spi-2", "regions-2", "sdk-core-2", "utils-2"), ctx);
+               JavaParser.fromJavaVersion().classpathFromResources(ctx, "auth-2", "aws-core-2", "http-client-spi-2",
+                      "identity-spi-2", "regions-2", "sdk-core-2", "utils-2"), ctx);
     }
 
     @Override
@@ -135,7 +135,7 @@ public class MigrateAwsClientBuilderSubclasses extends ScanningRecipe<MigrateAws
             public J visitCompilationUnit(J.CompilationUnit cu, ExecutionContext ctx) {
                 test = isTestSource(cu);
                 shim = acc.unsupported.contains(cu.getSourcePath().toString()) ? null :
-                        acc.shims.fqn(cu, RecordingAwsClientBuilderShim.SHIM);
+                       acc.shims.fqn(cu, RecordingAwsClientBuilderShim.SHIM);
                 return shim == null ? cu : super.visitCompilationUnit(cu, ctx);
             }
 
@@ -148,10 +148,10 @@ public class MigrateAwsClientBuilderSubclasses extends ScanningRecipe<MigrateAws
                 String shimFqn = Objects.requireNonNull(shim);
                 JavaType.ShallowClass shimType = JavaType.ShallowClass.build(shimFqn);
                 c = c.withExtends(new J.Identifier(Tree.randomId(), c.getExtends().getPrefix(), Markers.EMPTY, emptyList(),
-                        RecordingAwsClientBuilderShim.SHIM, shimType, null));
+                       RecordingAwsClientBuilderShim.SHIM, shimType, null));
                 c = c.withBody(c.getBody().withStatements(ListUtils.map(c.getBody().getStatements(), s -> {
                     if (!(s instanceof J.MethodDeclaration) || !((J.MethodDeclaration) s).isConstructor() ||
-                        ((J.MethodDeclaration) s).getBody() == null) {
+                           ((J.MethodDeclaration) s).getBody() == null) {
                         return s;
                     }
                     J.MethodDeclaration ctor = (J.MethodDeclaration) s;
@@ -179,7 +179,7 @@ public class MigrateAwsClientBuilderSubclasses extends ScanningRecipe<MigrateAws
                 Expression select = m.getSelect();
                 String shimFqn = Objects.requireNonNull(shim);
                 if (select instanceof J.MethodInvocation && "endpointOf".equals(((J.MethodInvocation) select).getSimpleName()) &&
-                    mt != null && ("getServiceEndpoint".equals(m.getSimpleName()) || "getSigningRegion".equals(m.getSimpleName()))) {
+                       mt != null && ("getServiceEndpoint".equals(m.getSimpleName()) || "getSigningRegion".equals(m.getSimpleName()))) {
                     JavaType.Method retyped = mt.withDeclaringType(JavaType.ShallowClass.build(shimFqn + "$EndpointConfiguration"));
                     return m.withMethodType(retyped).withName(m.getName().withType(retyped));
                 }
@@ -187,25 +187,25 @@ public class MigrateAwsClientBuilderSubclasses extends ScanningRecipe<MigrateAws
                     return m;
                 }
                 String helper = "getEndpoint".equals(m.getSimpleName()) ? "endpointOf" :
-                        "getRegion".equals(m.getSimpleName()) ? "regionOf" : "credentialsOf";
+                       "getRegion".equals(m.getSimpleName()) ? "regionOf" : "credentialsOf";
                 J call = JavaTemplate.builder(RecordingAwsClientBuilderShim.SHIM + "." + helper + "(#{any()})")
-                        .javaParser(JavaParser.fromJavaVersion().dependsOn(ProjectShims.packageLine(packageOf(shimFqn)) +
-                                "public abstract class " + RecordingAwsClientBuilderShim.SHIM + " {\n" +
-                                "    public static Object endpointOf(Object b) { return null; }\n" +
-                                "    public static String regionOf(Object b) { return null; }\n" +
-                                "    public static Object credentialsOf(Object b) { return null; }\n" +
-                                "}"))
-                        .imports(shimFqn)
-                        .build()
-                        .apply(getCursor(), method.getCoordinates().replace(), select);
+                       .javaParser(JavaParser.fromJavaVersion().dependsOn(ProjectShims.packageLine(packageOf(shimFqn)) +
+                              "public abstract class " + RecordingAwsClientBuilderShim.SHIM + " {\n" +
+                              "    public static Object endpointOf(Object b) { return null; }\n" +
+                              "    public static String regionOf(Object b) { return null; }\n" +
+                              "    public static Object credentialsOf(Object b) { return null; }\n" +
+                              "}"))
+                       .imports(shimFqn)
+                       .build()
+                       .apply(getCursor(), method.getCoordinates().replace(), select);
                 maybeAddImport(shimFqn);
                 // Typed as v1's provider, which v2-migration then converts along with the calls made on it
                 JavaType returnType = "endpointOf".equals(helper) ? JavaType.ShallowClass.build(shimFqn + "$EndpointConfiguration") :
-                        "regionOf".equals(helper) ? JavaType.ShallowClass.build("java.lang.String") :
-                                Objects.requireNonNull(mt).getReturnType();
+                       "regionOf".equals(helper) ? JavaType.ShallowClass.build("java.lang.String") :
+                              Objects.requireNonNull(mt).getReturnType();
                 JavaType.Method type = new JavaType.Method(null, Flag.Public.getBitMask() | Flag.Static.getBitMask(),
-                        JavaType.ShallowClass.build(shimFqn), helper, returnType, singletonList("builder"),
-                        singletonList(JavaType.ShallowClass.build("java.lang.Object")), emptyList(), emptyList(), null, null);
+                       JavaType.ShallowClass.build(shimFqn), helper, returnType, singletonList("builder"),
+                       singletonList(JavaType.ShallowClass.build("java.lang.Object")), emptyList(), emptyList(), null, null);
                 J.MethodInvocation invocation = (J.MethodInvocation) call;
                 return invocation.withMethodType(type).withName(invocation.getName().withType(type));
             }

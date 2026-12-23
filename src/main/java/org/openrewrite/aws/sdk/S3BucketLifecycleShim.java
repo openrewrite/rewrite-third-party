@@ -29,13 +29,13 @@ final class S3BucketLifecycleShim {
 
     // name, type, v1 default
     private static final String[][] RULE_FIELDS = {
-            {"Id", "String", "null"},
-            {"Prefix", "String", "null"},
-            {"Filter", "LifecycleRuleFilter", "null"},
-            {"Status", "String", "null"},
-            {"ExpirationInDays", "int", "-1"},
-            {"ExpirationDate", "Date", "null"},
-            {"NoncurrentVersionExpirationInDays", "int", "-1"},
+           {"Id", "String", "null"},
+           {"Prefix", "String", "null"},
+           {"Filter", "LifecycleRuleFilter", "null"},
+           {"Status", "String", "null"},
+           {"ExpirationInDays", "int", "-1"},
+           {"ExpirationDate", "Date", "null"},
+           {"NoncurrentVersionExpirationInDays", "int", "-1"},
     };
 
     static String source(String pkg) {
@@ -48,15 +48,15 @@ final class S3BucketLifecycleShim {
         for (String[] f : RULE_FIELDS) {
             String field = Character.toLowerCase(f[0].charAt(0)) + f[0].substring(1);
             rule.append("        public ").append(f[1]).append(" get").append(f[0]).append("() {\n")
-                    .append("            return ").append(field).append(";\n")
-                    .append("        }\n\n")
-                    .append("        public void set").append(f[0]).append('(').append(f[1]).append(' ').append(field).append(") {\n")
-                    .append("            this.").append(field).append(" = ").append(field).append(";\n")
-                    .append("        }\n\n")
-                    .append("        public Rule with").append(f[0]).append('(').append(f[1]).append(' ').append(field).append(") {\n")
-                    .append("            this.").append(field).append(" = ").append(field).append(";\n")
-                    .append("            return this;\n")
-                    .append("        }\n\n");
+                   .append("            return ").append(field).append(";\n")
+                   .append("        }\n\n")
+                   .append("        public void set").append(f[0]).append('(').append(f[1]).append(' ').append(field).append(") {\n")
+                   .append("            this.").append(field).append(" = ").append(field).append(";\n")
+                   .append("        }\n\n")
+                   .append("        public Rule with").append(f[0]).append('(').append(f[1]).append(' ').append(field).append(") {\n")
+                   .append("            this.").append(field).append(" = ").append(field).append(";\n")
+                   .append("            return this;\n")
+                   .append("        }\n\n");
         }
         return ProjectShims.packageLine(pkg) +
                "import java.util.ArrayList;\n" +

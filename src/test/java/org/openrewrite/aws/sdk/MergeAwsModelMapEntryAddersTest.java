@@ -31,119 +31,119 @@ class MergeAwsModelMapEntryAddersTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.parser(JavaParser.fromJavaVersion()
-          .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-dynamodb"));
+               .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-dynamodb"));
     }
 
     @DocumentExample
     @Test
     void entriesOfEachMapBecomeOneMap() {
         rewriteRun(
-          spec -> spec.recipe(new MergeAwsModelMapEntryAdders()),
-          //language=java
-          java(
-            """
-              import com.amazonaws.services.dynamodbv2.model.AttributeAction;
-              import com.amazonaws.services.dynamodbv2.model.AttributeValue;
-              import com.amazonaws.services.dynamodbv2.model.AttributeValueUpdate;
-              import com.amazonaws.services.dynamodbv2.model.ReturnValue;
-              import com.amazonaws.services.dynamodbv2.model.UpdateItemRequest;
+               spec -> spec.recipe(new MergeAwsModelMapEntryAdders()),
+               //language=java
+               java(
+                      """
+                             import com.amazonaws.services.dynamodbv2.model.AttributeAction;
+                             import com.amazonaws.services.dynamodbv2.model.AttributeValue;
+                             import com.amazonaws.services.dynamodbv2.model.AttributeValueUpdate;
+                             import com.amazonaws.services.dynamodbv2.model.ReturnValue;
+                             import com.amazonaws.services.dynamodbv2.model.UpdateItemRequest;
 
-              class Counter {
-                  UpdateItemRequest next() {
-                      return new UpdateItemRequest()
-                          .withTableName("Counter")
-                          .addKeyEntry("name", new AttributeValue().withS("HashId"))
-                          .addKeyEntry("shard", new AttributeValue().withN("1"))
-                          .addAttributeUpdatesEntry("value", new AttributeValueUpdate()
-                              .withValue(new AttributeValue().withN("1"))
-                              .withAction(AttributeAction.ADD))
-                          .withReturnValues(ReturnValue.UPDATED_NEW);
-                  }
-              }
-              """,
-            """
-              import com.amazonaws.services.dynamodbv2.model.AttributeAction;
-              import com.amazonaws.services.dynamodbv2.model.AttributeValue;
-              import com.amazonaws.services.dynamodbv2.model.AttributeValueUpdate;
-              import com.amazonaws.services.dynamodbv2.model.ReturnValue;
-              import com.amazonaws.services.dynamodbv2.model.UpdateItemRequest;
+                             class Counter {
+                                 UpdateItemRequest next() {
+                                     return new UpdateItemRequest()
+                                         .withTableName("Counter")
+                                         .addKeyEntry("name", new AttributeValue().withS("HashId"))
+                                         .addKeyEntry("shard", new AttributeValue().withN("1"))
+                                         .addAttributeUpdatesEntry("value", new AttributeValueUpdate()
+                                             .withValue(new AttributeValue().withN("1"))
+                                             .withAction(AttributeAction.ADD))
+                                         .withReturnValues(ReturnValue.UPDATED_NEW);
+                                 }
+                             }
+                             """,
+                      """
+                             import com.amazonaws.services.dynamodbv2.model.AttributeAction;
+                             import com.amazonaws.services.dynamodbv2.model.AttributeValue;
+                             import com.amazonaws.services.dynamodbv2.model.AttributeValueUpdate;
+                             import com.amazonaws.services.dynamodbv2.model.ReturnValue;
+                             import com.amazonaws.services.dynamodbv2.model.UpdateItemRequest;
 
-              import java.util.Map;
+                             import java.util.Map;
 
-              class Counter {
-                  UpdateItemRequest next() {
-                      return new UpdateItemRequest()
-                          .withTableName("Counter")
-                          .withKey(Map.of("name", new AttributeValue().withS("HashId"), "shard", new AttributeValue().withN("1")))
-                          .withAttributeUpdates(Map.of("value", new AttributeValueUpdate()
-                              .withValue(new AttributeValue().withN("1"))
-                              .withAction(AttributeAction.ADD)))
-                          .withReturnValues(ReturnValue.UPDATED_NEW);
-                  }
-              }
-              """
-          )
+                             class Counter {
+                                 UpdateItemRequest next() {
+                                     return new UpdateItemRequest()
+                                         .withTableName("Counter")
+                                         .withKey(Map.of("name", new AttributeValue().withS("HashId"), "shard", new AttributeValue().withN("1")))
+                                         .withAttributeUpdates(Map.of("value", new AttributeValueUpdate()
+                                             .withValue(new AttributeValue().withN("1"))
+                                             .withAction(AttributeAction.ADD)))
+                                         .withReturnValues(ReturnValue.UPDATED_NEW);
+                                 }
+                             }
+                             """
+               )
         );
     }
 
     @Test
     void chainThatAlsoSetsTheMapIsLeftAlone() {
         rewriteRun(
-          spec -> spec.recipe(new MergeAwsModelMapEntryAdders()),
-          //language=java
-          java(
-            """
-              import com.amazonaws.services.dynamodbv2.model.AttributeValue;
-              import com.amazonaws.services.dynamodbv2.model.GetItemRequest;
+               spec -> spec.recipe(new MergeAwsModelMapEntryAdders()),
+               //language=java
+               java(
+                      """
+                             import com.amazonaws.services.dynamodbv2.model.AttributeValue;
+                             import com.amazonaws.services.dynamodbv2.model.GetItemRequest;
 
-              import java.util.Map;
+                             import java.util.Map;
 
-              class Lookup {
-                  GetItemRequest get(Map<String, AttributeValue> key) {
-                      return new GetItemRequest().withKey(key).addKeyEntry("sort", new AttributeValue().withS("a"));
-                  }
-              }
-              """
-          )
+                             class Lookup {
+                                 GetItemRequest get(Map<String, AttributeValue> key) {
+                                     return new GetItemRequest().withKey(key).addKeyEntry("sort", new AttributeValue().withS("a"));
+                                 }
+                             }
+                             """
+               )
         );
     }
 
     @Test
     void migratesToTheV2Builder() {
         rewriteRun(
-          spec -> spec.recipe(AwsTestRecipes.fromResources("org.openrewrite.aws.sdk.MigrateAwsSdkV1ToV2Steps"))
-            .recipeQualityValidation(RecipeQualityValidation.builder().types(TypeValidation.none()).build()),
-          //language=java
-          java(
-            """
-              import com.amazonaws.services.dynamodbv2.model.AttributeValue;
-              import com.amazonaws.services.dynamodbv2.model.GetItemRequest;
+               spec -> spec.recipe(AwsTestRecipes.fromResources("org.openrewrite.aws.sdk.MigrateAwsSdkV1ToV2Steps"))
+                      .recipeQualityValidation(RecipeQualityValidation.builder().types(TypeValidation.none()).build()),
+               //language=java
+               java(
+                      """
+                             import com.amazonaws.services.dynamodbv2.model.AttributeValue;
+                             import com.amazonaws.services.dynamodbv2.model.GetItemRequest;
 
-              class Lookup {
-                  GetItemRequest get() {
-                      return new GetItemRequest()
-                          .withTableName("Orders")
-                          .addKeyEntry("id", new AttributeValue().withS("1"));
-                  }
-              }
-              """,
-            """
-              import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
-              import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
+                             class Lookup {
+                                 GetItemRequest get() {
+                                     return new GetItemRequest()
+                                         .withTableName("Orders")
+                                         .addKeyEntry("id", new AttributeValue().withS("1"));
+                                 }
+                             }
+                             """,
+                      """
+                             import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+                             import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 
-              import java.util.Map;
+                             import java.util.Map;
 
-              class Lookup {
-                  GetItemRequest get() {
-                      return GetItemRequest.builder()
-                              .tableName("Orders")
-                              .key(Map.of("id",  AttributeValue.builder().s("1")
-                                      .build()))
-                              .build();
-                  }
-              }
-              """
-          )
+                             class Lookup {
+                                 GetItemRequest get() {
+                                     return GetItemRequest.builder()
+                                             .tableName("Orders")
+                                             .key(Map.of("id",  AttributeValue.builder().s("1")
+                                                     .build()))
+                                             .build();
+                                 }
+                             }
+                             """
+               )
         );
     }
 }

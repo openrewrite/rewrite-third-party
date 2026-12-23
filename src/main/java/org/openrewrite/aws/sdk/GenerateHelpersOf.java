@@ -94,7 +94,7 @@ public class GenerateHelpersOf<T> extends ScanningRecipe<GenerateHelpersOf.Accum
 
     @Override
     public Collection<? extends SourceFile> generate(Accumulator<T> acc, Collection<SourceFile> generatedInThisCycle,
-                                                     ExecutionContext ctx) {
+           ExecutionContext ctx) {
         return delegate.generate(acc.delegate, generatedInThisCycle, ctx);
     }
 }

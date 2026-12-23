@@ -40,8 +40,8 @@ import static java.util.Collections.emptyList;
 public class MigrateS3BucketLifecycleConfiguration extends ScanningRecipe<MigrateS3BucketLifecycleConfiguration.Accumulator> {
 
     @Option(displayName = "Generate helpers",
-            description = AwsMigrationScope.GENERATE_HELPERS,
-            required = false)
+           description = AwsMigrationScope.GENERATE_HELPERS,
+           required = false)
     @Nullable
     Boolean generateHelpers;
 
@@ -51,7 +51,7 @@ public class MigrateS3BucketLifecycleConfiguration extends ScanningRecipe<Migrat
     private static final String V1_S3 = "com.amazonaws.services.s3.AmazonS3";
 
     private static final Pattern SUPPORTED_RULE = Pattern.compile("(get|set|with)(Id|Prefix|Filter|Status|ExpirationInDays|" +
-            "ExpirationDate|NoncurrentVersionExpirationInDays|ExpiredObjectDeleteMarker)|isExpiredObjectDeleteMarker|equals|hashCode|toString");
+           "ExpirationDate|NoncurrentVersionExpirationInDays|ExpiredObjectDeleteMarker)|isExpiredObjectDeleteMarker|equals|hashCode|toString");
     private static final Pattern SUPPORTED_CONFIGURATION = Pattern.compile("(get|set|with)Rules|equals|hashCode|toString");
 
     @Getter
@@ -59,10 +59,10 @@ public class MigrateS3BucketLifecycleConfiguration extends ScanningRecipe<Migrat
 
     @Getter
     final String description = "Runs before `software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2`. A v1 " +
-            "`BucketLifecycleConfiguration` and its `Rule`s become a generated mutable `BucketLifecycleConfiguration` with v1's " +
-            "accessors; `getBucketLifecycleConfiguration` and `setBucketLifecycleConfiguration` go through its `get` and `set`, which " +
-            "convert to and from v2's `LifecycleRule`s, and a prefix `LifecycleFilter` becomes a v2 `LifecycleRuleFilter`. Projects " +
-            "using rule settings it does not carry, such as transitions, are left to v2-migration.";
+           "`BucketLifecycleConfiguration` and its `Rule`s become a generated mutable `BucketLifecycleConfiguration` with v1's " +
+           "accessors; `getBucketLifecycleConfiguration` and `setBucketLifecycleConfiguration` go through its `get` and `set`, which " +
+           "convert to and from v2's `LifecycleRule`s, and a prefix `LifecycleFilter` becomes a v2 `LifecycleRuleFilter`. Projects " +
+           "using rule settings it does not carry, such as transitions, are left to v2-migration.";
 
     public static class Accumulator extends ShimRoots {
         final Set<String> unsupportedProjects = ConcurrentHashMap.newKeySet();
@@ -82,7 +82,7 @@ public class MigrateS3BucketLifecycleConfiguration extends ScanningRecipe<Migrat
                     acc.shims.recordExisting((SourceFile) tree);
                 }
                 if (!(tree instanceof J.CompilationUnit) || !((J.CompilationUnit) tree).getSourcePath().toString().endsWith(".java") ||
-                    new UsesType<>(V1_CONFIGURATION, true).visit(tree, ctx) == tree) {
+                       new UsesType<>(V1_CONFIGURATION, true).visit(tree, ctx) == tree) {
                     return tree;
                 }
                 J.CompilationUnit cu = (J.CompilationUnit) tree;
@@ -93,8 +93,8 @@ public class MigrateS3BucketLifecycleConfiguration extends ScanningRecipe<Migrat
                         JavaType.Method mt = method.getMethodType();
                         if (mt != null) {
                             if (TypeUtils.isOfClassType(mt.getDeclaringType(), V1_RULE) && !SUPPORTED_RULE.matcher(method.getSimpleName()).matches() ||
-                                TypeUtils.isOfClassType(mt.getDeclaringType(), V1_CONFIGURATION) && !SUPPORTED_CONFIGURATION.matcher(method.getSimpleName()).matches() ||
-                                mt.getDeclaringType().getFullyQualifiedName().startsWith(V1_LIFECYCLE)) {
+                                   TypeUtils.isOfClassType(mt.getDeclaringType(), V1_CONFIGURATION) && !SUPPORTED_CONFIGURATION.matcher(method.getSimpleName()).matches() ||
+                                   mt.getDeclaringType().getFullyQualifiedName().startsWith(V1_LIFECYCLE)) {
                                 acc.unsupportedProjects.add(project);
                             }
                             if (!mt.getDeclaringType().getFullyQualifiedName().startsWith("com.amazonaws.") && signatureHasConfiguration(mt)) {
@@ -110,7 +110,7 @@ public class MigrateS3BucketLifecycleConfiguration extends ScanningRecipe<Migrat
                             acc.unsupportedProjects.add(project);
                         }
                         if (TypeUtils.isOfClassType(newClass.getType(), V1_LIFECYCLE + "LifecyclePrefixPredicate") &&
-                            !(getCursor().getParentTreeCursor().getValue() instanceof J.NewClass)) {
+                               !(getCursor().getParentTreeCursor().getValue() instanceof J.NewClass)) {
                             acc.unsupportedProjects.add(project);
                         }
                         return super.visitNewClass(newClass, ctx);
@@ -158,10 +158,10 @@ public class MigrateS3BucketLifecycleConfiguration extends ScanningRecipe<Migrat
                     maybeRemoveImport(V1_LIFECYCLE + "LifecyclePrefixPredicate");
                     maybeAddImport("software.amazon.awssdk.services.s3.model.LifecycleRuleFilter");
                     return JavaTemplate.builder("LifecycleRuleFilter.builder().prefix(#{any(String)}).build()")
-                            .javaParser(MigrateS3Residuals.v2Parser(ctx))
-                            .imports("software.amazon.awssdk.services.s3.model.LifecycleRuleFilter")
-                            .build()
-                            .apply(getCursor(), newClass.getCoordinates().replace(), predicate.getArguments().get(0));
+                           .javaParser(MigrateS3Residuals.v2Parser(ctx))
+                           .imports("software.amazon.awssdk.services.s3.model.LifecycleRuleFilter")
+                           .build()
+                           .apply(getCursor(), newClass.getCoordinates().replace(), predicate.getArguments().get(0));
                 }
                 return j;
             }
@@ -176,37 +176,37 @@ public class MigrateS3BucketLifecycleConfiguration extends ScanningRecipe<Migrat
                 JavaType.Method mt = m.getMethodType();
                 Expression select = m.getSelect();
                 if (mt == null || select == null || !TypeUtils.isAssignableTo(V1_S3, mt.getDeclaringType()) ||
-                    V2MigrationScope.isMockitoStubbedOrVerified(getCursor())) {
+                       V2MigrationScope.isMockitoStubbedOrVerified(getCursor())) {
                     return m;
                 }
                 if ("getBucketLifecycleConfiguration".equals(m.getSimpleName()) && m.getArguments().size() == 1 &&
-                    TypeUtils.isString(mt.getParameterTypes().get(0))) {
+                       TypeUtils.isString(mt.getParameterTypes().get(0))) {
                     return helper("get", mt.getReturnType(), Arrays.asList(select, m.getArguments().get(0)),
-                            Arrays.asList(select.getType(), mt.getParameterTypes().get(0)), m.getPrefix());
+                           Arrays.asList(select.getType(), mt.getParameterTypes().get(0)), m.getPrefix());
                 }
                 if ("setBucketLifecycleConfiguration".equals(m.getSimpleName()) && m.getArguments().size() == 2) {
                     return helper("set", JavaType.Primitive.Void, Arrays.asList(select, m.getArguments().get(0), m.getArguments().get(1)),
-                            Arrays.asList(select.getType(), mt.getParameterTypes().get(0), mt.getParameterTypes().get(1)), m.getPrefix());
+                           Arrays.asList(select.getType(), mt.getParameterTypes().get(0), mt.getParameterTypes().get(1)), m.getPrefix());
                 }
                 return m;
             }
 
             private J.MethodInvocation helper(String name, @Nullable JavaType returnType, List<Expression> args,
-                                              List<@Nullable JavaType> paramTypes, Space prefix) {
+                   List<@Nullable JavaType> paramTypes, Space prefix) {
                 String shimFqn = Objects.requireNonNull(shim);
                 StringJoiner placeholders = new StringJoiner(", ");
                 for (int i = 0; i < args.size(); i++) {
                     placeholders.add("#{any()}");
                 }
                 J call = JavaTemplate.builder(S3BucketLifecycleShim.SHIM + "." + name + "(" + placeholders + ")")
-                        .javaParser(JavaParser.fromJavaVersion().dependsOn(ProjectShims.packageLine(packageOf(shimFqn)) +
-                                "public class " + S3BucketLifecycleShim.SHIM + " {\n" +
-                                "    public static <T> T get(Object... args) { return null; }\n" +
-                                "    public static void set(Object... args) { }\n" +
-                                "}"))
-                        .imports(shimFqn)
-                        .build()
-                        .apply(getCursor(), ((Expression) getCursor().getValue()).getCoordinates().replace(), args.toArray());
+                       .javaParser(JavaParser.fromJavaVersion().dependsOn(ProjectShims.packageLine(packageOf(shimFqn)) +
+                              "public class " + S3BucketLifecycleShim.SHIM + " {\n" +
+                              "    public static <T> T get(Object... args) { return null; }\n" +
+                              "    public static void set(Object... args) { }\n" +
+                              "}"))
+                       .imports(shimFqn)
+                       .build()
+                       .apply(getCursor(), ((Expression) getCursor().getValue()).getCoordinates().replace(), args.toArray());
                 maybeAddImport(shimFqn, false);
                 // The template cannot attribute v1 types, so the call keeps them for v2-migration to retype
                 List<String> names = new ArrayList<>();
@@ -217,7 +217,7 @@ public class MigrateS3BucketLifecycleConfiguration extends ScanningRecipe<Migrat
                     types.add(t == null ? JavaType.Unknown.getInstance() : t);
                 }
                 JavaType.Method type = new JavaType.Method(null, Flag.Public.getBitMask() | Flag.Static.getBitMask(),
-                        JavaType.ShallowClass.build(shimFqn), name, returnType, names, types, emptyList(), emptyList(), null, null);
+                       JavaType.ShallowClass.build(shimFqn), name, returnType, names, types, emptyList(), emptyList(), null, null);
                 J.MethodInvocation invocation = (J.MethodInvocation) call;
                 return invocation.withMethodType(type).withName(invocation.getName().withType(type)).withPrefix(prefix);
             }

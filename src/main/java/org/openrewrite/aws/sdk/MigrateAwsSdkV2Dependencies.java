@@ -72,17 +72,17 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
      * through service loading), so not referencing their types does not make them unused.
      */
     private static final Set<String> RUNTIME_ONLY = new HashSet<>(Arrays.asList(
-            "sts", "sso", "ssooidc", "apache-client", "netty-nio-client", "url-connection-client", "aws-crt-client"));
+           "sts", "sso", "ssooidc", "apache-client", "netty-nio-client", "url-connection-client", "aws-crt-client"));
 
     @Getter
     final String displayName = "Complete the AWS SDK v2 dependency migration";
 
     @Getter
     final String description = "Runs after `software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2`. Adds the v2 artifacts each module's " +
-            "AWS SDK v1 code needs (also where v1 only arrived transitively), versionless under one `software.amazon.awssdk:bom`; " +
-            "replaces the `com.amazonaws:aws-java-sdk` bundle and any remaining `aws-java-sdk-*` artifact; strips pinned v2 versions; " +
-            "removes converted artifacts the module does not use; keeps non-AWS libraries the module used through SDK v1; and " +
-            "deletes `logging.level.com.amazonaws.*` keys, whose v1 loggers no longer exist.";
+           "AWS SDK v1 code needs (also where v1 only arrived transitively), versionless under one `software.amazon.awssdk:bom`; " +
+           "replaces the `com.amazonaws:aws-java-sdk` bundle and any remaining `aws-java-sdk-*` artifact; strips pinned v2 versions; " +
+           "removes converted artifacts the module does not use; keeps non-AWS libraries the module used through SDK v1; and " +
+           "deletes `logging.level.com.amazonaws.*` keys, whose v1 loggers no longer exist.";
 
     @Getter
     transient AwsSdkV2DependencyChanges changes = new AwsSdkV2DependencyChanges(this);
@@ -94,9 +94,9 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
     private static final String APACHE5_CLIENT_MIN_HTTPCLIENT5 = "5.4";
 
     private static final String[][] APACHE5_CLIENT_STACK = {
-            {HTTPCLIENT5_GROUP, "httpclient5"},
-            {HTTPCORE5_GROUP, "httpcore5"},
-            {HTTPCORE5_GROUP, "httpcore5-h2"}
+           {HTTPCLIENT5_GROUP, "httpclient5"},
+           {HTTPCORE5_GROUP, "httpcore5"},
+           {HTTPCORE5_GROUP, "httpcore5-h2"}
     };
 
     @Getter
@@ -130,7 +130,7 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
                             String artifact = declaredTypes.contains(fqn) ? null : v2ArtifactForV1Type(fqn);
                             if (artifact != null) {
                                 r.computeIfAbsent(e.getKey(), k -> new HashMap<>())
-                                        .computeIfAbsent(byTest.getKey(), k -> new HashSet<>()).add(artifact);
+                                       .computeIfAbsent(byTest.getKey(), k -> new HashSet<>()).add(artifact);
                             }
                         }
                     }
@@ -237,8 +237,8 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
 
     private static void require(Accumulator acc, Path source, boolean test, String v1Type) {
         acc.v1TypesBySource.computeIfAbsent(source, k -> new ConcurrentHashMap<>())
-                .computeIfAbsent(test, k -> ConcurrentHashMap.newKeySet())
-                .add(v1Type);
+               .computeIfAbsent(test, k -> ConcurrentHashMap.newKeySet())
+               .add(v1Type);
     }
 
     private static void scanPom(Xml.Document pom, Accumulator acc, ExecutionContext ctx) {
@@ -373,7 +373,7 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
      */
     private static boolean isUnusedConversion(String v2Artifact, Path module, Accumulator acc) {
         if (RUNTIME_ONLY.contains(v2Artifact) || BOM_ARTIFACT_ID.equals(v2Artifact) ||
-            acc.originalV2Artifacts.getOrDefault(module, emptySet()).contains(v2Artifact)) {
+               acc.originalV2Artifacts.getOrDefault(module, emptySet()).contains(v2Artifact)) {
             return false;
         }
         boolean converted = false;
@@ -427,7 +427,7 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
                 boolean managed = isManagedEntry(getCursor());
                 if (isV1SdkArtifact(g, a)) {
                     changes.insertRow(ctx, new AwsSdkV2DependencyChanges.Row(path, "removed", g + ":" + a,
-                            "AWS SDK v1 artifact; the module's code was migrated to v2"));
+                           "AWS SDK v1 artifact; the module's code was migrated to v2"));
                     return null;
                 }
                 if (!GROUP_ID.equals(g) || a == null) {
@@ -438,19 +438,19 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
                 }
                 if (!managed && isUnusedConversion(a, module, acc)) {
                     changes.insertRow(ctx, new AwsSdkV2DependencyChanges.Row(path, "removed-unused", g + ":" + a,
-                            "Converted from a v1 artifact, but no code in the module uses this service"));
+                           "Converted from a v1 artifact, but no code in the module uses this service"));
                     return null;
                 }
                 if (managed) {
                     // The BOM manages every v2 artifact, so a pinned managed entry would only fork the version.
                     changes.insertRow(ctx, new AwsSdkV2DependencyChanges.Row(path, "removed", g + ":" + a + " (managed)",
-                            "Managed by " + GROUP_ID + ":" + BOM_ARTIFACT_ID));
+                           "Managed by " + GROUP_ID + ":" + BOM_ARTIFACT_ID));
                     return null;
                 }
                 Optional<Xml.Tag> v = t.getChild("version");
                 if (v.isPresent()) {
                     changes.insertRow(ctx, new AwsSdkV2DependencyChanges.Row(path, "version-removed", g + ":" + a,
-                            "Managed by " + GROUP_ID + ":" + BOM_ARTIFACT_ID + ":" + version));
+                           "Managed by " + GROUP_ID + ":" + BOM_ARTIFACT_ID + ":" + version));
                     return t.withContent(ListUtils.filter(t.getContent(), c -> c != v.get()));
                 }
                 return t;
@@ -461,7 +461,7 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
         if (usesV2 && !mavenManagesBom(doc) && !acc.managesAwsBom.contains(module) && !mavenAncestorManagesBom(module, acc)) {
             doc = addMavenBom(doc, version, ctx);
             changes.insertRow(ctx, new AwsSdkV2DependencyChanges.Row(path, "bom-added",
-                    GROUP_ID + ":" + BOM_ARTIFACT_ID + ":" + version, "Manages every v2 artifact at one version"));
+                   GROUP_ID + ":" + BOM_ARTIFACT_ID + ":" + version, "Manages every v2 artifact at one version"));
         }
         if (usesV2) {
             doc = alignApache5ClientStack(doc, mrr, version, path, ctx);
@@ -475,7 +475,7 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
             doc = BuildFiles.addMavenDependency(doc, GROUP_ID, artifact, null, e.getValue() ? "test" : null, ctx);
             if (doc != before) {
                 changes.insertRow(ctx, new AwsSdkV2DependencyChanges.Row(path, "added", GROUP_ID + ":" + artifact,
-                        "The module's code used the v1 counterpart"));
+                       "The module's code used the v1 counterpart"));
             }
         }
         if (doc != pom) {
@@ -490,7 +490,7 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
      */
     private static Xml.Tag withoutStaleV1Warnings(Xml.Tag tag) {
         return tag.withMarkers(tag.getMarkers().withMarkers(ListUtils.filter(tag.getMarkers().getMarkers(),
-                m -> !(m instanceof Markup && ((Markup) m).getMessage().contains(V1_GROUP_ID + ":aws-java-sdk")))));
+               m -> !(m instanceof Markup && ((Markup) m).getMessage().contains(V1_GROUP_ID + ":aws-java-sdk")))));
     }
 
     private static boolean isDependencyListEntry(Cursor cursor) {
@@ -530,7 +530,7 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
         if (deps != null) {
             for (Xml.Tag d : deps.getChildren("dependency")) {
                 if (GROUP_ID.equals(d.getChildValue("groupId").orElse(null)) &&
-                    BOM_ARTIFACT_ID.equals(d.getChildValue("artifactId").orElse(null))) {
+                       BOM_ARTIFACT_ID.equals(d.getChildValue("artifactId").orElse(null))) {
                     return true;
                 }
             }
@@ -545,7 +545,7 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
      * managed versions are left alone, as a pin in the module would outlive later upgrades of the parent.
      */
     private Xml.Document alignApache5ClientStack(Xml.Document doc, MavenResolutionResult mrr, String version, String path,
-                                                 ExecutionContext ctx) {
+           ExecutionContext ctx) {
         ResolvedPom resolved = mrr.getPom();
         String managedClient = resolved.getManagedVersion(HTTPCLIENT5_GROUP, "httpclient5", null, null);
         if (managedClient == null || !isOlder(managedClient, APACHE5_CLIENT_MIN_HTTPCLIENT5)) {
@@ -554,9 +554,9 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
         ResolvedPom apache5;
         try {
             MavenPomDownloader downloader = new MavenPomDownloader(mrr.getProjectPoms(), ctx,
-                    MavenExecutionContextView.view(ctx).effectiveSettings(mrr), mrr.getActiveProfiles());
+                   MavenExecutionContextView.view(ctx).effectiveSettings(mrr), mrr.getActiveProfiles());
             apache5 = downloader.download(new GroupArtifactVersion(GROUP_ID, "apache5-client", version), null,
-                    mrr.getPom(), mrr.getPom().getRepositories()).resolve(emptyList(), downloader, ctx);
+                   mrr.getPom(), mrr.getPom().getRepositories()).resolve(emptyList(), downloader, ctx);
         } catch (MavenDownloadingException e) {
             return doc;
         }
@@ -568,11 +568,11 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
             }
             Xml.Document before = doc;
             doc = (Xml.Document) new AddManagedDependencyVisitor(ga[0], ga[1], needed, null, null, null, null)
-                    .visitNonNull(doc, ctx);
+                   .visitNonNull(doc, ctx);
             if (doc != before) {
                 changes.insertRow(ctx, new AwsSdkV2DependencyChanges.Row(path, "managed-version-raised",
-                        ga[0] + ":" + ga[1] + ":" + managed + " -> " + needed,
-                        "AWS SDK v2's apache5-client needs it; the version managed for the module was older"));
+                       ga[0] + ":" + ga[1] + ":" + managed + " -> " + needed,
+                       "AWS SDK v2's apache5-client needs it; the version managed for the module was older"));
             }
         }
         return doc;
@@ -581,8 +581,8 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
     private static @Nullable String apache5ClientVersion(ResolvedPom apache5, String[] ga) {
         // AWS doesn't manage httpcore5-h2, which has to match httpcore5
         return "httpcore5-h2".equals(ga[1]) ?
-                apache5.getManagedVersion(HTTPCORE5_GROUP, "httpcore5", null, null) :
-                apache5.getManagedVersion(ga[0], ga[1], null, null);
+               apache5.getManagedVersion(HTTPCORE5_GROUP, "httpcore5", null, null) :
+               apache5.getManagedVersion(ga[0], ga[1], null, null);
     }
 
     /**
@@ -607,7 +607,7 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
             List<MavenRepository> repositories = gp.getMavenRepositories();
             MavenPomDownloader downloader = new MavenPomDownloader(ctx);
             apache5 = downloader.download(new GroupArtifactVersion(GROUP_ID, "apache5-client", version), null, null,
-                    repositories).resolve(emptyList(), downloader, repositories, ctx);
+                   repositories).resolve(emptyList(), downloader, repositories, ctx);
         } catch (MavenDownloadingException e) {
             return g;
         }
@@ -647,13 +647,13 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
                 added.add(e.getKey());
             }
             changes.insertRow(ctx, new AwsSdkV2DependencyChanges.Row(path, "managed-version-raised",
-                    raisedByProperty.get(e.getKey()) + " (" + e.getKey() + ")",
-                    "AWS SDK v2's apache5-client needs it; the version the Spring BOM manages was older"));
+                   raisedByProperty.get(e.getKey()) + " (" + e.getKey() + ")",
+                   "AWS SDK v2's apache5-client needs it; the version the Spring BOM manages was older"));
         }
         // Each declaration lands right after the plugins block, so they are added last first
         for (int i = added.size() - 1; i >= 0; i--) {
             g = SpringBomProperty.addDeclaration(new Cursor(new Cursor(null, Cursor.ROOT_VALUE), g), added.get(i),
-                    neededByProperty.get(added.get(i)));
+                   neededByProperty.get(added.get(i)));
         }
         return added.isEmpty() ? g : asOneBlock(g, added);
     }
@@ -696,13 +696,13 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
             return bom;
         }
         changes.insertRow(ctx, new AwsSdkV2DependencyChanges.Row(path, "bom-aligned",
-                GROUP_ID + ":" + BOM_ARTIFACT_ID + ":" + current + " -> " + version(), "One v2 version for every AWS step"));
+               GROUP_ID + ":" + BOM_ARTIFACT_ID + ":" + current + " -> " + version(), "One v2 version for every AWS step"));
         return bom.withChildValue("version", version());
     }
 
     private static Xml.Document addMavenBom(Xml.Document pom, String version, ExecutionContext ctx) {
         return (Xml.Document) new AddManagedDependencyVisitor(GROUP_ID, BOM_ARTIFACT_ID, version,
-                "import", "pom", null, null).visitNonNull(pom, ctx);
+               "import", "pom", null, null).visitNonNull(pom, ctx);
     }
 
     static boolean isOlder(String current, String target) {
@@ -746,7 +746,7 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
             g = (JavaSourceFile) new RemoveDependency(V1_GROUP_ID, v1, null).getVisitor().visitNonNull(g, ctx);
             if (g != before) {
                 changes.insertRow(ctx, new AwsSdkV2DependencyChanges.Row(path, "removed", V1_GROUP_ID + ":" + v1,
-                        "AWS SDK v1 artifact; the module's code was migrated to v2"));
+                       "AWS SDK v1 artifact; the module's code was migrated to v2"));
             }
         }
         for (String v2 : declaredV2) {
@@ -757,7 +757,7 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
             g = (JavaSourceFile) new RemoveDependency(GROUP_ID, v2, null).getVisitor().visitNonNull(g, ctx);
             if (g != before) {
                 changes.insertRow(ctx, new AwsSdkV2DependencyChanges.Row(path, "removed-unused", GROUP_ID + ":" + v2,
-                        "Converted from a v1 artifact, but no code in the module uses this service"));
+                       "Converted from a v1 artifact, but no code in the module uses this service"));
             }
         }
 
@@ -767,11 +767,11 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
         if (usesV2 && !bomInEffect && gp.getConfiguration("implementation") != null) {
             JavaSourceFile before = g;
             g = (JavaSourceFile) new AddDependencyVisitor(GROUP_ID, BOM_ARTIFACT_ID, version, null, "implementation",
-                    null, null, null, BuildFiles::isTopLevelDependencies, AddDependencyVisitor.DependencyModifier.PLATFORM).visitNonNull(g, ctx);
+                   null, null, null, BuildFiles::isTopLevelDependencies, AddDependencyVisitor.DependencyModifier.PLATFORM).visitNonNull(g, ctx);
             if (g != before) {
                 bomInEffect = true;
                 changes.insertRow(ctx, new AwsSdkV2DependencyChanges.Row(path, "bom-added",
-                        GROUP_ID + ":" + BOM_ARTIFACT_ID + ":" + version, "Manages every v2 artifact at one version"));
+                       GROUP_ID + ":" + BOM_ARTIFACT_ID + ":" + version, "Manages every v2 artifact at one version"));
             }
         }
 
@@ -784,13 +784,13 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
                 if (BOM_ARTIFACT_ID.equals(dep.getDeclaredArtifactId())) {
                     if (!declared.startsWith("$") && isOlder(declared, version)) {
                         changes.insertRow(c, new AwsSdkV2DependencyChanges.Row(path, "bom-aligned",
-                                GROUP_ID + ":" + BOM_ARTIFACT_ID + ":" + declared + " -> " + version, "One v2 version for every AWS step"));
+                               GROUP_ID + ":" + BOM_ARTIFACT_ID + ":" + declared + " -> " + version, "One v2 version for every AWS step"));
                         return dep.withDeclaredVersion(version).getTree();
                     }
                     return dep.getTree();
                 }
                 changes.insertRow(c, new AwsSdkV2DependencyChanges.Row(path, "version-removed",
-                        GROUP_ID + ":" + dep.getDeclaredArtifactId(), "Managed by " + GROUP_ID + ":" + BOM_ARTIFACT_ID));
+                       GROUP_ID + ":" + dep.getDeclaredArtifactId(), "Managed by " + GROUP_ID + ":" + BOM_ARTIFACT_ID));
                 return dep.removeVersion().getTree();
             }).visitNonNull(g, ctx);
         }
@@ -807,10 +807,10 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
             }
             JavaSourceFile before = g;
             g = (JavaSourceFile) new AddDependencyVisitor(GROUP_ID, artifact, bomInEffect ? null : version, null, configuration,
-                    null, null, null, BuildFiles::isTopLevelDependencies, null).visitNonNull(g, ctx);
+                   null, null, null, BuildFiles::isTopLevelDependencies, null).visitNonNull(g, ctx);
             if (g != before) {
                 changes.insertRow(ctx, new AwsSdkV2DependencyChanges.Row(path, "added", GROUP_ID + ":" + artifact,
-                        "The module's code used the v1 counterpart"));
+                       "The module's code used the v1 counterpart"));
             }
         }
         if (usesV2) {
@@ -881,7 +881,7 @@ public class MigrateAwsSdkV2Dependencies extends ScanningRecipe<MigrateAwsSdkV2D
 
     private void reportLoggingKey(String path, String key, ExecutionContext ctx) {
         changes.insertRow(ctx, new AwsSdkV2DependencyChanges.Row(path, "logging-key-removed", key,
-                "Configures AWS SDK v1 loggers, which no longer exist; v2 logs under `software.amazon.awssdk` with different " +
-                "logger names, so no equivalent key is added"));
+               "Configures AWS SDK v1 loggers, which no longer exist; v2 logs under `software.amazon.awssdk` with different " +
+                      "logger names, so no equivalent key is added"));
     }
 }
