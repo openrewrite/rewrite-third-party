@@ -122,12 +122,12 @@ public class CheckParserClasspath {
     private static SortedSet<String> artifacts(byte[] typeTable) throws IOException {
         SortedSet<String> artifacts = new TreeSet<>();
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-                new GZIPInputStream(new ByteArrayInputStream(typeTable)), UTF_8))) {
+                    new GZIPInputStream(new ByteArrayInputStream(typeTable)), UTF_8))) {
             reader.lines()
-                    .skip(1)
-                    .map(line -> line.split("\t", 4))
-                    .filter(columns -> columns.length > 2)
-                    .forEach(columns -> artifacts.add(columns[1] + "-" + columns[2]));
+                   .skip(1)
+                   .map(line -> line.split("\t", 4))
+                   .filter(columns -> columns.length > 2)
+                   .forEach(columns -> artifacts.add(columns[1] + "-" + columns[2]));
         }
         return artifacts;
     }
@@ -176,12 +176,12 @@ public class CheckParserClasspath {
             }
         });
         System.out.printf("type table: %d artifacts; requested and present: %s%n",
-                available.size(), present.isEmpty() ? "none" : String.join(", ", present));
+               available.size(), present.isEmpty() ? "none" : String.join(", ", present));
         if (!presentAtRuntime.isEmpty()) {
             System.out.println("only in a runtime dependency's type table: " + String.join(", ", presentAtRuntime));
         }
         missing.forEach((name, classes) -> System.out.printf("MISSING %s (%d classes), e.g. %s%n",
-                name, classes.size(), classes.first()));
+               name, classes.size(), classes.first()));
         return missing.isEmpty();
     }
 

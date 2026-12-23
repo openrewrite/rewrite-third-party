@@ -33,66 +33,66 @@ class CompleteAwsServiceExceptionConstructorsTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipe(AwsTestRecipes.fromResources("org.openrewrite.aws.sdk.MigrateAwsSdkV1ToV2Steps"))
-          .parser(JavaParser.fromJavaVersion()
-            .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-dynamodb"))
-          // v2-migration's output is attributed against v1 types, without the v2 SDK on the classpath
-          .recipeQualityValidation(RecipeQualityValidation.builder().types(TypeValidation.none()).build());
+               .parser(JavaParser.fromJavaVersion()
+                      .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-dynamodb"))
+               // v2-migration's output is attributed against v1 types, without the v2 SDK on the classpath
+               .recipeQualityValidation(RecipeQualityValidation.builder().types(TypeValidation.none()).build());
     }
 
     @DocumentExample
     @Test
     void messageConstructorBecomesBuilder() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.amazonaws.services.dynamodbv2.model.ResourceNotFoundException;
+               //language=java
+               java(
+                      """
+                             import com.amazonaws.services.dynamodbv2.model.ResourceNotFoundException;
 
-              class Tables {
-                  void missing(String table) {
-                      throw new ResourceNotFoundException("no table " + table);
-                  }
-              }
-              """,
-            """
-              import software.amazon.awssdk.services.dynamodb.model.ResourceNotFoundException;
+                             class Tables {
+                                 void missing(String table) {
+                                     throw new ResourceNotFoundException("no table " + table);
+                                 }
+                             }
+                             """,
+                      """
+                             import software.amazon.awssdk.services.dynamodb.model.ResourceNotFoundException;
 
-              class Tables {
-                  void missing(String table) {
-                      throw ResourceNotFoundException.builder().message("no table " + table).build();
-                  }
-              }
-              """
-          )
+                             class Tables {
+                                 void missing(String table) {
+                                     throw ResourceNotFoundException.builder().message("no table " + table).build();
+                                 }
+                             }
+                             """
+               )
         );
     }
 
     @Test
     void kotlinMessageConstructorBecomesBuilder() {
         rewriteRun(
-          spec -> spec.parser(KotlinParser.builder()
-            .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-dynamodb")),
-          //language=kotlin
-          kotlin(
-            """
-              import com.amazonaws.services.dynamodbv2.model.ResourceNotFoundException
+               spec -> spec.parser(KotlinParser.builder()
+                      .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-dynamodb")),
+               //language=kotlin
+               kotlin(
+                      """
+                             import com.amazonaws.services.dynamodbv2.model.ResourceNotFoundException
 
-              fun secret(id: String, value: String?): String = try {
-                  value ?: throw ResourceNotFoundException("Failed to retrieve secret $id")
-              } catch (ex: ResourceNotFoundException) {
-                  throw InternalError(ex)
-              }
-              """,
-            """
-              import software.amazon.awssdk.services.dynamodb.model.ResourceNotFoundException
+                             fun secret(id: String, value: String?): String = try {
+                                 value ?: throw ResourceNotFoundException("Failed to retrieve secret $id")
+                             } catch (ex: ResourceNotFoundException) {
+                                 throw InternalError(ex)
+                             }
+                             """,
+                      """
+                             import software.amazon.awssdk.services.dynamodb.model.ResourceNotFoundException
 
-              fun secret(id: String, value: String?): String = try {
-                  value ?: throw ResourceNotFoundException.builder().message("Failed to retrieve secret $id").build()
-              } catch (ex: ResourceNotFoundException) {
-                  throw InternalError(ex)
-              }
-              """
-          )
+                             fun secret(id: String, value: String?): String = try {
+                                 value ?: throw ResourceNotFoundException.builder().message("Failed to retrieve secret $id").build()
+                             } catch (ex: ResourceNotFoundException) {
+                                 throw InternalError(ex)
+                             }
+                             """
+               )
         );
     }
 }

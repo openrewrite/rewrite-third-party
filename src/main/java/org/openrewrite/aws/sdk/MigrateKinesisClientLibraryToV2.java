@@ -44,8 +44,8 @@ import static java.util.Collections.*;
 public class MigrateKinesisClientLibraryToV2 extends ScanningRecipe<MigrateKinesisClientLibraryToV2.Accumulator> {
 
     @Option(displayName = "Generate helpers",
-            description = AwsMigrationScope.GENERATE_HELPERS,
-            required = false)
+           description = AwsMigrationScope.GENERATE_HELPERS,
+           required = false)
     @Nullable
     Boolean generateHelpers;
 
@@ -58,47 +58,47 @@ public class MigrateKinesisClientLibraryToV2 extends ScanningRecipe<MigrateKines
     static final String WORKER_SHIM = "KclWorker";
     static final String KCL_V2_VERSION = "2.7.x";
     private static final Function<ExecutionContext, JavaParser.Builder<?, ?>> KCL_V2_PARSER = ctx -> JavaParser.fromJavaVersion()
-            .classpathFromResources(ctx, "amazon-kinesis-client-2", "kinesis-2", "sdk-core-2", "utils-2");
+           .classpathFromResources(ctx, "amazon-kinesis-client-2", "kinesis-2", "sdk-core-2", "utils-2");
     // Matched after the type change, since v2's checkpointer takes an SDK `Record` rather than the `KinesisClientRecord` processors get
     private static final MethodMatcher CHECKPOINT_RECORD = new MethodMatcher(V2_CHECKPOINTER + " *(" + V2_RECORD + ")");
     private static final MethodMatcher ARRIVAL_TIMESTAMP = new MethodMatcher(V2_RECORD + " getApproximateArrivalTimestamp()");
     // KCL 2.x hands processors records that are already deaggregated
     private static final MethodMatcher DEAGGREGATE = new MethodMatcher(KCL + "types.UserRecord deaggregate(java.util.List)");
     private static final Set<String> IMPLEMENTABLE = new HashSet<>(Arrays.asList(
-            KCL + "interfaces.IRecordProcessor", KCL + "interfaces.IRecordProcessorFactory",
-            KCL + "interfaces.v2.IRecordProcessor", KCL + "interfaces.v2.IRecordProcessorFactory",
-            KCL + "interfaces.v2.IShutdownNotificationAware"));
+           KCL + "interfaces.IRecordProcessor", KCL + "interfaces.IRecordProcessorFactory",
+           KCL + "interfaces.v2.IRecordProcessor", KCL + "interfaces.v2.IRecordProcessorFactory",
+           KCL + "interfaces.v2.IShutdownNotificationAware"));
     // Parameters after the factory and configuration of the v1 `Worker` constructors that `KclWorker` mirrors
     private static final Set<List<String>> WORKER_CONSTRUCTORS = new HashSet<>(Arrays.asList(
-            emptyList(),
-            singletonList("java.util.concurrent.ExecutorService"),
-            singletonList(METRICS + "interfaces.IMetricsFactory"),
-            Arrays.asList(METRICS + "interfaces.IMetricsFactory", "java.util.concurrent.ExecutorService"),
-            Arrays.asList("kinesis", "dynamodb", "cloudwatch"),
-            Arrays.asList("kinesis", "dynamodb", "cloudwatch", "java.util.concurrent.ExecutorService"),
-            Arrays.asList("kinesis", "dynamodb", METRICS + "interfaces.IMetricsFactory", "java.util.concurrent.ExecutorService")));
+           emptyList(),
+           singletonList("java.util.concurrent.ExecutorService"),
+           singletonList(METRICS + "interfaces.IMetricsFactory"),
+           Arrays.asList(METRICS + "interfaces.IMetricsFactory", "java.util.concurrent.ExecutorService"),
+           Arrays.asList("kinesis", "dynamodb", "cloudwatch"),
+           Arrays.asList("kinesis", "dynamodb", "cloudwatch", "java.util.concurrent.ExecutorService"),
+           Arrays.asList("kinesis", "dynamodb", METRICS + "interfaces.IMetricsFactory", "java.util.concurrent.ExecutorService")));
 
     private static final Map<String, String> TYPES = new LinkedHashMap<>();
     private static final Map<String, Set<String>> METHODS = new HashMap<>();
     private static final String[][] RENAMES = {
-            {KCL + "types.InitializationInput getShardId()", "shardId"},
-            {KCL + "types.InitializationInput getExtendedSequenceNumber()", "extendedSequenceNumber"},
-            {KCL + "types.InitializationInput getPendingCheckpointSequenceNumber()", "pendingCheckpointSequenceNumber"},
-            {KCL + "types.ProcessRecordsInput getRecords()", "records"},
-            {KCL + "types.ProcessRecordsInput getCheckpointer()", "checkpointer"},
-            {KCL + "types.ProcessRecordsInput getMillisBehindLatest()", "millisBehindLatest"},
-            {KCL + "types.ProcessRecordsInput getCacheEntryTime()", "cacheEntryTime"},
-            {KCL + "types.ProcessRecordsInput getCacheExitTime()", "cacheExitTime"},
-            {RECORD + " getData()", "data"},
-            {RECORD + " getPartitionKey()", "partitionKey"},
-            {RECORD + " getSequenceNumber()", "sequenceNumber"},
-            {KCL + "types.UserRecord getSubSequenceNumber()", "subSequenceNumber"},
-            {KCL + "types.UserRecord getExplicitHashKey()", "explicitHashKey"},
-            {KCL + "types.ExtendedSequenceNumber getSequenceNumber()", "sequenceNumber"},
-            {KCL + "types.ExtendedSequenceNumber getSubSequenceNumber()", "subSequenceNumber"},
-            {KCL + "interfaces.IPreparedCheckpointer getPendingCheckpoint()", "pendingCheckpoint"},
-            {KCL + "interfaces.v2.IRecordProcessorFactory createProcessor()", "shardRecordProcessor"},
-            {KCL + "interfaces.IRecordProcessorFactory createProcessor()", "shardRecordProcessor"},
+           {KCL + "types.InitializationInput getShardId()", "shardId"},
+           {KCL + "types.InitializationInput getExtendedSequenceNumber()", "extendedSequenceNumber"},
+           {KCL + "types.InitializationInput getPendingCheckpointSequenceNumber()", "pendingCheckpointSequenceNumber"},
+           {KCL + "types.ProcessRecordsInput getRecords()", "records"},
+           {KCL + "types.ProcessRecordsInput getCheckpointer()", "checkpointer"},
+           {KCL + "types.ProcessRecordsInput getMillisBehindLatest()", "millisBehindLatest"},
+           {KCL + "types.ProcessRecordsInput getCacheEntryTime()", "cacheEntryTime"},
+           {KCL + "types.ProcessRecordsInput getCacheExitTime()", "cacheExitTime"},
+           {RECORD + " getData()", "data"},
+           {RECORD + " getPartitionKey()", "partitionKey"},
+           {RECORD + " getSequenceNumber()", "sequenceNumber"},
+           {KCL + "types.UserRecord getSubSequenceNumber()", "subSequenceNumber"},
+           {KCL + "types.UserRecord getExplicitHashKey()", "explicitHashKey"},
+           {KCL + "types.ExtendedSequenceNumber getSequenceNumber()", "sequenceNumber"},
+           {KCL + "types.ExtendedSequenceNumber getSubSequenceNumber()", "subSequenceNumber"},
+           {KCL + "interfaces.IPreparedCheckpointer getPendingCheckpoint()", "pendingCheckpoint"},
+           {KCL + "interfaces.v2.IRecordProcessorFactory createProcessor()", "shardRecordProcessor"},
+           {KCL + "interfaces.IRecordProcessorFactory createProcessor()", "shardRecordProcessor"},
     };
 
     static {
@@ -128,31 +128,31 @@ public class MigrateKinesisClientLibraryToV2 extends ScanningRecipe<MigrateKines
         methods("interfaces.IPreparedCheckpointer", "checkpoint", "getPendingCheckpoint");
         methods("types.InitializationInput", "getShardId", "getExtendedSequenceNumber", "getPendingCheckpointSequenceNumber");
         methods("types.ProcessRecordsInput", "getRecords", "getCheckpointer", "getMillisBehindLatest", "getCacheEntryTime",
-                "getCacheExitTime", "isAtShardEnd");
+               "getCacheExitTime", "isAtShardEnd");
         methods("types.ShutdownInput", "getShutdownReason", "getCheckpointer");
         methods("types.ExtendedSequenceNumber", "<constructor>", "getSequenceNumber", "getSubSequenceNumber", "isShardEnd",
-                "compareTo", "equals", "hashCode", "toString");
+               "compareTo", "equals", "hashCode", "toString");
         methods("lib.worker.Worker", "<constructor>", "run", "shutdown", "startGracefulShutdown", "requestShutdown",
-                "hasGracefulShutdownStarted");
+               "hasGracefulShutdownStarted");
         methods("lib.worker.Worker$Builder", "<constructor>", "recordProcessorFactory", "config", "kinesisClient",
-                "dynamoDBClient", "cloudWatchClient", "metricsFactory", "execService", "build");
+               "dynamoDBClient", "cloudWatchClient", "metricsFactory", "execService", "build");
         methods("lib.worker.KinesisClientLibConfiguration", "<constructor>", "getApplicationName", "getStreamName",
-                "getWorkerIdentifier", "getRegionName", "getTableName", "getKinesisEndpoint", "getDynamoDBEndpoint",
-                "getInitialPositionInStream", "getKinesisCredentialsProvider", "withRegionName", "withKinesisEndpoint",
-                "withDynamoDBEndpoint", "withTableName", "withInitialPositionInStream",
-                "withTimestampAtInitialPositionInStream", "withMaxRecords", "withIdleTimeBetweenReadsInMillis",
-                "withFailoverTimeMillis", "withCallProcessRecordsEvenForEmptyRecordList", "withParentShardPollIntervalMillis",
-                "withSkipShardSyncAtStartupIfLeasesExist", "withShardSyncIntervalMillis",
-                "withCleanupLeasesUponShardCompletion", "withMaxLeasesForWorker", "withMaxLeasesToStealAtOneTime",
-                "withInitialLeaseTableReadCapacity", "withInitialLeaseTableWriteCapacity", "withTaskBackoffTimeMillis",
-                "withMetricsLevel", "withMetricsBufferTimeMillis", "withMetricsMaxQueueSize");
+               "getWorkerIdentifier", "getRegionName", "getTableName", "getKinesisEndpoint", "getDynamoDBEndpoint",
+               "getInitialPositionInStream", "getKinesisCredentialsProvider", "withRegionName", "withKinesisEndpoint",
+               "withDynamoDBEndpoint", "withTableName", "withInitialPositionInStream",
+               "withTimestampAtInitialPositionInStream", "withMaxRecords", "withIdleTimeBetweenReadsInMillis",
+               "withFailoverTimeMillis", "withCallProcessRecordsEvenForEmptyRecordList", "withParentShardPollIntervalMillis",
+               "withSkipShardSyncAtStartupIfLeasesExist", "withShardSyncIntervalMillis",
+               "withCleanupLeasesUponShardCompletion", "withMaxLeasesForWorker", "withMaxLeasesToStealAtOneTime",
+               "withInitialLeaseTableReadCapacity", "withInitialLeaseTableWriteCapacity", "withTaskBackoffTimeMillis",
+               "withMetricsLevel", "withMetricsBufferTimeMillis", "withMetricsMaxQueueSize");
         methods("lib.worker.InitialPositionInStream", "values", "valueOf", "name", "ordinal", "equals", "toString");
         methods("lib.worker.ShutdownReason", "values", "valueOf", "name", "ordinal", "equals", "toString");
         METHODS.put(METRICS + "interfaces.IMetricsFactory", emptySet());
         METHODS.put(METRICS + "impl.NullMetricsFactory", singleton("<constructor>"));
         METHODS.put(METRICS + "impl.LogMetricsFactory", singleton("<constructor>"));
         METHODS.put(METRICS + "interfaces.MetricsLevel", new HashSet<>(Arrays.asList("values", "valueOf", "fromName",
-                "getName", "getValue", "name", "ordinal", "equals", "toString")));
+               "getName", "getValue", "name", "ordinal", "equals", "toString")));
     }
 
     private static void methods(String type, String... names) {
@@ -164,12 +164,12 @@ public class MigrateKinesisClientLibraryToV2 extends ScanningRecipe<MigrateKines
 
     @Getter
     final String description = "Moves record processors, their factories, checkpointers and the `Worker` of Kinesis Client Library " +
-            "1.x to KCL 2.x (`software.amazon.kinesis:amazon-kinesis-client`). A generated `KclRecordProcessor` keeps both of " +
-            "v1's processor interfaces and their shutdown callbacks over v2's lease-lost, shard-ended and shutdown-requested " +
-            "callbacks, and a generated `KclWorker` builds a `Scheduler` from v1's configuration, clients, metrics factory and " +
-            "executor with polling retrieval, as in v1. Projects that " +
-            "use KCL 1.x internals with no KCL 2.x counterpart (lease managers, Kinesis proxies, custom metrics scopes, the " +
-            "MultiLang daemon) or Kotlin are left for `MarkKinesisClientLibraryV1` to mark.";
+           "1.x to KCL 2.x (`software.amazon.kinesis:amazon-kinesis-client`). A generated `KclRecordProcessor` keeps both of " +
+           "v1's processor interfaces and their shutdown callbacks over v2's lease-lost, shard-ended and shutdown-requested " +
+           "callbacks, and a generated `KclWorker` builds a `Scheduler` from v1's configuration, clients, metrics factory and " +
+           "executor with polling retrieval, as in v1. Projects that " +
+           "use KCL 1.x internals with no KCL 2.x counterpart (lease managers, Kinesis proxies, custom metrics scopes, the " +
+           "MultiLang daemon) or Kotlin are left for `MarkKinesisClientLibraryV1` to mark.";
 
     public static class Accumulator implements AwsMigrationScope.Limitable {
         final ProjectShims shims = new ProjectShims();
@@ -235,19 +235,19 @@ public class MigrateKinesisClientLibraryToV2 extends ScanningRecipe<MigrateKines
             String declaring = m.getDeclaringType().getFullyQualifiedName();
             String name = m.isConstructor() ? "<constructor>" : m.getName();
             if (AwsSdkV2Coordinates.isKclV1Type(declaring) && !declaring.startsWith(KCL + "exceptions.") &&
-                !METHODS.getOrDefault(declaring, emptySet()).contains(name)) {
+                   !METHODS.getOrDefault(declaring, emptySet()).contains(name)) {
                 return false;
             }
             if (RECORD.equals(declaring) && !"getData".equals(name) && !"getPartitionKey".equals(name) &&
-                !"getSequenceNumber".equals(name) && !"getApproximateArrivalTimestamp".equals(name)) {
+                   !"getSequenceNumber".equals(name) && !"getApproximateArrivalTimestamp".equals(name)) {
                 return false;
             }
             if ((KCL + "types.UserRecord").equals(declaring) && "deaggregate".equals(name) && m.getParameterTypes().size() != 1 ||
-                (KCL + "types.UserRecord").equals(declaring) && m.isConstructor()) {
+                   (KCL + "types.UserRecord").equals(declaring) && m.isConstructor()) {
                 return false;
             }
             if (m.isConstructor() && declaring.equals(KCL + "lib.worker.KinesisClientLibConfiguration") &&
-                m.getParameterTypes().size() != 4 && m.getParameterTypes().size() != 6) {
+                   m.getParameterTypes().size() != 4 && m.getParameterTypes().size() != 6) {
                 return false;
             }
             if (m.isConstructor() && declaring.equals(KCL + "lib.worker.Worker") && !WORKER_CONSTRUCTORS.contains(workerExtras(m))) {
@@ -278,7 +278,7 @@ public class MigrateKinesisClientLibraryToV2 extends ScanningRecipe<MigrateKines
     private static List<String> workerExtras(JavaType.Method constructor) {
         List<JavaType> params = constructor.getParameterTypes();
         if (params.size() < 2 || params.get(0) instanceof JavaType.FullyQualified &&
-                                 !((JavaType.FullyQualified) params.get(0)).getFullyQualifiedName().endsWith("IRecordProcessorFactory")) {
+               !((JavaType.FullyQualified) params.get(0)).getFullyQualifiedName().endsWith("IRecordProcessorFactory")) {
             return singletonList("unsupported");
         }
         List<String> extras = new ArrayList<>();
@@ -321,7 +321,7 @@ public class MigrateKinesisClientLibraryToV2 extends ScanningRecipe<MigrateKines
     static String template(String name, String pkg) {
         try (InputStream in = MigrateKinesisClientLibraryToV2.class.getResourceAsStream("/META-INF/rewrite/aws-sdk/" + name + ".java.template")) {
             return StringUtils.readFully(Objects.requireNonNull(in), StandardCharsets.UTF_8)
-                    .replace("__PACKAGE__", ProjectShims.packageLine(pkg));
+                   .replace("__PACKAGE__", ProjectShims.packageLine(pkg));
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
@@ -341,7 +341,7 @@ public class MigrateKinesisClientLibraryToV2 extends ScanningRecipe<MigrateKines
                     for (Path p : acc.portedSources) {
                         if (module.toString().isEmpty() || p.startsWith(module)) {
                             return new ChangeDependency("com.amazonaws", "amazon-kinesis-client", "software.amazon.kinesis",
-                                    null, KCL_V2_VERSION, null, null, null).getVisitor().visit(s, ctx);
+                                   null, KCL_V2_VERSION, null, null, null).getVisitor().visit(s, ctx);
                         }
                     }
                     return s;
@@ -375,9 +375,9 @@ public class MigrateKinesisClientLibraryToV2 extends ScanningRecipe<MigrateKines
                 // Case labels must stay unqualified, which ReplaceConstantWithAnotherConstant does not do before Java 21
                 JavaType.Variable field = ident.getFieldType();
                 if (field != null && getCursor().getParentTreeCursor().getValue() instanceof J.Case &&
-                    TypeUtils.isOfClassType(field.getOwner(), KCL + "lib.worker.ShutdownReason")) {
+                       TypeUtils.isOfClassType(field.getOwner(), KCL + "lib.worker.ShutdownReason")) {
                     String renamed = "ZOMBIE".equals(ident.getSimpleName()) ? "LEASE_LOST" :
-                            "TERMINATE".equals(ident.getSimpleName()) ? "SHARD_END" : null;
+                           "TERMINATE".equals(ident.getSimpleName()) ? "SHARD_END" : null;
                     if (renamed != null) {
                         return ident.withSimpleName(renamed).withFieldType(field.withName(renamed));
                     }
@@ -386,9 +386,9 @@ public class MigrateKinesisClientLibraryToV2 extends ScanningRecipe<MigrateKines
             }
         }.visitNonNull(cu, ctx);
         c = (J.CompilationUnit) new ReplaceConstantWithAnotherConstant(KCL + "lib.worker.ShutdownReason.ZOMBIE",
-                "software.amazon.kinesis.lifecycle.ShutdownReason.LEASE_LOST").getVisitor().visitNonNull(c, ctx);
+               "software.amazon.kinesis.lifecycle.ShutdownReason.LEASE_LOST").getVisitor().visitNonNull(c, ctx);
         c = (J.CompilationUnit) new ReplaceConstantWithAnotherConstant(KCL + "lib.worker.ShutdownReason.TERMINATE",
-                "software.amazon.kinesis.lifecycle.ShutdownReason.SHARD_END").getVisitor().visitNonNull(c, ctx);
+               "software.amazon.kinesis.lifecycle.ShutdownReason.SHARD_END").getVisitor().visitNonNull(c, ctx);
         for (String[] rename : RENAMES) {
             c = (J.CompilationUnit) new ChangeMethodName(rename[0], rename[1], true, null).getVisitor().visitNonNull(c, ctx);
         }
@@ -404,7 +404,7 @@ public class MigrateKinesisClientLibraryToV2 extends ScanningRecipe<MigrateKines
             c = (J.CompilationUnit) new ChangeType(e.getKey(), e.getValue(), true).getVisitor().visitNonNull(c, ctx);
         }
         c = (J.CompilationUnit) new ChangePackage(KCL + "exceptions", "software.amazon.kinesis.exceptions", false)
-                .getVisitor().visitNonNull(c, ctx);
+               .getVisitor().visitNonNull(c, ctx);
         return (J.CompilationUnit) new JavaVisitor<ExecutionContext>() {
             @Override
             public J visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
@@ -412,18 +412,18 @@ public class MigrateKinesisClientLibraryToV2 extends ScanningRecipe<MigrateKines
                 if (CHECKPOINT_RECORD.matches(m) && m.getSelect() != null) {
                     Expression record = m.getArguments().get(0);
                     return JavaTemplate.builder("#{any(" + V2_CHECKPOINTER + ")}." + m.getSimpleName() +
-                                                "(#{any(" + V2_RECORD + ")}.sequenceNumber(), #{any(" + V2_RECORD + ")}.subSequenceNumber())")
-                            .javaParser(KCL_V2_PARSER.apply(ctx))
-                            .build()
-                            .apply(getCursor(), m.getCoordinates().replace(), m.getSelect(), record, record);
+                           "(#{any(" + V2_RECORD + ")}.sequenceNumber(), #{any(" + V2_RECORD + ")}.subSequenceNumber())")
+                           .javaParser(KCL_V2_PARSER.apply(ctx))
+                           .build()
+                           .apply(getCursor(), m.getCoordinates().replace(), m.getSelect(), record, record);
                 }
                 if (ARRIVAL_TIMESTAMP.matches(m) && m.getSelect() != null) {
                     maybeAddImport("java.util.Date");
                     return JavaTemplate.builder("Date.from(#{any(" + V2_RECORD + ")}.approximateArrivalTimestamp())")
-                            .imports("java.util.Date")
-                            .javaParser(KCL_V2_PARSER.apply(ctx))
-                            .build()
-                            .apply(getCursor(), m.getCoordinates().replace(), m.getSelect());
+                           .imports("java.util.Date")
+                           .javaParser(KCL_V2_PARSER.apply(ctx))
+                           .build()
+                           .apply(getCursor(), m.getCoordinates().replace(), m.getSelect());
                 }
                 return m;
             }

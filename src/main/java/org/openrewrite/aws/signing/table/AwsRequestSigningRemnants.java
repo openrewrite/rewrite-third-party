@@ -24,21 +24,21 @@ public class AwsRequestSigningRemnants extends DataTable<AwsRequestSigningRemnan
 
     public AwsRequestSigningRemnants(Recipe recipe) {
         super(recipe, "AWS request signing interceptor remnants",
-                "Uses of awslabs' `aws-request-signing-apache-interceptor` that were not migrated, and why.");
+               "Uses of awslabs' `aws-request-signing-apache-interceptor` that were not migrated, and why.");
     }
 
     @Value
     public static class Row {
         @Column(displayName = "Source path",
-                description = "The file containing the remnant.")
+               description = "The file containing the remnant.")
         String sourcePath;
 
         @Column(displayName = "Kind",
-                description = "`unmigratable site`, `type reference`, `vendored copy`, `dependency` or `system jar`.")
+               description = "`unmigratable site`, `type reference`, `vendored copy`, `dependency` or `system jar`.")
         String kind;
 
         @Column(displayName = "Detail",
-                description = "The remnant and the reason it remains.")
+               description = "The remnant and the reason it remains.")
         String detail;
     }
 }

@@ -61,15 +61,15 @@ final class KotlinV2Credentials {
             // DefaultAWSCredentialsProviderChain.getInstance()
             J.MethodInvocation m = (J.MethodInvocation) e;
             if ("getInstance".equals(m.getSimpleName()) && m.getMethodType() != null &&
-                TypeUtils.isOfClassType(m.getMethodType().getDeclaringType(), V1 + "DefaultAWSCredentialsProviderChain") &&
-                m.getSelect() instanceof J.Identifier) {
+                   TypeUtils.isOfClassType(m.getMethodType().getDeclaringType(), V1 + "DefaultAWSCredentialsProviderChain") &&
+                   m.getSelect() instanceof J.Identifier) {
                 addImport.accept(V2 + "DefaultCredentialsProvider");
                 J.Identifier select = (J.Identifier) m.getSelect();
                 JavaType.ShallowClass v2 = JavaType.ShallowClass.build(V2 + "DefaultCredentialsProvider");
                 JavaType.Method create = method(v2, emptyList());
                 return m.withSelect(select.withSimpleName("DefaultCredentialsProvider").withType(v2))
-                        .withName(m.getName().withSimpleName("create").withType(create))
-                        .withMethodType(create);
+                       .withName(m.getName().withSimpleName("create").withType(create))
+                       .withMethodType(create);
             }
         }
         return e;
@@ -110,7 +110,7 @@ final class KotlinV2Credentials {
             }
         }
         J.Identifier select = new J.Identifier(Tree.randomId(), Space.EMPTY, Markers.EMPTY, emptyList(),
-                type.getClassName(), type, null);
+               type.getClassName(), type, null);
         JavaType.Method create = method(type, parameterTypes);
         J.Identifier name = new J.Identifier(Tree.randomId(), Space.EMPTY, Markers.EMPTY, emptyList(), "create", create, null);
         JContainer<Expression> arguments = nc.getPadding().getArguments();
@@ -120,7 +120,7 @@ final class KotlinV2Credentials {
             mapped.add(padded.get(i).withElement(args.get(i)));
         }
         return new J.MethodInvocation(Tree.randomId(), nc.getPrefix(), nc.getMarkers(), JRightPadded.build(select), null,
-                name, JContainer.build(arguments.getBefore(), mapped, arguments.getMarkers()), create);
+               name, JContainer.build(arguments.getBefore(), mapped, arguments.getMarkers()), create);
     }
 
     private static JavaType.Method method(JavaType.FullyQualified type, List<JavaType> parameterTypes) {
@@ -129,6 +129,6 @@ final class KotlinV2Credentials {
             names.add("arg" + i);
         }
         return new JavaType.Method(null, Flag.Public.getBitMask() | Flag.Static.getBitMask(), type, "create", type,
-                names, parameterTypes, emptyList(), emptyList(), null, null);
+               names, parameterTypes, emptyList(), emptyList(), null, null);
     }
 }

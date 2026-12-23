@@ -41,12 +41,12 @@ public class MigrateXRayTracingHandler extends Recipe {
     private static final MethodMatcher GLOBAL_RECORDER = new MethodMatcher("com.amazonaws.xray.AWSXRay getGlobalRecorder()");
 
     private static final String[] STUBS = {
-            "package com.amazonaws.xray; public class AWSXRayRecorder {}",
-            "package com.amazonaws.xray.interceptors; " +
-            "public class TracingInterceptor implements software.amazon.awssdk.core.interceptor.ExecutionInterceptor { " +
-            "  public TracingInterceptor() {} " +
-            "  public TracingInterceptor(com.amazonaws.xray.AWSXRayRecorder r, String accountId, java.net.URL whitelist) {} " +
-            "}"
+           "package com.amazonaws.xray; public class AWSXRayRecorder {}",
+           "package com.amazonaws.xray.interceptors; " +
+                  "public class TracingInterceptor implements software.amazon.awssdk.core.interceptor.ExecutionInterceptor { " +
+                  "  public TracingInterceptor() {} " +
+                  "  public TracingInterceptor(com.amazonaws.xray.AWSXRayRecorder r, String accountId, java.net.URL whitelist) {} " +
+                  "}"
     };
 
     @Getter
@@ -54,9 +54,9 @@ public class MigrateXRayTracingHandler extends Recipe {
 
     @Getter
     final String description = "Replaces `withRequestHandlers(new TracingHandler(..))` on an AWS SDK v2 client builder with a " +
-            "`TracingInterceptor` added to the builder's `ClientOverrideConfiguration`: a new one when the builder has none, " +
-            "otherwise the existing one, since a second `overrideConfiguration` would replace the first. " +
-            "`TracingHandler(AWSXRay.getGlobalRecorder())` becomes `TracingInterceptor()`, which uses the same global recorder.";
+           "`TracingInterceptor` added to the builder's `ClientOverrideConfiguration`: a new one when the builder has none, " +
+           "otherwise the existing one, since a second `overrideConfiguration` would replace the first. " +
+           "`TracingHandler(AWSXRay.getGlobalRecorder())` becomes `TracingInterceptor()`, which uses the same global recorder.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -69,14 +69,14 @@ public class MigrateXRayTracingHandler extends Recipe {
                 List<Expression> args = ((J.NewClass) handler).getArguments();
                 String[] imports = {TRACING_INTERCEPTOR};
                 if (args.isEmpty() || args.get(0) instanceof J.Empty ||
-                    args.size() == 1 && args.get(0) instanceof J.MethodInvocation && GLOBAL_RECORDER.matches((J.MethodInvocation) args.get(0))) {
+                       args.size() == 1 && args.get(0) instanceof J.MethodInvocation && GLOBAL_RECORDER.matches((J.MethodInvocation) args.get(0))) {
                     return new Interceptor("new TracingInterceptor()", new ArrayList<>(), imports, STUBS);
                 } else if (args.size() == 1) {
                     return new Interceptor("new TracingInterceptor(#{any(com.amazonaws.xray.AWSXRayRecorder)}, null, null)",
-                            args, imports, STUBS);
+                           args, imports, STUBS);
                 } else if (args.size() == 3) {
                     return new Interceptor("new TracingInterceptor(#{any(com.amazonaws.xray.AWSXRayRecorder)}, #{any(String)}, #{any(java.net.URL)})",
-                            args, imports, STUBS);
+                           args, imports, STUBS);
                 }
                 return null;
             }

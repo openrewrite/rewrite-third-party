@@ -44,7 +44,7 @@ public class GeneratePicnicAggregation {
         List<String> recipes = findRulesRecipesOnClasspath();
         if (recipes.isEmpty()) {
             throw new IllegalStateException(
-              "No Picnic *RulesRecipes classes found on the classpath; ensure error-prone-contrib:recipes is a dependency.");
+                   "No Picnic *RulesRecipes classes found on the classpath; ensure error-prone-contrib:recipes is a dependency.");
         }
 
         Files.writeString(target, renderYaml(recipes));
@@ -58,11 +58,11 @@ public class GeneratePicnicAggregation {
             }
             try (JarFile jar = new JarFile(entry)) {
                 List<String> classes = jar.stream()
-                  .map(ZipEntry::getName)
-                  .filter(n -> n.startsWith(PACKAGE_PATH) && n.endsWith(RECIPES_SUFFIX) && !n.contains("$"))
-                  .map(n -> n.substring(0, n.length() - ".class".length()).replace('/', '.'))
-                  .sorted()
-                  .collect(toList());
+                       .map(ZipEntry::getName)
+                       .filter(n -> n.startsWith(PACKAGE_PATH) && n.endsWith(RECIPES_SUFFIX) && !n.contains("$"))
+                       .map(n -> n.substring(0, n.length() - ".class".length()).replace('/', '.'))
+                       .sorted()
+                       .collect(toList());
                 if (!classes.isEmpty()) {
                     return classes;
                 }
@@ -77,13 +77,13 @@ public class GeneratePicnicAggregation {
         StringBuilder sb = new StringBuilder();
         sb.append(GENERATED_MARKER).append('\n');
         sb.append("""
-                ---
-                type: specs.openrewrite.org/v1beta/recipe
-                name: tech.picnic.errorprone.refasterrules.AllRefasterRules
-                displayName: All Picnic Refaster rules
-                description: Collection of all Refaster rules from Picnic's error-prone-contrib project.
-                recipeList:
-                """);
+               ---
+               type: specs.openrewrite.org/v1beta/recipe
+               name: tech.picnic.errorprone.refasterrules.AllRefasterRules
+               displayName: All Picnic Refaster rules
+               description: Collection of all Refaster rules from Picnic's error-prone-contrib project.
+               recipeList:
+               """);
         for (String recipe : recipes) {
             sb.append("  - ").append(recipe).append('\n');
         }

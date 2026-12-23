@@ -46,10 +46,10 @@ final class AwsClientChain {
     static final String S3_CLIENT = "software.amazon.awssdk.services.s3.S3Client";
 
     private static final Set<String> HTTP_SETTINGS = new HashSet<>(Arrays.asList(
-            "MaxConnections", "ConnectionTimeout", "SocketTimeout", "ConnectionTTL", "ConnectionMaxIdleMillis",
-            "TcpKeepAlive", "ProxyHost", "ProxyPort", "ProxyUsername", "ProxyPassword"));
+           "MaxConnections", "ConnectionTimeout", "SocketTimeout", "ConnectionTTL", "ConnectionMaxIdleMillis",
+           "TcpKeepAlive", "ProxyHost", "ProxyPort", "ProxyUsername", "ProxyPassword"));
     private static final Set<String> OVERRIDE_SETTINGS = new HashSet<>(Arrays.asList(
-            "MaxErrorRetry", "RequestTimeout", "ClientExecutionTimeout"));
+           "MaxErrorRetry", "RequestTimeout", "ClientExecutionTimeout"));
 
     final String v2Client;
     final String clientReference;
@@ -62,7 +62,8 @@ final class AwsClientChain {
     final List<String> dependencies = new ArrayList<>();
     final List<Statement> foldedStatements = new ArrayList<>();
 
-    @Nullable String warning;
+    @Nullable
+    String warning;
 
     private AwsClientChain(String v2Client, Cursor cursor, boolean kotlin) {
         this.v2Client = v2Client;
@@ -87,7 +88,7 @@ final class AwsClientChain {
         for (JavaType type : sourceFile.getTypesInUse().getTypesInUse()) {
             JavaType.FullyQualified fq = TypeUtils.asFullyQualified(type);
             if (fq != null && simpleName.equals(simpleName(fq.getFullyQualifiedName().replace('$', '.'))) &&
-                !v2Client.equals(fq.getFullyQualifiedName())) {
+                   !v2Client.equals(fq.getFullyQualifiedName())) {
                 return v2Client;
             }
         }
@@ -163,7 +164,7 @@ final class AwsClientChain {
     static @Nullable String v2ClientForV1Builder(JavaType type) {
         JavaType.FullyQualified fq = TypeUtils.asFullyQualified(type);
         if (fq == null || !fq.getFullyQualifiedName().startsWith("com.amazonaws.services.") ||
-            !fq.getClassName().endsWith("ClientBuilder") || isSkipped(fq.getFullyQualifiedName())) {
+               !fq.getClassName().endsWith("ClientBuilder") || isSkipped(fq.getFullyQualifiedName())) {
             return null;
         }
         String v2Builder = NamingConversionUtils.getV2Equivalent(fq.getFullyQualifiedName());
@@ -183,7 +184,7 @@ final class AwsClientChain {
         String pkg = fq.getPackageName();
         String name = fq.getClassName();
         if (!pkg.startsWith("com.amazonaws.services.") || pkg.indexOf('.', "com.amazonaws.services.".length()) >= 0 ||
-            !name.endsWith("Client") || !(name.startsWith("Amazon") || name.startsWith("AWS")) || isSkipped(fqn)) {
+               !name.endsWith("Client") || !(name.startsWith("Amazon") || name.startsWith("AWS")) || isSkipped(fqn)) {
             return null;
         }
         return NamingConversionUtils.getV2Equivalent(fqn);
@@ -202,7 +203,7 @@ final class AwsClientChain {
      * @param force convert the chain even when AWS's v2-migration could, for files whose other code needs it on v2 already
      */
     static Parsed parseChain(J.MethodInvocation outermost, Cursor cursor, Set<String> convertibleHandlers, boolean kotlin,
-                             boolean force) {
+           boolean force) {
         LinkedList<J.MethodInvocation> elements = new LinkedList<>();
         Expression current = outermost;
         while (current instanceof J.MethodInvocation && isChainElement((J.MethodInvocation) current)) {
@@ -233,7 +234,7 @@ final class AwsClientChain {
                 }
             }
             return triggered ? new Parsed(null, "the v1 builder is not created in this expression, so it cannot be converted as a whole", failureSite) :
-                    Parsed.NOT_APPLICABLE;
+                   Parsed.NOT_APPLICABLE;
         }
         String v2Client = v2ClientForV1Builder(root.getMethodType().getReturnType());
         if (v2Client == null) {
@@ -257,7 +258,7 @@ final class AwsClientChain {
                     break;
                 case "withCredentials":
                     chain.call(ws, ".credentialsProvider(" + args.get(0).getPrefix().getWhitespace() +
-                                   chain.p("software.amazon.awssdk.auth.credentials.AwsCredentialsProvider") + ")", args.get(0));
+                           chain.p("software.amazon.awssdk.auth.credentials.AwsCredentialsProvider") + ")", args.get(0));
                     break;
                 case "withEndpointConfiguration": {
                     String reason = chain.endpointConfiguration(ws, args.get(0), cursor);
@@ -303,7 +304,7 @@ final class AwsClientChain {
                             ws = indentation(ws);
                         } else if (type == null || !convertibleHandlers.contains(type.getFullyQualifiedName())) {
                             failure = "request handler `" + (type == null ? handler.printTrimmed(cursor) : type.getClassName()) +
-                                      "` has no ExecutionInterceptor equivalent";
+                                   "` has no ExecutionInterceptor equivalent";
                             failureSite = m;
                         } else {
                             interceptors.add(handler);
@@ -364,7 +365,7 @@ final class AwsClientChain {
             } else if (TypeUtils.isOfClassType(paramType, V1_CREDENTIALS)) {
                 chain.imports.add("software.amazon.awssdk.auth.credentials.StaticCredentialsProvider");
                 chain.call("", ".credentialsProvider(StaticCredentialsProvider.create(" +
-                               chain.p("software.amazon.awssdk.auth.credentials.AwsCredentials") + "))", arg);
+                       chain.p("software.amazon.awssdk.auth.credentials.AwsCredentials") + "))", arg);
             } else if (TypeUtils.isOfClassType(paramType, V1_CLIENT_CONFIGURATION)) {
                 String reason = settings.fold(arg, cursor, chain);
                 if (reason != null) {
@@ -407,7 +408,7 @@ final class AwsClientChain {
      * @return null when the receiver's v2 client is unknown
      */
     private static @Nullable Parsed parseOnReceiver(List<J.MethodInvocation> elements, @Nullable Expression receiver,
-                                                    Cursor cursor, boolean kotlin) {
+           Cursor cursor, boolean kotlin) {
         JavaType receiverType = receiver == null ? implicitReceiverType(cursor) : receiver.getType();
         String v2Client = receiverType == null ? null : v2ClientForV1Builder(receiverType);
         if (v2Client == null) {
@@ -541,7 +542,7 @@ final class AwsClientChain {
     static boolean isSideEffectFree(Expression e) {
         return e instanceof J.Identifier || e instanceof J.FieldAccess && ((J.FieldAccess) e).getTarget() instanceof J.Identifier ||
                e instanceof J.MethodInvocation && arguments((J.MethodInvocation) e).isEmpty() &&
-               (((J.MethodInvocation) e).getSelect() == null || ((J.MethodInvocation) e).getSelect() instanceof J.Identifier);
+                      (((J.MethodInvocation) e).getSelect() == null || ((J.MethodInvocation) e).getSelect() instanceof J.Identifier);
     }
 
     private static Expression withNewIds(Expression e) {
@@ -608,7 +609,7 @@ final class AwsClientChain {
             String value = (String) literal.getValue();
             if (!value.contains("://") && literal.getValueSource() != null) {
                 return literal.withValue("https://" + value)
-                        .withValueSource(literal.getValueSource().replaceFirst("^\"", "\"https://"));
+                       .withValueSource(literal.getValueSource().replaceFirst("^\"", "\"https://"));
             }
         }
         return endpoint;
@@ -724,7 +725,7 @@ final class AwsClientChain {
             if (timeout != null) {
                 imports.add("java.time.Duration");
                 b.append("RequestTimeout".equals(name) ? ".apiCallAttemptTimeout(" : ".apiCallTimeout(")
-                        .append("Duration.ofMillis(").append(p("long")).append("))");
+                       .append("Duration.ofMillis(").append(p("long")).append("))");
                 args.add(timeout);
             }
         }
@@ -763,7 +764,8 @@ final class AwsClientChain {
         /**
          * @return why the configuration cannot be folded into the builder, or null when it was.
          */
-        @Nullable String fold(Expression config, Cursor cursor, AwsClientChain chain) {
+        @Nullable
+        String fold(Expression config, Cursor cursor, AwsClientChain chain) {
             List<J.MethodInvocation> setters = new ArrayList<>();
             Expression initializer = config;
             Folded folded = foldLocal(config, cursor, V1_CLIENT_CONFIGURATION);
@@ -776,7 +778,7 @@ final class AwsClientChain {
                 initializer = ((J.MethodInvocation) initializer).getSelect();
             }
             if (!(initializer instanceof J.NewClass) || !TypeUtils.isOfClassType(initializer.getType(), V1_CLIENT_CONFIGURATION) ||
-                !arguments(((J.NewClass) initializer).getArguments()).isEmpty()) {
+                   !arguments(((J.NewClass) initializer).getArguments()).isEmpty()) {
                 return "the ClientConfiguration is not created in this method";
             }
             for (J.MethodInvocation setter : setters) {
@@ -807,7 +809,7 @@ final class AwsClientChain {
             return arg instanceof J.FieldAccess && "HTTPS".equals(((J.FieldAccess) arg).getSimpleName()) &&
                    TypeUtils.isOfClassType(arg.getType(), V1_PROTOCOL) ||
                    arg instanceof J.Identifier && "HTTPS".equals(((J.Identifier) arg).getSimpleName()) &&
-                   TypeUtils.isOfClassType(arg.getType(), V1_PROTOCOL);
+                          TypeUtils.isOfClassType(arg.getType(), V1_PROTOCOL);
         }
     }
 
@@ -842,12 +844,12 @@ final class AwsClientChain {
             for (Statement s : block.getStatements()) {
                 if (declaration == null) {
                     if (s instanceof J.VariableDeclarations && ((J.VariableDeclarations) s).getVariables().size() == 1 &&
-                        name.equals(((J.VariableDeclarations) s).getVariables().get(0).getSimpleName())) {
+                           name.equals(((J.VariableDeclarations) s).getVariables().get(0).getSimpleName())) {
                         declaration = (J.VariableDeclarations) s;
                         statements.add(s);
                     }
                 } else if (s instanceof J.MethodInvocation && ((J.MethodInvocation) s).getSelect() instanceof J.Identifier &&
-                           name.equals(((J.Identifier) ((J.MethodInvocation) s).getSelect()).getSimpleName())) {
+                       name.equals(((J.Identifier) ((J.MethodInvocation) s).getSelect()).getSimpleName())) {
                     setters.add((J.MethodInvocation) s);
                     statements.add(s);
                 }
@@ -861,7 +863,7 @@ final class AwsClientChain {
                 root = ((J.MethodInvocation) root).getSelect();
             }
             if (initializer == null || !isOfType(root == null ? null : root.getType(), type) ||
-                references(block, name) != setters.size() + 1) {
+                   references(block, name) != setters.size() + 1) {
                 return null;
             }
             return new Folded(initializer, setters, statements);
@@ -894,7 +896,7 @@ final class AwsClientChain {
         if (e instanceof J.MethodInvocation) {
             J.MethodInvocation m = (J.MethodInvocation) e;
             if (m.getMethodType() != null && m.getMethodType().isConstructor() &&
-                isOfType(m.getMethodType().getDeclaringType(), type)) {
+                   isOfType(m.getMethodType().getDeclaringType(), type)) {
                 return arguments(m);
             }
         }
@@ -913,7 +915,7 @@ final class AwsClientChain {
             return ((J.FieldAccess) e).getSimpleName();
         }
         if (e instanceof J.Identifier && ((J.Identifier) e).getFieldType() != null &&
-            TypeUtils.isOfClassType(((J.Identifier) e).getFieldType().getOwner(), V1_REGIONS)) {
+               TypeUtils.isOfClassType(((J.Identifier) e).getFieldType().getOwner(), V1_REGIONS)) {
             return ((J.Identifier) e).getSimpleName();
         }
         return null;

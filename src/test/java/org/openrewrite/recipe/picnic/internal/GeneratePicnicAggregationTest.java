@@ -31,17 +31,17 @@ class GeneratePicnicAggregationTest {
     void picnicYmlMatchesPicnicJarContents() throws Exception {
         List<String> recipes = GeneratePicnicAggregation.findRulesRecipesOnClasspath();
         assertThat(recipes)
-          .as("Expected to find Picnic *RulesRecipes classes on the test classpath")
-          .isNotEmpty();
+               .as("Expected to find Picnic *RulesRecipes classes on the test classpath")
+               .isNotEmpty();
 
         String expected = GeneratePicnicAggregation.renderYaml(recipes);
         String fileContent = Files.readString(PICNIC_YML);
         int generatedStart = fileContent.indexOf(GeneratePicnicAggregation.GENERATED_MARKER);
         assertThat(generatedStart)
-          .as("%s is missing the generator marker; run `./gradlew generatePicnicAggregation` to regenerate.", PICNIC_YML)
-          .isNotNegative();
+               .as("%s is missing the generator marker; run `./gradlew generatePicnicAggregation` to regenerate.", PICNIC_YML)
+               .isNotNegative();
         assertThat(fileContent.substring(generatedStart))
-          .as("%s is out of sync with the Picnic error-prone-contrib jar; run `./gradlew generatePicnicAggregation` to regenerate.", PICNIC_YML)
-          .isEqualTo(expected);
+               .as("%s is out of sync with the Picnic error-prone-contrib jar; run `./gradlew generatePicnicAggregation` to regenerate.", PICNIC_YML)
+               .isEqualTo(expected);
     }
 }

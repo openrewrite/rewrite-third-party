@@ -44,8 +44,8 @@ import static java.util.Objects.requireNonNull;
 public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumulator> {
 
     @Option(displayName = "Generate helpers",
-            description = AwsMigrationScope.GENERATE_HELPERS,
-            required = false)
+           description = AwsMigrationScope.GENERATE_HELPERS,
+           required = false)
     @Nullable
     Boolean generateHelpers;
 
@@ -58,7 +58,7 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
     private static final String V2_S3_CLIENT = "software.amazon.awssdk.services.s3.S3Client";
 
     private static final MethodMatcher GET_OBJECT_TO_FILE = new MethodMatcher(AMAZON_S3 +
-            " getObject(com.amazonaws.services.s3.model.GetObjectRequest, java.io.File)", true);
+           " getObject(com.amazonaws.services.s3.model.GetObjectRequest, java.io.File)", true);
     private static final MethodMatcher DOES_OBJECT_EXIST = new MethodMatcher(AMAZON_S3 + " doesObjectExist(String, String)", true);
     private static final MethodMatcher DOES_BUCKET_EXIST_V2 = new MethodMatcher(AMAZON_S3 + " doesBucketExistV2(String)", true);
     private static final MethodMatcher DOES_BUCKET_EXIST = new MethodMatcher(AMAZON_S3 + " doesBucketExist(String)", true);
@@ -111,11 +111,11 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
 
     @Getter
     final String description = "Runs before `software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2` and converts S3 calls it would leave " +
-            "broken: `doesObjectExist`/`doesBucketExist[V2]` through a generated `S3Compat` that copies v1's logic, " +
-            "`generatePresignedUrl(GeneratePresignedUrlRequest)` to `S3Presigner` through a generated `S3PresignerHolder`, " +
-            "`CannedAccessControlList` to `ObjectCannedACL`/`BucketCannedACL`, or to v1's header string where v2 has no constant, " +
-            "`listNextBatchOfObjects` loops to a paginator and `TransferManager` to `S3TransferManager` with the `S3AsyncClient` it " +
-            "requires. POST and PATCH URLs, which `S3Presigner` cannot produce, are signed with SigV4 query parameters as v1 did.";
+           "broken: `doesObjectExist`/`doesBucketExist[V2]` through a generated `S3Compat` that copies v1's logic, " +
+           "`generatePresignedUrl(GeneratePresignedUrlRequest)` to `S3Presigner` through a generated `S3PresignerHolder`, " +
+           "`CannedAccessControlList` to `ObjectCannedACL`/`BucketCannedACL`, or to v1's header string where v2 has no constant, " +
+           "`listNextBatchOfObjects` loops to a paginator and `TransferManager` to `S3TransferManager` with the `S3AsyncClient` it " +
+           "requires. POST and PATCH URLs, which `S3Presigner` cannot produce, are signed with SigV4 query parameters as v1 did.";
 
     transient S3ResidualChanges changes = new S3ResidualChanges(this);
 
@@ -232,8 +232,8 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
                 ShimTarget existing = acc.locations.get(key);
                 // Main wins so that tests can see the shim, then the first package in path order keeps the choice stable
                 if (existing == null || (!existing.main && main) ||
-                    (existing.main == main && sourceRoot(cu).resolve(pkg.replace('.', '/')).toString()
-                            .compareTo(existing.sourceRoot.resolve(existing.pkg.replace('.', '/')).toString()) < 0)) {
+                       (existing.main == main && sourceRoot(cu).resolve(pkg.replace('.', '/')).toString()
+                              .compareTo(existing.sourceRoot.resolve(existing.pkg.replace('.', '/')).toString()) < 0)) {
                     acc.locations.put(key, new ShimTarget(sourceRoot(cu), pkg, main, shimMarkers(cu)));
                 }
                 shim.computeIfAbsent(key, k -> new TreeSet<>()).add(shimMethod);
@@ -278,9 +278,9 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
             parser.dependsOn(S3Shims.presignRequest(t.pkg));
         }
         return parser.build().parse(ctx, source)
-                .findFirst()
-                .map(sf -> sf.withSourcePath(path)
-                        .withMarkers(t.markers));
+               .findFirst()
+               .map(sf -> sf.withSourcePath(path)
+                      .withMarkers(t.markers));
     }
 
     @Override
@@ -296,14 +296,14 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
                 ShimTarget request = acc.target(acc.presignRequest, projectKey(cu));
                 if (request != null) {
                     cu = (J.CompilationUnit) new ChangeType(PRESIGN_REQUEST, request.pkg + "." + S3Shims.PRESIGN_REQUEST_CLASS, true)
-                            .getVisitor().visitNonNull(cu, ctx);
+                           .getVisitor().visitNonNull(cu, ctx);
                 }
                 // The shims take the v2 method enum. Files that still call the 4-arg overload keep v1's HttpMethod, because
                 // v2-migration recognises that call by the printed `HttpMethod.X` argument.
                 if ((request != null || holder != null && holder.methods.contains(S3Shims.PRESIGN)) &&
-                    new UsesMethod<>(PRESIGN_4_ARGS).visitNonNull(cu, ctx) == cu) {
+                       new UsesMethod<>(PRESIGN_4_ARGS).visitNonNull(cu, ctx) == cu) {
                     cu = (J.CompilationUnit) new ChangeType(V1_HTTP_METHOD, "software.amazon.awssdk.http.SdkHttpMethod", true)
-                            .getVisitor().visitNonNull(cu, ctx);
+                           .getVisitor().visitNonNull(cu, ctx);
                 }
                 return cu;
             }
@@ -322,7 +322,7 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
             J cu = super.visitCompilationUnit(compilationUnit, ctx);
             if (cu != compilationUnit && !bucketContext) {
                 cu = (J.CompilationUnit) new ChangeType(CANNED_ACL, "software.amazon.awssdk.services.s3.model.ObjectCannedACL", true)
-                        .getVisitor().visitNonNull(cu, ctx);
+                       .getVisitor().visitNonNull(cu, ctx);
             }
             return cu;
         }
@@ -333,8 +333,8 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
             JavaType.Method mt = m.getMethodType();
             // v2-migration renames withCannedAcl to withAcl only while its parameter is still CannedAccessControlList
             if (mt != null && mt.getDeclaringType().getFullyQualifiedName().startsWith(V1_MODEL) &&
-                ("withCannedAcl".equals(m.getSimpleName()) || "setCannedAcl".equals(m.getSimpleName())) &&
-                mt.getParameterTypes().size() == 1 && TypeUtils.isOfClassType(mt.getParameterTypes().get(0), CANNED_ACL)) {
+                   ("withCannedAcl".equals(m.getSimpleName()) || "setCannedAcl".equals(m.getSimpleName())) &&
+                   mt.getParameterTypes().size() == 1 && TypeUtils.isOfClassType(mt.getParameterTypes().get(0), CANNED_ACL)) {
                 String name = m.getSimpleName().startsWith("with") ? "withAcl" : "setAcl";
                 JavaType.Method renamed = mt.withName(name);
                 return m.withName(m.getName().withSimpleName(name).withType(renamed));
@@ -357,31 +357,31 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
             if (constant == null && value != null && isArgument(getCursor())) {
                 // v2's request builders also take the canned ACL as a string, so v1's header value is sent unchanged
                 changes.insertRow(ctx, new S3ResidualChanges.Row(sourcePath, "CannedAccessControlList." + fa.getSimpleName(), "migrated",
-                        "No " + v2Enum + " constant; passed as the string \"" + value + "\""));
+                       "No " + v2Enum + " constant; passed as the string \"" + value + "\""));
                 return new J.Literal(Tree.randomId(), fa.getPrefix(), fa.getMarkers(), value, "\"" + value + "\"", null, JavaType.Primitive.String);
             }
             if (constant == null && !bucket && "LogDeliveryWrite".equals(fa.getSimpleName())) {
                 // S3 accepts log-delivery-write only on buckets, so v1 sent a header S3 rejected for objects
                 constant = "BUCKET_OWNER_FULL_CONTROL";
                 comment = " S3 accepts log-delivery-write only for buckets; v2 ObjectCannedACL has no such constant, so the " +
-                          "object is given to the bucket owner instead ";
+                       "object is given to the bucket owner instead ";
             }
             if (constant == null) {
                 bucketContext |= bucket;
                 changes.insertRow(ctx, new S3ResidualChanges.Row(sourcePath, "CannedAccessControlList." + fa.getSimpleName(), "unmigrated",
-                        "No " + v2Enum + " constant"));
+                       "No " + v2Enum + " constant"));
                 return SearchResult.found(fa, "v2 " + v2Enum + " has no equivalent of " + fa.getSimpleName());
             }
             String fqn = "software.amazon.awssdk.services.s3.model." + v2Enum;
             maybeRemoveImport(CANNED_ACL);
             maybeAddImport(fqn);
             J.FieldAccess replaced = JavaTemplate.builder(v2Enum + "." + constant)
-                    .imports(fqn)
-                    .javaParser(v2Parser(ctx))
-                    .build()
-                    .apply(getCursor(), fa.getCoordinates().replace());
+                   .imports(fqn)
+                   .javaParser(v2Parser(ctx))
+                   .build()
+                   .apply(getCursor(), fa.getCoordinates().replace());
             return comment == null ? replaced :
-                    Comments.of(new Cursor(getCursor().getParentOrThrow(), replaced)).multilineComment(comment, Comments.Placement.BEFORE, " ");
+                   Comments.of(new Cursor(getCursor().getParentOrThrow(), replaced)).multilineComment(comment, Comments.Placement.BEFORE, " ");
         }
 
         private boolean isArgument(Cursor cursor) {
@@ -466,7 +466,7 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
             }));
             // The loop moved out of the do/while, one level of indentation up
             return edited.withStatements(ListUtils.map(edited.getStatements(), s -> unwrapped.contains(s.getId()) ?
-                    autoFormat(s, ctx, new Cursor(getCursor().getParentOrThrow(), edited)) : s));
+                   autoFormat(s, ctx, new Cursor(getCursor().getParentOrThrow(), edited)) : s));
         }
 
         @Override
@@ -486,7 +486,7 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
                     }
                     changes.insertRow(ctx, new S3ResidualChanges.Row(sourcePath, m.getSimpleName(), "unmigrated", "Mockito stub"));
                     return SearchResult.found(m, "Stubs a v1-only method: stub the v2 call that " + S3Shims.PRESIGNER_HOLDER +
-                            " makes instead");
+                           " makes instead");
                 }
                 if (m.getSelect() == null) {
                     return m;
@@ -494,13 +494,13 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
             }
             if (doesExist && compat != null) {
                 changes.insertRow(ctx, new S3ResidualChanges.Row(sourcePath, m.getSimpleName(), "migrated",
-                        S3Shims.S3_COMPAT + "." + m.getSimpleName() + " copies v1's status code handling"));
+                       S3Shims.S3_COMPAT + "." + m.getSimpleName() + " copies v1's status code handling"));
                 String args = m.getArguments().size() == 2 ? ", #{any(String)}, #{any(String)})" : ", #{any(String)})";
                 List<Object> params = new ArrayList<>();
                 params.add(requireNonNull(m.getSelect()));
                 params.addAll(m.getArguments());
                 return shimCall(compat, S3Shims.S3_COMPAT, S3Shims.S3_COMPAT + "." + m.getSimpleName() +
-                        "(#{any(" + V2_S3_CLIENT + ")}" + args, params, ctx);
+                       "(#{any(" + V2_S3_CLIENT + ")}" + args, params, ctx);
             }
             if (PRESIGN.matches(method) && holder != null) {
                 return presign(m, sourcePath, ctx);
@@ -512,8 +512,8 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
                 TransferManagerBuilderChain chain = transferManagerBuilder(method);
                 if (chain != null) {
                     changes.insertRow(ctx, new S3ResidualChanges.Row(sourcePath, "TransferManagerBuilder", "migrated",
-                            "S3TransferManager on a multipart S3AsyncClient built from the sync client's region, credentials and endpoint" +
-                            (chain.executor != null ? "; the executor now completes futures and runs directory transfers instead of part uploads" : "")));
+                           "S3TransferManager on a multipart S3AsyncClient built from the sync client's region, credentials and endpoint" +
+                                  (chain.executor != null ? "; the executor now completes futures and runs directory transfers instead of part uploads" : "")));
                     return transferManager(chain.s3Client, chain.executor, ctx);
                 }
             }
@@ -528,13 +528,13 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
             }
             J.NewClass n = (J.NewClass) j;
             if (TM_NEW.matches(n) && compat != null && !n.getArguments().isEmpty() && n.getArguments().size() <= 2 &&
-                TypeUtils.isAssignableTo(AMAZON_S3, n.getArguments().get(0).getType())) {
+                   TypeUtils.isAssignableTo(AMAZON_S3, n.getArguments().get(0).getType())) {
                 String sourcePath = getCursor().firstEnclosingOrThrow(SourceFile.class).getSourcePath().toString();
                 Expression executor = n.getArguments().size() == 2 ? n.getArguments().get(1) : null;
                 changes.insertRow(ctx, new S3ResidualChanges.Row(sourcePath, "new TransferManager", "migrated",
-                        "S3TransferManager on a multipart S3AsyncClient built from the sync client's region, credentials and endpoint" +
-                        (executor != null ? "; the executor now completes futures and runs directory transfers instead of part " +
-                                "uploads, and closing the transfer manager no longer shuts it down" : "")));
+                       "S3TransferManager on a multipart S3AsyncClient built from the sync client's region, credentials and endpoint" +
+                              (executor != null ? "; the executor now completes futures and runs directory transfers instead of part " +
+                                     "uploads, and closing the transfer manager no longer shuts it down" : "")));
                 return transferManager(n.getArguments().get(0), executor, ctx);
             }
             return n;
@@ -546,23 +546,23 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
             List<Object> params = new ArrayList<>();
             params.add(s3);
             String code = "S3TransferManager.builder().s3Client(" + S3Shims.S3_COMPAT + "." + S3Shims.ASYNC_CLIENT +
-                          "(#{any(" + V2_S3_CLIENT + ")}))";
+                   "(#{any(" + V2_S3_CLIENT + ")}))";
             if (executor != null) {
                 code += ".executor(#{any(java.util.concurrent.Executor)})";
                 params.add(executor);
             }
             return shimCall(requireNonNull(compat), S3Shims.S3_COMPAT, code + ".build()", params, ctx,
-                    "software.amazon.awssdk.transfer.s3.S3TransferManager");
+                   "software.amazon.awssdk.transfer.s3.S3TransferManager");
         }
 
         private J presign(J.MethodInvocation m, String sourcePath, ExecutionContext ctx) {
             PresignSite site = PresignSite.analyze(m, getCursor());
             if (site.unsupported != null) {
                 changes.insertRow(ctx, new S3ResidualChanges.Row(sourcePath, "generatePresignedUrl(GeneratePresignedUrlRequest)",
-                        "migrated", "The request is built elsewhere (" + site.unsupported + "), so it becomes a generated " +
-                                    S3Shims.PRESIGN_REQUEST_CLASS + " signed by " + S3Shims.PRESIGNER_HOLDER + ".presign"));
+                       "migrated", "The request is built elsewhere (" + site.unsupported + "), so it becomes a generated " +
+                       S3Shims.PRESIGN_REQUEST_CLASS + " signed by " + S3Shims.PRESIGNER_HOLDER + ".presign"));
                 return shimCall(requireNonNull(holder), S3Shims.PRESIGNER_HOLDER, S3Shims.PRESIGNER_HOLDER +
-                        ".presign(#{any(" + V2_S3_CLIENT + ")}, #{any()})", Arrays.asList(m.getSelect(), m.getArguments().get(0)), ctx);
+                       ".presign(#{any(" + V2_S3_CLIENT + ")}, #{any()})", Arrays.asList(m.getSelect(), m.getArguments().get(0)), ctx);
             }
             List<Object> params = new ArrayList<>();
             params.add(requireNonNull(m.getSelect()));
@@ -615,8 +615,8 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
             maybeRemoveImport("com.amazonaws.services.s3.Headers");
             maybeRemoveImport(V1_HTTP_METHOD);
             changes.insertRow(ctx, new S3ResidualChanges.Row(sourcePath, "generatePresignedUrl(GeneratePresignedUrlRequest)", "migrated",
-                    "S3Presigner from " + S3Shims.PRESIGNER_HOLDER + (site.expiration == null ? "; v1's default 15 minute expiry made explicit" : "") +
-                    (site.httpMethodConstant == null ? "; POST and PATCH are signed directly with SigV4, as S3Presigner has neither" : "")));
+                   "S3Presigner from " + S3Shims.PRESIGNER_HOLDER + (site.expiration == null ? "; v1's default 15 minute expiry made explicit" : "") +
+                          (site.httpMethodConstant == null ? "; POST and PATCH are signed directly with SigV4, as S3Presigner has neither" : "")));
             J presigned = shimCall(requireNonNull(holder), S3Shims.PRESIGNER_HOLDER, code, params, ctx, imports.toArray(new String[0]));
             return autoFormat(presigned, ctx, getCursor().getParentOrThrow());
         }
@@ -626,7 +626,7 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
             J.ForEachLoop f = (J.ForEachLoop) super.visitForEachLoop(forLoop, ctx);
             Expression iterable = f.getControl().getIterable();
             if (!(iterable instanceof J.MethodInvocation) || !GET_OBJECT_SUMMARIES.matches(iterable) ||
-                !(((J.MethodInvocation) iterable).getSelect() instanceof J.Identifier)) {
+                   !(((J.MethodInvocation) iterable).getSelect() instanceof J.Identifier)) {
                 return f;
             }
             String listing = ((J.Identifier) requireNonNull(((J.MethodInvocation) iterable).getSelect())).getSimpleName();
@@ -643,11 +643,11 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
             J.Block outer = outerCursor.getValue();
             // Canonical shape: process the page, fetch the next one, loop while it is truncated
             if (doBody.getStatements().size() != 2 || doBody.getStatements().get(0) != forLoop ||
-                !isAssignmentOf(doBody.getStatements().get(1), listing, LIST_NEXT_BATCH) ||
-                !(doWhile.getWhileCondition().getTree() instanceof J.MethodInvocation) ||
-                !IS_TRUNCATED.matches(doWhile.getWhileCondition().getTree()) ||
-                !isIdentifier(((J.MethodInvocation) doWhile.getWhileCondition().getTree()).getSelect(), listing) ||
-                countReferences(forLoop.getBody(), listing) > 0) {
+                   !isAssignmentOf(doBody.getStatements().get(1), listing, LIST_NEXT_BATCH) ||
+                   !(doWhile.getWhileCondition().getTree() instanceof J.MethodInvocation) ||
+                   !IS_TRUNCATED.matches(doWhile.getWhileCondition().getTree()) ||
+                   !isIdentifier(((J.MethodInvocation) doWhile.getWhileCondition().getTree()).getSelect(), listing) ||
+                   countReferences(forLoop.getBody(), listing) > 0) {
                 return f;
             }
             int doIndex = outer.getStatements().indexOf(doWhile);
@@ -657,8 +657,8 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
             Statement init = outer.getStatements().get(doIndex - 1);
             J.MethodInvocation listObjects = listObjectsInitializer(init, listing);
             if (listObjects == null || listObjects.getSelect() == null ||
-                listObjects.getArguments().isEmpty() || listObjects.getArguments().size() > 2 ||
-                !listObjects.getArguments().stream().allMatch(a -> TypeUtils.isString(a.getType()))) {
+                   listObjects.getArguments().isEmpty() || listObjects.getArguments().size() > 2 ||
+                   !listObjects.getArguments().stream().allMatch(a -> TypeUtils.isString(a.getType()))) {
                 return f;
             }
             Set<UUID> remove = new HashSet<>();
@@ -680,20 +680,20 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
             unwrapDoWhile.add(doWhile.getId());
             String sourcePath = getCursor().firstEnclosingOrThrow(SourceFile.class).getSourcePath().toString();
             changes.insertRow(ctx, new S3ResidualChanges.Row(sourcePath, "listNextBatchOfObjects loop", "bug fixed",
-                    "Paginator over ListObjectsV2. The v1 do/while fetched the next page before testing isTruncated, so the last page " +
-                    "was never processed"));
+                   "Paginator over ListObjectsV2. The v1 do/while fetched the next page before testing isTruncated, so the last page " +
+                          "was never processed"));
             maybeRemoveImport(V1_MODEL + "ObjectListing");
             maybeAddImport("software.amazon.awssdk.services.s3.model.ListObjectsV2Request");
             List<Object> params = new ArrayList<>();
             params.add(listObjects.getSelect());
             params.addAll(listObjects.getArguments());
             String code = "#{any(" + V2_S3_CLIENT + ")}.listObjectsV2Paginator(ListObjectsV2Request.builder().bucket(#{any(String)})" +
-                          (listObjects.getArguments().size() == 2 ? ".prefix(#{any(String)})" : "") + ".build()).contents()";
+                   (listObjects.getArguments().size() == 2 ? ".prefix(#{any(String)})" : "") + ".build()).contents()";
             Expression paginated = JavaTemplate.builder(code)
-                    .imports("software.amazon.awssdk.services.s3.model.ListObjectsV2Request")
-                    .javaParser(v2Parser(ctx))
-                    .build()
-                    .apply(new Cursor(getCursor(), iterable), iterable.getCoordinates().replace(), params.toArray());
+                   .imports("software.amazon.awssdk.services.s3.model.ListObjectsV2Request")
+                   .javaParser(v2Parser(ctx))
+                   .build()
+                   .apply(new Cursor(getCursor(), iterable), iterable.getCoordinates().replace(), params.toArray());
             return f.withControl(f.getControl().withIterable(paginated));
         }
 
@@ -706,14 +706,14 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
                 return m;
             }
             changes.insertRow(ctx, new S3ResidualChanges.Row(sourcePath, "getObject(GetObjectRequest, File)", "migrated",
-                    S3Shims.S3_COMPAT + ".prepareDownload creates the directories and replaces the file, as v1 did"));
+                   S3Shims.S3_COMPAT + ".prepareDownload creates the directories and replaces the file, as v1 did"));
             String fqn = compat.pkg + "." + S3Shims.S3_COMPAT;
             maybeAddImport(fqn);
             Expression prepared = JavaTemplate.builder(S3Shims.S3_COMPAT + ".prepareDownload(#{any(java.io.File)})")
-                    .imports(fqn)
-                    .javaParser(v2Parser(ctx).dependsOn(S3Shims.s3Compat(compat.pkg, singleton(S3Shims.PREPARE_DOWNLOAD))))
-                    .build()
-                    .apply(new Cursor(getCursor(), file), file.getCoordinates().replace(), file);
+                   .imports(fqn)
+                   .javaParser(v2Parser(ctx).dependsOn(S3Shims.s3Compat(compat.pkg, singleton(S3Shims.PREPARE_DOWNLOAD))))
+                   .build()
+                   .apply(new Cursor(getCursor(), file), file.getCoordinates().replace(), file);
             return m.withArguments(ListUtils.map(m.getArguments(), (i, a) -> i == 1 ? prepared : a));
         }
 
@@ -724,18 +724,18 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
                 maybeAddImport(i);
             }
             String stub = S3Shims.S3_COMPAT.equals(className) ?
-                    S3Shims.s3Compat(target.pkg, new HashSet<>(Arrays.asList(S3Shims.DOES_OBJECT_EXIST, S3Shims.DOES_BUCKET_EXIST,
-                            S3Shims.DOES_BUCKET_EXIST_V2, S3Shims.ASYNC_CLIENT))) :
-                    S3Shims.presignerHolder(target.pkg, new HashSet<>(Arrays.asList(S3Shims.PRESIGN, S3Shims.PRESIGN_REQUEST)));
+                   S3Shims.s3Compat(target.pkg, new HashSet<>(Arrays.asList(S3Shims.DOES_OBJECT_EXIST, S3Shims.DOES_BUCKET_EXIST,
+                          S3Shims.DOES_BUCKET_EXIST_V2, S3Shims.ASYNC_CLIENT))) :
+                   S3Shims.presignerHolder(target.pkg, new HashSet<>(Arrays.asList(S3Shims.PRESIGN, S3Shims.PRESIGN_REQUEST)));
             List<String> allImports = new ArrayList<>(Arrays.asList(imports));
             allImports.add(fqn);
             return JavaTemplate.builder(code)
-                    .imports(allImports.toArray(new String[0]))
-                    .javaParser(v2Parser(ctx).dependsOn(stub, S3Shims.presignRequest(target.pkg)))
-                    .build()
-                    .apply(getCursor(), getCursor().getValue() instanceof J.NewClass ?
-                            ((J.NewClass) getCursor().getValue()).getCoordinates().replace() :
-                            ((J.MethodInvocation) getCursor().getValue()).getCoordinates().replace(), params.toArray());
+                   .imports(allImports.toArray(new String[0]))
+                   .javaParser(v2Parser(ctx).dependsOn(stub, S3Shims.presignRequest(target.pkg)))
+                   .build()
+                   .apply(getCursor(), getCursor().getValue() instanceof J.NewClass ?
+                          ((J.NewClass) getCursor().getValue()).getCoordinates().replace() :
+                          ((J.MethodInvocation) getCursor().getValue()).getCoordinates().replace(), params.toArray());
         }
     }
 
@@ -766,7 +766,7 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
             if ("withS3Client".equals(m.getSimpleName()) && s3 == null) {
                 s3 = m.getArguments().get(0);
             } else if ("withExecutorFactory".equals(m.getSimpleName()) && m.getArguments().get(0) instanceof J.Lambda &&
-                       ((J.Lambda) m.getArguments().get(0)).getBody() instanceof Expression) {
+                   ((J.Lambda) m.getArguments().get(0)).getBody() instanceof Expression) {
                 executor = (Expression) ((J.Lambda) m.getArguments().get(0)).getBody();
             } else {
                 return null;
@@ -781,18 +781,23 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
      * {@code generatePresignedUrl} in the same block.
      */
     static class PresignSite {
-        @Nullable String unsupported;
+        @Nullable
+        String unsupported;
 
         Expression bucket;
         Expression key;
 
-        @Nullable Expression httpMethod;
+        @Nullable
+        Expression httpMethod;
 
-        @Nullable String httpMethodConstant = "GET";
+        @Nullable
+        String httpMethodConstant = "GET";
 
-        @Nullable Expression expiration;
+        @Nullable
+        Expression expiration;
 
-        @Nullable Expression contentType;
+        @Nullable
+        Expression contentType;
 
         final List<Map.Entry<String, Expression>> queryParameters = new ArrayList<>();
         final Set<UUID> removeStatements = new HashSet<>();
@@ -826,7 +831,7 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
                 for (int i = 0; i < callIndex; i++) {
                     Statement s = block.getStatements().get(i);
                     if (s instanceof J.VariableDeclarations && ((J.VariableDeclarations) s).getVariables().size() == 1 &&
-                        ((J.VariableDeclarations) s).getVariables().get(0).getSimpleName().equals(name)) {
+                           ((J.VariableDeclarations) s).getVariables().get(0).getSimpleName().equals(name)) {
                         declIndex = i;
                     }
                 }
@@ -846,7 +851,7 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
                         continue;
                     }
                     if (i < callIndex && s instanceof J.MethodInvocation && isIdentifier(((J.MethodInvocation) s).getSelect(), name) &&
-                        countReferences(s, name) == 1) {
+                           countReferences(s, name) == 1) {
                         mutators.add((J.MethodInvocation) s);
                         site.removeStatements.add(s.getId());
                     } else {
@@ -910,7 +915,7 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
                 Expression hm = site.httpMethod.unwrap();
                 J.Identifier constant = hm instanceof J.FieldAccess ? ((J.FieldAccess) hm).getName() : hm instanceof J.Identifier ? (J.Identifier) hm : null;
                 if (constant != null && constant.getFieldType() != null &&
-                    TypeUtils.isOfClassType(constant.getFieldType().getOwner(), V1_HTTP_METHOD)) {
+                       TypeUtils.isOfClassType(constant.getFieldType().getOwner(), V1_HTTP_METHOD)) {
                     site.httpMethodConstant = constant.getSimpleName();
                 }
             }
@@ -936,7 +941,7 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
             }
             J.Identifier name = u instanceof J.FieldAccess ? ((J.FieldAccess) u).getName() : u instanceof J.Identifier ? (J.Identifier) u : null;
             if (name != null && name.getFieldType() != null &&
-                TypeUtils.isOfClassType(name.getFieldType().getOwner(), "com.amazonaws.services.s3.Headers")) {
+                   TypeUtils.isOfClassType(name.getFieldType().getOwner(), "com.amazonaws.services.s3.Headers")) {
                 return V1_HEADERS.get(name.getSimpleName());
             }
             return null;
@@ -994,7 +999,7 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
 
     private static boolean isMain(SourceFile sf) {
         return sf.getMarkers().findFirst(JavaSourceSet.class).map(s -> "main".equals(s.getName()))
-                .orElse(!sf.getSourcePath().toString().replace('\\', '/').contains("/test/"));
+               .orElse(!sf.getSourcePath().toString().replace('\\', '/').contains("/test/"));
     }
 
     private static Path sourceRoot(J.CompilationUnit cu) {
@@ -1023,7 +1028,7 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
 
     static JavaParser.Builder<?, ?> v2Parser(ExecutionContext ctx) {
         return JavaParser.fromJavaVersion().classpathFromResources(ctx,
-                "s3-2", "s3-transfer-manager", "sdk-core", "aws-core", "regions", "auth", "utils", "http-client-spi", "identity-spi",
-                "http-auth-aws", "http-auth-spi");
+               "s3-2", "s3-transfer-manager", "sdk-core", "aws-core", "regions", "auth", "utils", "http-client-spi", "identity-spi",
+               "http-auth-aws", "http-auth-spi");
     }
 }

@@ -58,9 +58,9 @@ public class PreserveNonAwsTransitives extends ScanningRecipe<PreserveNonAwsTran
 
     static {
         GUARDED.put("org.apache.httpcomponents:httpclient", Arrays.asList(
-                "org.apache.http.client", "org.apache.http.impl.client", "org.apache.http.conn",
-                "org.apache.http.impl.conn", "org.apache.http.auth", "org.apache.http.impl.auth",
-                "org.apache.http.cookie", "org.apache.http.impl.cookie", "org.apache.http.impl.execchain"));
+               "org.apache.http.client", "org.apache.http.impl.client", "org.apache.http.conn",
+               "org.apache.http.impl.conn", "org.apache.http.auth", "org.apache.http.impl.auth",
+               "org.apache.http.cookie", "org.apache.http.impl.cookie", "org.apache.http.impl.execchain"));
         GUARDED.put("org.apache.httpcomponents:httpcore", singletonList("org.apache.http"));
         GUARDED.put("com.fasterxml.jackson.core:jackson-databind", singletonList("com.fasterxml.jackson.databind"));
         GUARDED.put("com.fasterxml.jackson.core:jackson-core", singletonList("com.fasterxml.jackson.core"));
@@ -81,10 +81,10 @@ public class PreserveNonAwsTransitives extends ScanningRecipe<PreserveNonAwsTran
 
     @Getter
     final String description = "Adds Apache HttpClient, Jackson, Joda-Time, Commons Logging, Ion and Brave as direct dependencies " +
-            "where the module's code uses them but only received them transitively through an AWS SDK v1 artifact " +
-            "(the `aws-java-sdk` bundle, `aws-java-sdk-*`, the awslabs request-signing interceptor or zipkin-aws' SQS " +
-            "tracing), which the " +
-            "migration removes. The previously resolved version is kept, or omitted when dependency management supplies it.";
+           "where the module's code uses them but only received them transitively through an AWS SDK v1 artifact " +
+           "(the `aws-java-sdk` bundle, `aws-java-sdk-*`, the awslabs request-signing interceptor or zipkin-aws' SQS " +
+           "tracing), which the " +
+           "migration removes. The previously resolved version is kept, or omitted when dependency management supplies it.";
 
     @Getter
     transient AwsSdkV2DependencyChanges changes = new AwsSdkV2DependencyChanges(this);
@@ -151,8 +151,8 @@ public class PreserveNonAwsTransitives extends ScanningRecipe<PreserveNonAwsTran
         }
         if (!used.isEmpty()) {
             acc.usesBySource.computeIfAbsent(s.getSourcePath(), k -> new ConcurrentHashMap<>())
-                    .computeIfAbsent(BuildFiles.isTestSource(s), k -> ConcurrentHashMap.newKeySet())
-                    .addAll(used);
+                   .computeIfAbsent(BuildFiles.isTestSource(s), k -> ConcurrentHashMap.newKeySet())
+                   .addAll(used);
         }
     }
 
@@ -176,13 +176,13 @@ public class PreserveNonAwsTransitives extends ScanningRecipe<PreserveNonAwsTran
         for (Map.Entry<Boolean, List<ResolvedDependency>> e : BuildFiles.directResolvedByTest(buildFile, ctx).entrySet()) {
             Map<String, ResolvedDependency> all = BuildFiles.reachable(e.getValue(), d -> true);
             Map<String, ResolvedDependency> withoutAws = BuildFiles.reachable(e.getValue(),
-                    d -> !isAwsV1Artifact(d.getGroupId(), d.getArtifactId()));
+                   d -> !isAwsV1Artifact(d.getGroupId(), d.getArtifactId()));
             for (String ga : GUARDED.keySet()) {
                 ResolvedDependency d = all.get(ga);
                 if (d != null && !withoutAws.containsKey(ga)) {
                     acc.awsOnlyByModule.computeIfAbsent(module, k -> new ConcurrentHashMap<>())
-                            .computeIfAbsent(e.getKey(), k -> new ConcurrentHashMap<>())
-                            .put(ga, d.getVersion());
+                           .computeIfAbsent(e.getKey(), k -> new ConcurrentHashMap<>())
+                           .put(ga, d.getVersion());
                 }
             }
         }
@@ -232,8 +232,8 @@ public class PreserveNonAwsTransitives extends ScanningRecipe<PreserveNonAwsTran
             result = add(result, parts[0], parts[1], version, testOnly, ctx);
             if (result != before) {
                 table.insertRow(ctx, new AwsSdkV2DependencyChanges.Row(buildFile.getSourcePath().toString(),
-                        "preserved-transitive", ga + ":" + version,
-                        "Used by the module's code and previously resolved only through an AWS SDK v1 artifact"));
+                       "preserved-transitive", ga + ":" + version,
+                       "Used by the module's code and previously resolved only through an AWS SDK v1 artifact"));
             }
         }
         return result;
@@ -258,12 +258,12 @@ public class PreserveNonAwsTransitives extends ScanningRecipe<PreserveNonAwsTran
     }
 
     private static SourceFile add(SourceFile buildFile, String groupId, String artifactId, String version,
-                                  boolean testOnly, ExecutionContext ctx) {
+           boolean testOnly, ExecutionContext ctx) {
         if (buildFile instanceof Xml.Document) {
             MavenResolutionResult mrr = MavenExecutionContextView.view(ctx).getResolutionResult(buildFile).get();
             boolean managed = mrr.getPom().getManagedVersion(groupId, artifactId, null, null) != null;
             Xml.Document pom = BuildFiles.addMavenDependency((Xml.Document) buildFile, groupId, artifactId,
-                    managed ? null : version, testOnly ? "test" : null, ctx);
+                   managed ? null : version, testOnly ? "test" : null, ctx);
             return pom == buildFile ? pom : (Xml.Document) new UpdateMavenModel<ExecutionContext>().visitNonNull(pom, ctx);
         }
         GradleProject gp = buildFile.getMarkers().findFirst(GradleProject.class).orElse(null);
@@ -276,6 +276,6 @@ public class PreserveNonAwsTransitives extends ScanningRecipe<PreserveNonAwsTran
         }
         // Gradle has no reliable view of what a dependency-management plugin would supply, so keep the resolved version.
         return (SourceFile) new AddDependencyVisitor(groupId, artifactId, version, null, configuration,
-                null, null, null, BuildFiles::isTopLevelDependencies, null).visitNonNull(buildFile, ctx);
+               null, null, null, BuildFiles::isTopLevelDependencies, null).visitNonNull(buildFile, ctx);
     }
 }

@@ -42,12 +42,12 @@ public class FindDeclaredDependency extends ScanningRecipe<Set<String>> {
     String groupIdPattern;
 
     @Option(displayName = "Artifact pattern", description = "Glob for the artifact ID, or several separated by commas.",
-            example = "spring-cloud-aws*,spring-cloud-starter-aws*")
+           example = "spring-cloud-aws*,spring-cloud-starter-aws*")
     String artifactIdPattern;
 
     @Option(displayName = "Version", description = "A version selector such as `2.x`. Declarations without a version " +
-                                                    "they resolve themselves are not matched when it is set.",
-            example = "2.x", required = false)
+           "they resolve themselves are not matched when it is set.",
+           example = "2.x", required = false)
     @Nullable
     String version;
 
@@ -86,9 +86,9 @@ public class FindDeclaredDependency extends ScanningRecipe<Set<String>> {
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
                 if (tree instanceof SourceFile) {
                     tree.getMarkers().findFirst(MavenResolutionResult.class).map(currentMrr -> MavenExecutionContextView.view(ctx).getResolutionResult(currentMrr))
-                            .ifPresent(mrr -> ownGroups.add(mrr.getPom().getGroupId()));
+                           .ifPresent(mrr -> ownGroups.add(mrr.getPom().getGroupId()));
                     tree.getMarkers().findFirst(GradleProject.class)
-                            .ifPresent(gp -> ownGroups.add(gp.getGroup()));
+                           .ifPresent(gp -> ownGroups.add(gp.getGroup()));
                 }
                 return tree;
             }
@@ -113,8 +113,8 @@ public class FindDeclaredDependency extends ScanningRecipe<Set<String>> {
                         for (ResolvedDependency r : DeclaredDependencies.broughtIn(sf, d, ctx)) {
                             if (matches(r.getGroupId(), r.getArtifactId(), r.getVersion(), versions)) {
                                 found.computeIfAbsent(d.getTreeId(), k -> new LinkedHashSet<>())
-                                        .add(r.getGroupId() + ":" + r.getArtifactId() + ":" + r.getVersion() +
-                                             " via " + d.getGroupId() + ":" + d.getArtifactId());
+                                       .add(r.getGroupId() + ":" + r.getArtifactId() + ":" + r.getVersion() +
+                                              " via " + d.getGroupId() + ":" + d.getArtifactId());
                             }
                         }
                     }

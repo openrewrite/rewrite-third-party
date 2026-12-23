@@ -38,20 +38,20 @@ import java.util.concurrent.ConcurrentHashMap;
 public class MarkKinesisClientLibraryV1 extends ScanningRecipe<MarkKinesisClientLibraryV1.Accumulator> {
 
     private static final String KCL_TEXT = AwsSdkV1Remnants.UNMIGRATABLE_MARKER_PREFIX + ": Kinesis Client Library 1.x " +
-            "(`com.amazonaws:amazon-kinesis-client`) only works with SDK v1 and has no drop-in v2 release. Port this consumer " +
-            "to KCL 2.x/3.x (`software.amazon.kinesis:amazon-kinesis-client`: `Scheduler`, `ShardRecordProcessor`, " +
-            "v2 `KinesisAsyncClient`/`DynamoDbAsyncClient`/`CloudWatchAsyncClient`).";
+           "(`com.amazonaws:amazon-kinesis-client`) only works with SDK v1 and has no drop-in v2 release. Port this consumer " +
+           "to KCL 2.x/3.x (`software.amazon.kinesis:amazon-kinesis-client`: `Scheduler`, `ShardRecordProcessor`, " +
+           "v2 `KinesisAsyncClient`/`DynamoDbAsyncClient`/`CloudWatchAsyncClient`).";
 
     public static final String CODE_MARKER = KCL_TEXT +
-            " Clients passed in here were migrated to v2, so this code will not compile until it is ported.";
+           " Clients passed in here were migrated to v2, so this code will not compile until it is ported.";
 
     @Getter
     final String displayName = "Mark Kinesis Client Library 1.x";
 
     @Getter
     final String description = "Marks files that use Kinesis Client Library 1.x and its dependency declaration, which " +
-            "keep AWS SDK v1 and must be ported to KCL 2.x/3.x by hand, and records them as unmigratable remnants. A declaration " +
-            "that no code in its module uses is removed.";
+           "keep AWS SDK v1 and must be ported to KCL 2.x/3.x by hand, and records them as unmigratable remnants. A declaration " +
+           "that no code in its module uses is removed.";
 
     @Getter
     transient AwsSdkV1Remnants remnants = new AwsSdkV1Remnants(this);
@@ -81,7 +81,7 @@ public class MarkKinesisClientLibraryV1 extends ScanningRecipe<MarkKinesisClient
     static boolean usesKcl(JavaSourceFile s) {
         for (JavaType type : s.getTypesInUse().getTypesInUse()) {
             if (type instanceof JavaType.FullyQualified &&
-                AwsSdkV2Coordinates.isKclV1Type(((JavaType.FullyQualified) type).getFullyQualifiedName())) {
+                   AwsSdkV2Coordinates.isKclV1Type(((JavaType.FullyQualified) type).getFullyQualifiedName())) {
                 return true;
             }
         }
@@ -131,24 +131,24 @@ public class MarkKinesisClientLibraryV1 extends ScanningRecipe<MarkKinesisClient
                     }.visitNonNull(s, ctx);
                     // Nothing in the module uses KCL 1.x, so the declaration is dropped rather than ported
                     return marked == s || code ? marked :
-                            (Tree) new org.openrewrite.maven.RemoveDependency("com.amazonaws", "amazon-kinesis-client", null)
-                                    .getVisitor().visitNonNull(s, ctx);
+                           (Tree) new org.openrewrite.maven.RemoveDependency("com.amazonaws", "amazon-kinesis-client", null)
+                                  .getVisitor().visitNonNull(s, ctx);
                 } else if (BuildFiles.isGradleBuild(s)) {
                     SourceFile marked = (SourceFile) new GradleDependency.Matcher().groupId("com.amazonaws").artifactId("amazon-kinesis-client")
-                            .asVisitor((GradleDependency dep, ExecutionContext c) -> {
-                                String v = dep.getDeclaredVersion();
-                                if (!isKclV1(dep.getDeclaredGroupId(), dep.getDeclaredArtifactId(), v)) {
-                                    return dep.getTree();
-                                }
-                                return code ? mark(dep.getTree(), path, "com.amazonaws:amazon-kinesis-client" + (v == null ? "" : ":" + v), c) :
-                                        SearchResult.found(dep.getTree());
-                            }).visitNonNull(s, ctx);
+                           .asVisitor((GradleDependency dep, ExecutionContext c) -> {
+                               String v = dep.getDeclaredVersion();
+                               if (!isKclV1(dep.getDeclaredGroupId(), dep.getDeclaredArtifactId(), v)) {
+                                   return dep.getTree();
+                               }
+                               return code ? mark(dep.getTree(), path, "com.amazonaws:amazon-kinesis-client" + (v == null ? "" : ":" + v), c) :
+                                      SearchResult.found(dep.getTree());
+                           }).visitNonNull(s, ctx);
                     return marked == s || code ? marked :
-                            (Tree) new org.openrewrite.gradle.RemoveDependency("com.amazonaws", "amazon-kinesis-client", null)
-                                    .getVisitor().visitNonNull(s, ctx);
+                           (Tree) new org.openrewrite.gradle.RemoveDependency("com.amazonaws", "amazon-kinesis-client", null)
+                                  .getVisitor().visitNonNull(s, ctx);
                 } else if (acc.sourcesUsingKcl.contains(s.getSourcePath()) && s instanceof JavaSourceFile && usesKcl((JavaSourceFile) s)) {
                     remnants.insertRow(ctx, new AwsSdkV1Remnants.Row(path, "type", "com.amazonaws.services.kinesis.clientlibrary",
-                            AwsSdkV1Remnants.UNMIGRATABLE, CODE_MARKER));
+                           AwsSdkV1Remnants.UNMIGRATABLE, CODE_MARKER));
                     return SearchResult.found(s, CODE_MARKER);
                 }
                 return s;

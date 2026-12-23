@@ -48,13 +48,13 @@ import static org.openrewrite.internal.StringUtils.matchesGlob;
 public final class AwsMigrationScope {
 
     public static final String ENTRY_DESCRIPTION = "Entries are `groupId:artifactId[:version]` glob patterns, with an optional " +
-                                                   "version selector such as `2.x`. An entry followed by ` using <type pattern>` " +
-                                                   "limits it, in the modules that match it, to the sources that use matching " +
-                                                   "types.";
+           "version selector such as `2.x`. An entry followed by ` using <type pattern>` " +
+           "limits it, in the modules that match it, to the sources that use matching " +
+           "types.";
 
     public static final String GENERATE_HELPERS = "Whether to generate the helper classes that the changes use. Compositions " +
-                                                  "that limit where helpers are generated set it to `false` and generate " +
-                                                  "them with `org.openrewrite.aws.sdk.GenerateAwsSdkV2Helpers`. Defaults to `true`.";
+           "that limit where helpers are generated set it to `false` and generate " +
+           "them with `org.openrewrite.aws.sdk.GenerateAwsSdkV2Helpers`. Defaults to `true`.";
 
     private final List<Entry> only;
     private final List<Entry> except;
@@ -90,7 +90,7 @@ public final class AwsMigrationScope {
             for (String entry : entries) {
                 Entry e = Entry.parse(entry);
                 v = v.and(Validated.test(option, "must be `groupId:artifactId[:version][ using <type pattern>]`", entry,
-                        x -> e != null));
+                       x -> e != null));
                 if (e != null && e.version != null) {
                     v = v.and(Semver.validate(e.version, null));
                 }
@@ -244,7 +244,7 @@ public final class AwsMigrationScope {
 
         boolean matches(SourceFile sourceFile, @Nullable ExecutionContext ctx) {
             Optional<MavenResolutionResult> maven = ctx == null ? sourceFile.getMarkers().findFirst(MavenResolutionResult.class) :
-                    MavenExecutionContextView.view(ctx).getResolutionResult(sourceFile);
+                   MavenExecutionContextView.view(ctx).getResolutionResult(sourceFile);
             if (maven.isPresent()) {
                 for (Dependency d : maven.get().getPom().getRequestedDependencies()) {
                     if (matches(d.getGroupId(), d.getArtifactId(), null)) {

@@ -30,91 +30,91 @@ class MigrateAwsEndpointConfigurationValuesTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipe(new MigrateAwsEndpointConfigurationValues(null))
-          .parser(JavaParser.fromJavaVersion()
-            .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-sqs"));
+               .parser(JavaParser.fromJavaVersion()
+                      .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-sqs"));
     }
 
     @DocumentExample
     @Test
     void beanHoldingEndpointAndRegion() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              package com.example.config;
+               //language=java
+               java(
+                      """
+                             package com.example.config;
 
-              import com.amazonaws.client.builder.AwsClientBuilder;
+                             import com.amazonaws.client.builder.AwsClientBuilder;
 
-              class DevConfig {
-                  public AwsClientBuilder.EndpointConfiguration endpointConfiguration() {
-                      return new AwsClientBuilder.EndpointConfiguration("http://localhost:4576", "ap-northeast-1");
-                  }
-              }
-              """,
-            """
-              package com.example.config;
+                             class DevConfig {
+                                 public AwsClientBuilder.EndpointConfiguration endpointConfiguration() {
+                                     return new AwsClientBuilder.EndpointConfiguration("http://localhost:4576", "ap-northeast-1");
+                                 }
+                             }
+                             """,
+                      """
+                             package com.example.config;
 
-              class DevConfig {
-                  public AwsEndpointConfiguration endpointConfiguration() {
-                      return new AwsEndpointConfiguration("http://localhost:4576", "ap-northeast-1");
-                  }
-              }
-              """
-          ),
-          java(
-            doesNotExist(),
-            AwsEndpointConfigurationShim.source("com.example.config"),
-            spec -> spec.path("com/example/config/AwsEndpointConfiguration.java")
-          )
+                             class DevConfig {
+                                 public AwsEndpointConfiguration endpointConfiguration() {
+                                     return new AwsEndpointConfiguration("http://localhost:4576", "ap-northeast-1");
+                                 }
+                             }
+                             """
+               ),
+               java(
+                      doesNotExist(),
+                      AwsEndpointConfigurationShim.source("com.example.config"),
+                      spec -> spec.path("com/example/config/AwsEndpointConfiguration.java")
+               )
         );
     }
 
     @Test
     void valueGivenToServiceBuilderIsReadByFolding() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              package com.example.config;
+               //language=java
+               java(
+                      """
+                             package com.example.config;
 
-              import com.amazonaws.client.builder.AwsClientBuilder;
-              import com.amazonaws.services.sqs.AmazonSQSClientBuilder;
+                             import com.amazonaws.client.builder.AwsClientBuilder;
+                             import com.amazonaws.services.sqs.AmazonSQSClientBuilder;
 
-              class SqsConfig {
-                  AmazonSQSClientBuilder builder() {
-                      AmazonSQSClientBuilder builder = AmazonSQSClientBuilder.standard();
-                      builder.setEndpointConfiguration(endpointConfiguration());
-                      return builder;
-                  }
+                             class SqsConfig {
+                                 AmazonSQSClientBuilder builder() {
+                                     AmazonSQSClientBuilder builder = AmazonSQSClientBuilder.standard();
+                                     builder.setEndpointConfiguration(endpointConfiguration());
+                                     return builder;
+                                 }
 
-                  private AwsClientBuilder.EndpointConfiguration endpointConfiguration() {
-                      return new AwsClientBuilder.EndpointConfiguration("http://localhost:4576", "us-east-1");
-                  }
-              }
-              """,
-            """
-              package com.example.config;
+                                 private AwsClientBuilder.EndpointConfiguration endpointConfiguration() {
+                                     return new AwsClientBuilder.EndpointConfiguration("http://localhost:4576", "us-east-1");
+                                 }
+                             }
+                             """,
+                      """
+                             package com.example.config;
 
-              import com.amazonaws.services.sqs.AmazonSQSClientBuilder;
+                             import com.amazonaws.services.sqs.AmazonSQSClientBuilder;
 
-              class SqsConfig {
-                  AmazonSQSClientBuilder builder() {
-                      AmazonSQSClientBuilder builder = AmazonSQSClientBuilder.standard();
-                      builder.setEndpointConfiguration(endpointConfiguration());
-                      return builder;
-                  }
+                             class SqsConfig {
+                                 AmazonSQSClientBuilder builder() {
+                                     AmazonSQSClientBuilder builder = AmazonSQSClientBuilder.standard();
+                                     builder.setEndpointConfiguration(endpointConfiguration());
+                                     return builder;
+                                 }
 
-                  private AwsEndpointConfiguration endpointConfiguration() {
-                      return new AwsEndpointConfiguration("http://localhost:4576", "us-east-1");
-                  }
-              }
-              """
-          ),
-          java(
-            doesNotExist(),
-            AwsEndpointConfigurationShim.source("com.example.config"),
-            spec -> spec.path("com/example/config/AwsEndpointConfiguration.java")
-          )
+                                 private AwsEndpointConfiguration endpointConfiguration() {
+                                     return new AwsEndpointConfiguration("http://localhost:4576", "us-east-1");
+                                 }
+                             }
+                             """
+               ),
+               java(
+                      doesNotExist(),
+                      AwsEndpointConfigurationShim.source("com.example.config"),
+                      spec -> spec.path("com/example/config/AwsEndpointConfiguration.java")
+               )
         );
     }
 
@@ -123,92 +123,93 @@ class MigrateAwsEndpointConfigurationValuesTest implements RewriteTest {
         @Test
         void valueGivenToGenericBuilder() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import com.amazonaws.client.builder.AwsClientBuilder;
+                   //language=java
+                   java(
+                          """
+                                 import com.amazonaws.client.builder.AwsClientBuilder;
 
-                  class Config {
-                      AwsClientBuilder.EndpointConfiguration endpoint;
+                                 class Config {
+                                     AwsClientBuilder.EndpointConfiguration endpoint;
 
-                      <T extends AwsClientBuilder<?, ?>> T configure(T builder) {
-                          builder.setEndpointConfiguration(endpoint);
-                          return builder;
-                      }
-                  }
-                  """
-              )
+                                     <T extends AwsClientBuilder<?, ?>> T configure(T builder) {
+                                         builder.setEndpointConfiguration(endpoint);
+                                         return builder;
+                                     }
+                                 }
+                                 """
+                   )
             );
         }
 
         @Test
         void valueGivenToChainFoldingCannotConvert() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import com.amazonaws.ClientConfiguration;
-                  import com.amazonaws.client.builder.AwsClientBuilder;
-                  import com.amazonaws.services.sqs.AmazonSQS;
-                  import com.amazonaws.services.sqs.AmazonSQSClientBuilder;
+                   //language=java
+                   java(
+                          """
+                                 import com.amazonaws.ClientConfiguration;
+                                 import com.amazonaws.client.builder.AwsClientBuilder;
+                                 import com.amazonaws.services.sqs.AmazonSQS;
+                                 import com.amazonaws.services.sqs.AmazonSQSClientBuilder;
 
-                  class Config {
-                      AwsClientBuilder.EndpointConfiguration endpoint = new AwsClientBuilder.EndpointConfiguration("http://localhost:4576", "us-east-1");
+                                 class Config {
+                                     AwsClientBuilder.EndpointConfiguration endpoint = new AwsClientBuilder.EndpointConfiguration("http://localhost:4576", "us-east-1");
 
-                      AmazonSQS sqs(ClientConfiguration cc) {
-                          return AmazonSQSClientBuilder.standard().withEndpointConfiguration(endpoint).withClientConfiguration(cc).build();
-                      }
-                  }
-                  """
-              )
+                                     AmazonSQS sqs(ClientConfiguration cc) {
+                                         return AmazonSQSClientBuilder.standard().withEndpointConfiguration(endpoint).withClientConfiguration(cc).build();
+                                     }
+                                 }
+                                 """
+                   )
             );
         }
 
         @Test
         void inlineBuilderEndpointIsLeftForFolding() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import com.amazonaws.client.builder.AwsClientBuilder;
-                  import com.amazonaws.services.sqs.AmazonSQS;
-                  import com.amazonaws.services.sqs.AmazonSQSClientBuilder;
+                   //language=java
+                   java(
+                          """
+                                 import com.amazonaws.client.builder.AwsClientBuilder;
+                                 import com.amazonaws.services.sqs.AmazonSQS;
+                                 import com.amazonaws.services.sqs.AmazonSQSClientBuilder;
 
-                  class Config {
-                      AmazonSQS sqs() {
-                          return AmazonSQSClientBuilder.standard()
-                              .withEndpointConfiguration(new AwsClientBuilder.EndpointConfiguration("http://localhost:4576", "us-east-1"))
-                              .build();
-                      }
-                  }
-                  """
-              )
+                                 class Config {
+                                     AmazonSQS sqs() {
+                                         return AmazonSQSClientBuilder.standard()
+                                             .withEndpointConfiguration(new AwsClientBuilder.EndpointConfiguration("http://localhost:4576", "us-east-1"))
+                                             .build();
+                                     }
+                                 }
+                                 """
+                   )
             );
         }
     }
+
     @Test
     void valueFoldingCannotReadLeavesProjectAlone() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              package com.example.config;
+               //language=java
+               java(
+                      """
+                             package com.example.config;
 
-              import com.amazonaws.client.builder.AwsClientBuilder;
-              import com.amazonaws.services.sqs.AmazonSQS;
-              import com.amazonaws.services.sqs.AmazonSQSClientBuilder;
+                             import com.amazonaws.client.builder.AwsClientBuilder;
+                             import com.amazonaws.services.sqs.AmazonSQS;
+                             import com.amazonaws.services.sqs.AmazonSQSClientBuilder;
 
-              class SqsConfig {
-                  AwsClientBuilder.EndpointConfiguration endpointFor(String region) {
-                      return new AwsClientBuilder.EndpointConfiguration("http://localhost:4576", region);
-                  }
+                             class SqsConfig {
+                                 AwsClientBuilder.EndpointConfiguration endpointFor(String region) {
+                                     return new AwsClientBuilder.EndpointConfiguration("http://localhost:4576", region);
+                                 }
 
-                  AmazonSQS sqs() {
-                      return AmazonSQSClientBuilder.standard().withEndpointConfiguration(endpointFor("us-east-1")).build();
-                  }
-              }
-              """
-          )
+                                 AmazonSQS sqs() {
+                                     return AmazonSQSClientBuilder.standard().withEndpointConfiguration(endpointFor("us-east-1")).build();
+                                 }
+                             }
+                             """
+               )
         );
     }
 }

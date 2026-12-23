@@ -41,8 +41,8 @@ import static java.util.Collections.emptyList;
 public class MigrateEc2MetadataUtils extends ScanningRecipe<ProjectShims> {
 
     @Option(displayName = "Generate helpers",
-            description = AwsMigrationScope.GENERATE_HELPERS,
-            required = false)
+           description = AwsMigrationScope.GENERATE_HELPERS,
+           required = false)
     @Nullable
     Boolean generateHelpers;
 
@@ -54,8 +54,8 @@ public class MigrateEc2MetadataUtils extends ScanningRecipe<ProjectShims> {
 
     @Getter
     final String description = "Replaces `com.amazonaws.util.EC2MetadataUtils` with a generated `Ec2MetadataUtils` that has the same static " +
-                               "methods, caching and null-on-failure behaviour, implemented with v2's `Ec2MetadataClient` (`imds`), " +
-                               "including the `InstanceInfo`, `IAMInfo`, `IAMSecurityCredential` and `NetworkInterface` documents.";
+           "methods, caching and null-on-failure behaviour, implemented with v2's `Ec2MetadataClient` (`imds`), " +
+           "including the `InstanceInfo`, `IAMInfo`, `IAMSecurityCredential` and `NetworkInterface` documents.";
 
     @Override
     public ProjectShims getInitialValue(ExecutionContext ctx) {
@@ -84,7 +84,7 @@ public class MigrateEc2MetadataUtils extends ScanningRecipe<ProjectShims> {
             return emptyList();
         }
         return acc.generate(SHIM, MigrateEc2MetadataUtils::source,
-                JavaParser.fromJavaVersion().classpathFromResources(ctx, "imds-2", "sdk-core-2", "http-client-spi-2", "utils-2"), ctx);
+               JavaParser.fromJavaVersion().classpathFromResources(ctx, "imds-2", "sdk-core-2", "http-client-spi-2", "utils-2"), ctx);
     }
 
     @Override
@@ -104,7 +104,7 @@ public class MigrateEc2MetadataUtils extends ScanningRecipe<ProjectShims> {
     static String source(String pkg) {
         try (InputStream in = MigrateEc2MetadataUtils.class.getResourceAsStream("/META-INF/rewrite/aws-sdk/" + SHIM + ".java.template")) {
             return StringUtils.readFully(Objects.requireNonNull(in), StandardCharsets.UTF_8)
-                    .replace("__PACKAGE__", ProjectShims.packageLine(pkg));
+                   .replace("__PACKAGE__", ProjectShims.packageLine(pkg));
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }

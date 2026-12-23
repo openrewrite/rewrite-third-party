@@ -42,7 +42,7 @@ import java.util.List;
 public class FindBuildsByJmsNamespace extends Recipe {
 
     @Option(displayName = "Jakarta",
-            description = "Find builds on `jakarta.jms` when true, builds on `javax.jms` when false.")
+           description = "Find builds on `jakarta.jms` when true, builds on `javax.jms` when false.")
     boolean jakarta;
 
     @Getter
@@ -50,7 +50,7 @@ public class FindBuildsByJmsNamespace extends Recipe {
 
     @Getter
     final String description = "Marks Maven and Gradle build files whose dependencies put them on the `jakarta.jms` " +
-            "(Jakarta Messaging 3+, Spring Boot 3+) or the `javax.jms` namespace.";
+           "(Jakarta Messaging 3+, Spring Boot 3+) or the `javax.jms` namespace.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -93,7 +93,7 @@ public class FindBuildsByJmsNamespace extends Recipe {
         }
         for (ResolvedDependency d : resolved) {
             if ("jakarta.jms".equals(d.getGroupId()) && "jakarta.jms-api".equals(d.getArtifactId()) && atLeast(d.getVersion(), "3") ||
-                "org.springframework.boot".equals(d.getGroupId()) && "spring-boot".equals(d.getArtifactId()) && atLeast(d.getVersion(), "3")) {
+                   "org.springframework.boot".equals(d.getGroupId()) && "spring-boot".equals(d.getArtifactId()) && atLeast(d.getVersion(), "3")) {
                 return true;
             }
         }

@@ -41,8 +41,8 @@ import static java.util.Collections.emptyList;
 public class MigrateSharedAwsClientConfiguration extends ScanningRecipe<MigrateSharedAwsClientConfiguration.Accumulator> {
 
     @Option(displayName = "Generate helpers",
-            description = AwsMigrationScope.GENERATE_HELPERS,
-            required = false)
+           description = AwsMigrationScope.GENERATE_HELPERS,
+           required = false)
     @Nullable
     Boolean generateHelpers;
 
@@ -53,23 +53,23 @@ public class MigrateSharedAwsClientConfiguration extends ScanningRecipe<MigrateS
 
     // v1 accessors the generated class has; others have no v2 setting to carry them
     private static final Pattern SUPPORTED = Pattern.compile("(get|set|with)(ConnectionTimeout|SocketTimeout|MaxConnections|" +
-            "MaxErrorRetry|RetryPolicy|ConnectionTTL|ConnectionMaxIdleMillis|ValidateAfterInactivityMillis|RequestTimeout|" +
-            "ClientExecutionTimeout|MaxConsecutiveRetriesBeforeThrottling|ResponseMetadataCacheSize|LocalAddress|Protocol|ProxyHost|" +
-            "ProxyPort|ProxyUsername|ProxyPassword|ProxyDomain|ProxyWorkstation|NonProxyHosts|ProxyProtocol|SignerOverride|" +
-            "UserAgentPrefix|UserAgentSuffix|CacheResponseMetadata|UserAgent|SocketBufferSizeHints|Headers?)|" +
-            "useReaper|setUseReaper|withReaper|useGzip|setUseGzip|withGzip|useTcpKeepAlive|setUseTcpKeepAlive|withTcpKeepAlive|" +
-            "isUseExpectContinue|setUseExpectContinue|withUseExpectContinue|useThrottledRetries|setUseThrottleRetries|" +
-            "withThrottledRetries|isPreemptiveBasicProxyAuth|setPreemptiveBasicProxyAuth|withPreemptiveBasicProxyAuth|addHeader|" +
-            "equals|hashCode|toString|getClass");
+           "MaxErrorRetry|RetryPolicy|ConnectionTTL|ConnectionMaxIdleMillis|ValidateAfterInactivityMillis|RequestTimeout|" +
+           "ClientExecutionTimeout|MaxConsecutiveRetriesBeforeThrottling|ResponseMetadataCacheSize|LocalAddress|Protocol|ProxyHost|" +
+           "ProxyPort|ProxyUsername|ProxyPassword|ProxyDomain|ProxyWorkstation|NonProxyHosts|ProxyProtocol|SignerOverride|" +
+           "UserAgentPrefix|UserAgentSuffix|CacheResponseMetadata|UserAgent|SocketBufferSizeHints|Headers?)|" +
+           "useReaper|setUseReaper|withReaper|useGzip|setUseGzip|withGzip|useTcpKeepAlive|setUseTcpKeepAlive|withTcpKeepAlive|" +
+           "isUseExpectContinue|setUseExpectContinue|withUseExpectContinue|useThrottledRetries|setUseThrottleRetries|" +
+           "withThrottledRetries|isPreemptiveBasicProxyAuth|setPreemptiveBasicProxyAuth|withPreemptiveBasicProxyAuth|addHeader|" +
+           "equals|hashCode|toString|getClass");
 
     @Getter
     final String displayName = "Migrate AWS SDK v1 `ClientConfiguration` shared between methods";
 
     @Getter
     final String description = "Runs before `software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2`. Where a `ClientConfiguration` " +
-            "is returned, passed as a parameter or kept in a field, it becomes a generated `AwsClientConfiguration` with v1's " +
-            "accessors and defaults, and `withClientConfiguration` on a client builder becomes `AwsClientConfiguration.applyTo`, " +
-            "which sets the v2 builder's override configuration and Apache HTTP client settings.";
+           "is returned, passed as a parameter or kept in a field, it becomes a generated `AwsClientConfiguration` with v1's " +
+           "accessors and defaults, and `withClientConfiguration` on a client builder becomes `AwsClientConfiguration.applyTo`, " +
+           "which sets the v2 builder's override configuration and Apache HTTP client settings.";
 
     public static class Accumulator extends ShimRoots {
     }
@@ -88,7 +88,7 @@ public class MigrateSharedAwsClientConfiguration extends ScanningRecipe<MigrateS
                     acc.shims.recordExisting((SourceFile) tree);
                 }
                 if (!(tree instanceof J.CompilationUnit) || !((J.CompilationUnit) tree).getSourcePath().toString().endsWith(".java") ||
-                    new UsesType<>(V1_CLIENT_CONFIGURATION, false).visit(tree, ctx) == tree) {
+                       new UsesType<>(V1_CLIENT_CONFIGURATION, false).visit(tree, ctx) == tree) {
                     return tree;
                 }
                 J.CompilationUnit cu = (J.CompilationUnit) tree;
@@ -107,7 +107,7 @@ public class MigrateSharedAwsClientConfiguration extends ScanningRecipe<MigrateS
                     @Override
                     public J.VariableDeclarations visitVariableDeclarations(J.VariableDeclarations multiVariable, ExecutionContext ctx) {
                         if (isV1(multiVariable.getType()) && getCursor().getParentTreeCursor().getValue() instanceof J.Block &&
-                            getCursor().getParentTreeCursor().getParentTreeCursor().getValue() instanceof J.ClassDeclaration) {
+                               getCursor().getParentTreeCursor().getParentTreeCursor().getValue() instanceof J.ClassDeclaration) {
                             producer[0] = true;
                         }
                         return super.visitVariableDeclarations(multiVariable, ctx);
@@ -127,7 +127,7 @@ public class MigrateSharedAwsClientConfiguration extends ScanningRecipe<MigrateS
 
                     private void reference(JavaType.@Nullable Method mt) {
                         if (mt != null && !mt.getDeclaringType().getFullyQualifiedName().startsWith("com.amazonaws.") &&
-                            (isV1(mt.getReturnType()) || mt.getParameterTypes().stream().anyMatch(t -> isV1(t)))) {
+                               (isV1(mt.getReturnType()) || mt.getParameterTypes().stream().anyMatch(t -> isV1(t)))) {
                             acc.reference(project, mt.getDeclaringType().getFullyQualifiedName());
                         }
                     }
@@ -179,19 +179,19 @@ public class MigrateSharedAwsClientConfiguration extends ScanningRecipe<MigrateS
                     return m;
                 }
                 if (("withClientConfiguration".equals(m.getSimpleName()) || "setClientConfiguration".equals(m.getSimpleName())) &&
-                    m.getSelect() != null && m.getArguments().size() == 1 && TypeUtils.isAssignableTo(V1_CLIENT_BUILDER, mt.getDeclaringType())) {
+                       m.getSelect() != null && m.getArguments().size() == 1 && TypeUtils.isAssignableTo(V1_CLIENT_BUILDER, mt.getDeclaringType())) {
                     return applyTo(m, shim, ctx);
                 }
                 if (TypeUtils.isOfClassType(mt.getDeclaringType(), V1_PREDEFINED) && "defaultConfig".equals(m.getSimpleName())) {
                     return JavaTemplate.builder("new " + simpleName(shim) + "()")
-                            .javaParser(JavaParser.fromJavaVersion().dependsOn(stub(shim)))
-                            .imports(shim)
-                            .build()
-                            .apply(getCursor(), m.getCoordinates().replace());
+                           .javaParser(JavaParser.fromJavaVersion().dependsOn(stub(shim)))
+                           .imports(shim)
+                           .build()
+                           .apply(getCursor(), m.getCoordinates().replace());
                 }
                 if (TypeUtils.isOfClassType(mt.getDeclaringType(), V1_CLIENT_CONFIGURATION) && !SUPPORTED.matcher(m.getSimpleName()).matches()) {
                     return SearchResult.found(m, "AWS SDK v1 ClientConfiguration setting with no v2 equivalent in " +
-                            AwsClientConfigurationShim.SHIM);
+                           AwsClientConfigurationShim.SHIM);
                 }
                 return m;
             }
@@ -199,16 +199,16 @@ public class MigrateSharedAwsClientConfiguration extends ScanningRecipe<MigrateS
             private J applyTo(J.MethodInvocation m, String shim, ExecutionContext ctx) {
                 Expression builder = m.getSelect();
                 J.MethodInvocation applied = JavaTemplate.builder(simpleName(shim) + ".applyTo(#{any()}, #{any()})")
-                        .javaParser(JavaParser.fromJavaVersion().dependsOn(stub(shim)))
-                        .imports(shim)
-                        .build()
-                        .apply(getCursor(), m.getCoordinates().replace(), builder, m.getArguments().get(0));
+                       .javaParser(JavaParser.fromJavaVersion().dependsOn(stub(shim)))
+                       .imports(shim)
+                       .build()
+                       .apply(getCursor(), m.getCoordinates().replace(), builder, m.getArguments().get(0));
                 maybeAddImport(shim);
                 // The template cannot attribute the v1 builder, so the call keeps the builder's type for v2-migration to change
                 JavaType.FullyQualified shimType = JavaType.ShallowClass.build(shim);
                 JavaType.Method type = new JavaType.Method(null, Flag.Public.getBitMask() | Flag.Static.getBitMask(), shimType,
-                        "applyTo", builder.getType(), Arrays.asList("builder", "configuration"),
-                        Arrays.asList(builder.getType(), shimType), emptyList(), emptyList(), null, null);
+                       "applyTo", builder.getType(), Arrays.asList("builder", "configuration"),
+                       Arrays.asList(builder.getType(), shimType), emptyList(), emptyList(), null, null);
                 return applied.withMethodType(type).withName(applied.getName().withType(type)).withPrefix(m.getPrefix());
             }
         });

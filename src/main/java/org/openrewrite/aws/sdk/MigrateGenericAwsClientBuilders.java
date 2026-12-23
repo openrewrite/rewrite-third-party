@@ -47,10 +47,10 @@ public class MigrateGenericAwsClientBuilders extends Recipe {
 
     @Getter
     final String description = "Runs before `software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2`. Where a client builder is " +
-            "handled as v1's `AwsClientBuilder` (typically a generic `<T extends AwsClientBuilder<?, ?>>` helper), the type becomes " +
-            "v2's `AwsClientBuilder`, and `setEndpointConfiguration(new EndpointConfiguration(endpoint, region))`, `setRegion(String)` " +
-            "and `setCredentials` statements, and their `with` forms, become `endpointOverride`, `region` and `credentialsProvider`. " +
-            "Concrete client builder chains in the same file are converted to v2 along with it.";
+           "handled as v1's `AwsClientBuilder` (typically a generic `<T extends AwsClientBuilder<?, ?>>` helper), the type becomes " +
+           "v2's `AwsClientBuilder`, and `setEndpointConfiguration(new EndpointConfiguration(endpoint, region))`, `setRegion(String)` " +
+           "and `setCredentials` statements, and their `with` forms, become `endpointOverride`, `region` and `credentialsProvider`. " +
+           "Concrete client builder chains in the same file are converted to v2 along with it.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -91,8 +91,8 @@ public class MigrateGenericAwsClientBuilders extends Recipe {
                 J.MethodInvocation m = (J.MethodInvocation) j;
                 JavaType.Method mt = m.getMethodType();
                 if (mt == null || m.getSelect() == null || m.getArguments().size() != 1 ||
-                    !TypeUtils.isOfClassType(mt.getDeclaringType(), V1_BUILDER) || !isGenericBuilder(m.getSelect().getType()) ||
-                    !(getCursor().getParentTreeCursor().getValue() instanceof J.Block)) {
+                       !TypeUtils.isOfClassType(mt.getDeclaringType(), V1_BUILDER) || !isGenericBuilder(m.getSelect().getType()) ||
+                       !(getCursor().getParentTreeCursor().getValue() instanceof J.Block)) {
                     return m;
                 }
                 String setting = m.getSimpleName().replaceFirst("^(set|with)", "");
@@ -100,15 +100,15 @@ public class MigrateGenericAwsClientBuilders extends Recipe {
                 switch (setting) {
                     case "EndpointConfiguration":
                         if (arg instanceof J.NewClass && (TypeUtils.isOfClassType(arg.getType(), V1_ENDPOINT_CONFIGURATION) ||
-                                                          AwsClientChain.isEndpointConfigurationValue(arg.getType())) &&
-                            ((J.NewClass) arg).getArguments().size() == 2) {
+                               AwsClientChain.isEndpointConfigurationValue(arg.getType())) &&
+                               ((J.NewClass) arg).getArguments().size() == 2) {
                             J.NewClass n = (J.NewClass) arg;
                             maybeRemoveImport(V1_ENDPOINT_CONFIGURATION.replace('$', '.'));
                             maybeRemoveImport(TypeUtils.asFullyQualified(arg.getType()));
                             maybeAddImport("java.net.URI");
                             maybeAddImport("software.amazon.awssdk.regions.Region");
                             return template("#{any(" + V2_BUILDER + "<?, ?>)}.endpointOverride(URI.create(#{any(String)})).region(Region.of(#{any(String)}))",
-                                    m, ctx, m.getSelect(), n.getArguments().get(0), n.getArguments().get(1));
+                                   m, ctx, m.getSelect(), n.getArguments().get(0), n.getArguments().get(1));
                         }
                         return m;
                     case "Region":
@@ -127,10 +127,10 @@ public class MigrateGenericAwsClientBuilders extends Recipe {
 
             private J template(String code, J.MethodInvocation m, ExecutionContext ctx, Object... args) {
                 return JavaTemplate.builder(code)
-                        .imports("java.net.URI", "software.amazon.awssdk.regions.Region")
-                        .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "aws-core-2", "regions-2", "sdk-core-2", "utils-2", "http-client-spi-2", "auth-2", "identity-spi-2"))
-                        .build()
-                        .apply(getCursor(), m.getCoordinates().replace(), args);
+                       .imports("java.net.URI", "software.amazon.awssdk.regions.Region")
+                       .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "aws-core-2", "regions-2", "sdk-core-2", "utils-2", "http-client-spi-2", "auth-2", "identity-spi-2"))
+                       .build()
+                       .apply(getCursor(), m.getCoordinates().replace(), args);
             }
         });
     }
@@ -154,7 +154,7 @@ public class MigrateGenericAwsClientBuilders extends Recipe {
      * Converts every concrete client builder chain to v2, or returns null when one of them cannot be.
      */
     private static J.@Nullable CompilationUnit convertConcreteChains(J.CompilationUnit cu, Cursor parent, ExecutionContext ctx,
-                                                                     Set<String> added, Set<String> removed) {
+           Set<String> added, Set<String> removed) {
         boolean[] failed = {false};
         J.CompilationUnit converted = (J.CompilationUnit) new JavaVisitor<ExecutionContext>() {
             @Override
@@ -185,10 +185,10 @@ public class MigrateGenericAwsClientBuilders extends Recipe {
                 }
                 removed.add(AwsClientChain.V1_REGIONS);
                 return JavaTemplate.builder(chain.template())
-                        .imports(chain.imports.toArray(new String[0]))
-                        .javaParser(MigrateAwsClientBuildersToV2.javaParser(ctx, chain))
-                        .build()
-                        .apply(getCursor(), m.getCoordinates().replace(), chain.params.toArray());
+                       .imports(chain.imports.toArray(new String[0]))
+                       .javaParser(MigrateAwsClientBuildersToV2.javaParser(ctx, chain))
+                       .build()
+                       .apply(getCursor(), m.getCoordinates().replace(), chain.params.toArray());
             }
 
             /**
@@ -226,7 +226,7 @@ public class MigrateGenericAwsClientBuilders extends Recipe {
             public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, Integer p) {
                 JavaType.Method mt = method.getMethodType();
                 found[0] |= mt != null && TypeUtils.isOfClassType(mt.getDeclaringType(), V1_BUILDER) &&
-                            (method.getSelect() == null || !isGenericBuilder(method.getSelect().getType()));
+                       (method.getSelect() == null || !isGenericBuilder(method.getSelect().getType()));
                 return super.visitMethodInvocation(method, p);
             }
         }.visit(cu, 0);

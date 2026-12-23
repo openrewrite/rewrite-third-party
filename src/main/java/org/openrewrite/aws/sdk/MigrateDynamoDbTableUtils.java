@@ -38,8 +38,8 @@ import static java.util.Collections.emptyList;
 public class MigrateDynamoDbTableUtils extends ScanningRecipe<ProjectShims> {
 
     @Option(displayName = "Generate helpers",
-            description = AwsMigrationScope.GENERATE_HELPERS,
-            required = false)
+           description = AwsMigrationScope.GENERATE_HELPERS,
+           required = false)
     @Nullable
     Boolean generateHelpers;
 
@@ -50,9 +50,9 @@ public class MigrateDynamoDbTableUtils extends ScanningRecipe<ProjectShims> {
 
     @Getter
     final String description = "Runs before `software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2`. Calls to v1's `TableUtils` " +
-            "(`createTableIfNotExists`, `deleteTableIfExists`, `waitUntilExists`, `waitUntilActive`) and its " +
-            "`TableNeverTransitionedToStateException` move to a generated `AwsTableUtils` with the same methods and polling on the v2 " +
-            "`DynamoDbClient`.";
+           "(`createTableIfNotExists`, `deleteTableIfExists`, `waitUntilExists`, `waitUntilActive`) and its " +
+           "`TableNeverTransitionedToStateException` move to a generated `AwsTableUtils` with the same methods and polling on the v2 " +
+           "`DynamoDbClient`.";
 
     @Override
     public ProjectShims getInitialValue(ExecutionContext ctx) {

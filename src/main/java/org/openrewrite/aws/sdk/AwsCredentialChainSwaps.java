@@ -24,27 +24,27 @@ public class AwsCredentialChainSwaps extends DataTable<AwsCredentialChainSwaps.R
 
     public AwsCredentialChainSwaps(Recipe recipe) {
         super(recipe, "AWS credential chains swapped for the legacy v1 order",
-                "Uses of AWS SDK v1's default credentials chain that were pointed at a generated `LegacyDefaultCredentialsChain` " +
-                "instead of v2's `DefaultCredentialsProvider`, because the repository references the `AWS_ACCESS_KEY`/`AWS_SECRET_KEY` " +
-                "environment variables that only v1 reads.");
+               "Uses of AWS SDK v1's default credentials chain that were pointed at a generated `LegacyDefaultCredentialsChain` " +
+                      "instead of v2's `DefaultCredentialsProvider`, because the repository references the `AWS_ACCESS_KEY`/`AWS_SECRET_KEY` " +
+                      "environment variables that only v1 reads.");
     }
 
     @Value
     public static class Row {
         @Column(displayName = "Source path",
-                description = "The file whose credentials chain was swapped.")
+               description = "The file whose credentials chain was swapped.")
         String sourcePath;
 
         @Column(displayName = "Original expression",
-                description = "The v1 expression that created or referenced the default chain.")
+               description = "The v1 expression that created or referenced the default chain.")
         String original;
 
         @Column(displayName = "Replacement",
-                description = "The fully qualified name of the generated chain used instead.")
+               description = "The fully qualified name of the generated chain used instead.")
         String replacement;
 
         @Column(displayName = "Evidence",
-                description = "The file that references the v1-only environment variable aliases.")
+               description = "The file that references the v1-only environment variable aliases.")
         String evidence;
     }
 }

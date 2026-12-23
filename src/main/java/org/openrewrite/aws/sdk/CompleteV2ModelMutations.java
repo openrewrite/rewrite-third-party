@@ -47,22 +47,22 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
 
     private static final Pattern V2_MODEL = Pattern.compile("software\\.amazon\\.awssdk\\.services\\.[a-z0-9]+\\.model\\.[A-Z][A-Za-z0-9]*");
     private static final Set<String> MODEL_METHODS = new HashSet<>(Arrays.asList("equals", "equalsBySdkFields", "getValueForField",
-            "copy", "toBuilder", "fromValue", "knownValues", "builder", "serializableBuilderClass", "sdkFields", "sdkFieldNameToField",
-            "hashCode", "toString", "getClass", "wait", "notify", "notifyAll", "compareTo"));
+           "copy", "toBuilder", "fromValue", "knownValues", "builder", "serializableBuilderClass", "sdkFields", "sdkFieldNameToField",
+           "hashCode", "toString", "getClass", "wait", "notify", "notifyAll", "compareTo"));
 
     @Getter
     final String displayName = "Rebuild immutable AWS SDK v2 models that v1 code mutated";
 
     @Getter
     final String description = "Runs after `software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2`. A v1 `withX(..)` or `setX(..)` " +
-            "statement on a request or model object becomes `r = r.toBuilder().x(..).build()`, and a `withX(..)` inside an " +
-            "expression becomes `r.toBuilder().x(..).build()`. A private void method that rebuilds a parameter it was given returns " +
-            "the rebuilt value, and its callers in the class store it back, so the change still reaches them. A non-private method " +
-            "that set fields of a v1 request parameter does the same with its callers anywhere in the repository; a caller that " +
-            "passes an expression rather than a variable is marked, since there is nothing to store the rebuilt value in. A " +
-            "rebuild of a for-each variable, a lambda parameter or a parameter the callers cannot get back would be lost, so it " +
-            "is left as a call without the reassignment, which does not compile, and is marked. Where the variable is read again, " +
-            "the rebuild is right for those reads, so it stays and is marked.";
+           "statement on a request or model object becomes `r = r.toBuilder().x(..).build()`, and a `withX(..)` inside an " +
+           "expression becomes `r.toBuilder().x(..).build()`. A private void method that rebuilds a parameter it was given returns " +
+           "the rebuilt value, and its callers in the class store it back, so the change still reaches them. A non-private method " +
+           "that set fields of a v1 request parameter does the same with its callers anywhere in the repository; a caller that " +
+           "passes an expression rather than a variable is marked, since there is nothing to store the rebuilt value in. A " +
+           "rebuild of a for-each variable, a lambda parameter or a parameter the callers cannot get back would be lost, so it " +
+           "is left as a call without the reassignment, which does not compile, and is marked. Where the variable is read again, " +
+           "the rebuild is right for those reads, so it stays and is marked.";
 
     private static final Pattern V1_MODEL = Pattern.compile("com\\.amazonaws\\.services\\.[a-z0-9]+\\.model\\..*");
 
@@ -101,12 +101,12 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                 J.MethodDeclaration md = super.visitMethodDeclaration(method, ctx);
                 JavaType.Method mt = md.getMethodType();
                 if (mt == null || md.getBody() == null || md.hasModifier(J.Modifier.Type.Private) ||
-                    md.getReturnTypeExpression() == null || md.getReturnTypeExpression().getType() != JavaType.Primitive.Void) {
+                       md.getReturnTypeExpression() == null || md.getReturnTypeExpression().getType() != JavaType.Primitive.Void) {
                     return md;
                 }
                 String key = key(mt.getDeclaringType(), md.getSimpleName(), md.getParameters().size());
                 acc.declarations.computeIfAbsent(md.getSimpleName() + "/" + md.getParameters().size(), k -> ConcurrentHashMap.newKeySet())
-                        .add(mt.getDeclaringType().getFullyQualifiedName());
+                       .add(mt.getDeclaringType().getFullyQualifiedName());
                 if (md.getLeadingAnnotations().stream().anyMatch(OVERRIDE::matches)) {
                     acc.overridden.add(key);
                     return md;
@@ -117,7 +117,7 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                         J.VariableDeclarations p = (J.VariableDeclarations) md.getParameters().get(i);
                         JavaType.FullyQualified fq = TypeUtils.asFullyQualified(p.getType());
                         if (p.getVariables().size() == 1 && fq != null && V1_MODEL.matcher(fq.getFullyQualifiedName()).matches() &&
-                            fq.getKind() != JavaType.FullyQualified.Kind.Enum) {
+                               fq.getKind() != JavaType.FullyQualified.Kind.Enum) {
                             params.put(p.getVariables().get(0).getSimpleName(), i);
                         }
                     }
@@ -130,7 +130,7 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                     @Override
                     public J.MethodInvocation visitMethodInvocation(J.MethodInvocation m, Integer p) {
                         if (getCursor().getParentTreeCursor().getValue() instanceof J.Block && m.getArguments().size() == 1 &&
-                            (m.getSimpleName().startsWith("set") || m.getSimpleName().startsWith("with"))) {
+                               (m.getSimpleName().startsWith("set") || m.getSimpleName().startsWith("with"))) {
                             Expression root = m.getSelect();
                             while (root instanceof J.MethodInvocation) {
                                 root = ((J.MethodInvocation) root).getSelect();
@@ -169,9 +169,9 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                 JavaType.Method mt = md.getMethodType();
                 Integer index = mt == null ? null : mutating.get(key(mt.getDeclaringType(), md.getSimpleName(), md.getParameters().size()));
                 if (index == null || md.getBody() == null || md.getReturnTypeExpression() == null ||
-                    md.getReturnTypeExpression().getType() != JavaType.Primitive.Void ||
-                    !(md.getParameters().get(index) instanceof J.VariableDeclarations) ||
-                    !isV2ModelType(((J.VariableDeclarations) md.getParameters().get(index)).getType())) {
+                       md.getReturnTypeExpression().getType() != JavaType.Primitive.Void ||
+                       !(md.getParameters().get(index) instanceof J.VariableDeclarations) ||
+                       !isV2ModelType(((J.VariableDeclarations) md.getParameters().get(index)).getType())) {
                     return md.getReturnTypeExpression() != null && md.getReturnTypeExpression().getType() == JavaType.Primitive.Void &&
                            rebuiltParameter(md) == null ? discardParameterRebuilds(md, ctx) : md;
                 }
@@ -223,8 +223,8 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                     public J visitAssignment(J.Assignment assignment, ExecutionContext ctx) {
                         String name = rebuiltVariable(assignment, getCursor());
                         return name != null && params.contains(name) && !isLostRebuild(assignment) ?
-                                discardRebuild(assignment, "a parameter, whose caller keeps the object v1 changed in place", getCursor(), ctx) :
-                                super.visitAssignment(assignment, ctx);
+                               discardRebuild(assignment, "a parameter, whose caller keeps the object v1 changed in place", getCursor(), ctx) :
+                               super.visitAssignment(assignment, ctx);
                     }
                 }.visitNonNull(md, ctx, parent);
             }
@@ -249,8 +249,8 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                 J.MethodInvocation build = (J.MethodInvocation) a.getAssignment();
                 String message = lostRebuild(a, a.getVariable(), scope, cursor, ctx);
                 if (!(build.getSelect() instanceof J.MethodInvocation) ||
-                    "toBuilder".equals(((J.MethodInvocation) build.getSelect()).getSimpleName()) ||
-                    readElsewhere(((J.Identifier) a.getVariable()).getSimpleName(), a, cursor)) {
+                       "toBuilder".equals(((J.MethodInvocation) build.getSelect()).getSimpleName()) ||
+                       readElsewhere(((J.Identifier) a.getVariable()).getSimpleName(), a, cursor)) {
                     return SearchResult.found(a, message);
                 }
                 return SearchResult.found(withoutToBuilder((J.MethodInvocation) build.getSelect()).withPrefix(a.getPrefix()), message);
@@ -259,9 +259,9 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
             private String lostRebuild(Statement statement, Expression variable, String scope, Cursor cursor, ExecutionContext ctx) {
                 Cursor parent = cursor.getParentOrThrow();
                 String message = LOST_REBUILD + " `" + variable.printTrimmed(parent) + "`, " + scope +
-                                 ", does not reach the object v1 changed in place: rebuild the object that holds it instead";
+                       ", does not reach the object v1 changed in place: rebuild the object that holds it instead";
                 remnants.insertRow(ctx, new AwsSdkV1Remnants.Row(cursor.firstEnclosingOrThrow(JavaSourceFile.class).getSourcePath().toString(),
-                        "code", statement.printTrimmed(parent), AwsSdkV1Remnants.UNMIGRATABLE, message));
+                       "code", statement.printTrimmed(parent), AwsSdkV1Remnants.UNMIGRATABLE, message));
                 return message;
             }
 
@@ -284,8 +284,8 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                     return SearchResult.found(call, "Returns the rebuilt request, which v1 updated in place; store it where this caller needs it");
                 }
                 return new J.Assignment(randomId(), call.getPrefix(), Markers.EMPTY, arg.withPrefix(Space.EMPTY),
-                        JLeftPadded.build((Expression) call.withPrefix(Space.SINGLE_SPACE)).withBefore(Space.SINGLE_SPACE),
-                        arg.getType());
+                       JLeftPadded.build((Expression) call.withPrefix(Space.SINGLE_SPACE)).withBefore(Space.SINGLE_SPACE),
+                       arg.getType());
             }
 
             @Override
@@ -313,8 +313,8 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                 }
                 Expression select = m.getSelect();
                 if (select == null || m.getArguments().size() != 1 || m.getArguments().get(0) instanceof J.Empty ||
-                    !isV2Model(select) || MODEL_METHODS.contains(m.getSimpleName()) ||
-                    V2MigrationScope.isMockitoStubbedOrVerified(getCursor())) {
+                       !isV2Model(select) || MODEL_METHODS.contains(m.getSimpleName()) ||
+                       V2MigrationScope.isMockitoStubbedOrVerified(getCursor())) {
                     return m;
                 }
                 String property = property(m.getSimpleName());
@@ -324,9 +324,9 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                 }
                 if (statement && (select instanceof J.Identifier || select instanceof J.FieldAccess)) {
                     return JavaTemplate.builder("#{any()} = #{any()}.toBuilder()." + property + "(#{any()}).build()")
-                            .contextSensitive()
-                            .build()
-                            .apply(getCursor(), method.getCoordinates().replace(), select, select, m.getArguments().get(0));
+                           .contextSensitive()
+                           .build()
+                           .apply(getCursor(), method.getCoordinates().replace(), select, select, m.getArguments().get(0));
                 }
                 if (!statement && !inDiscardedStatement()) {
                     return JavaTemplate.apply("#{any()}.toBuilder()." + property + "(#{any()}).build()", getCursor(), method.getCoordinates().replace(), select, m.getArguments().get(0));
@@ -347,7 +347,7 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                 while (e instanceof J.MethodInvocation) {
                     J.MethodInvocation link = (J.MethodInvocation) e;
                     if (link.getArguments().size() != 1 || link.getArguments().get(0) instanceof J.Empty ||
-                        MODEL_METHODS.contains(link.getSimpleName())) {
+                           MODEL_METHODS.contains(link.getSimpleName())) {
                         return null;
                     }
                     links.add(0, link);
@@ -373,9 +373,9 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                     args.add(link.getArguments().get(0));
                 }
                 J rebuilt = JavaTemplate.builder(code.append(".build()").toString())
-                        .contextSensitive()
-                        .build()
-                        .apply(getCursor(), original.getCoordinates().replace(), args.toArray());
+                       .contextSensitive()
+                       .build()
+                       .apply(getCursor(), original.getCoordinates().replace(), args.toArray());
                 return SearchResult.found(rebuilt, message);
             }
 
@@ -391,14 +391,14 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                 while (e instanceof J.MethodInvocation) {
                     J.MethodInvocation link = (J.MethodInvocation) e;
                     if (link.getArguments().size() != 1 || link.getArguments().get(0) instanceof J.Empty ||
-                        MODEL_METHODS.contains(link.getSimpleName())) {
+                           MODEL_METHODS.contains(link.getSimpleName())) {
                         return null;
                     }
                     links.add(0, link);
                     e = link.getSelect();
                 }
                 if (links.size() < 2 || !(e instanceof J.Identifier || e instanceof J.FieldAccess) || !isV2Model(e) ||
-                    e instanceof J.Identifier && discardingScope(((J.Identifier) e).getSimpleName(), getCursor()) != null) {
+                       e instanceof J.Identifier && discardingScope(((J.Identifier) e).getSimpleName(), getCursor()) != null) {
                     return null;
                 }
                 StringBuilder code = new StringBuilder("#{any()} = #{any()}.toBuilder()");
@@ -408,9 +408,9 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                     args.add(link.getArguments().get(0));
                 }
                 return JavaTemplate.builder(code.append(".build()").toString())
-                        .contextSensitive()
-                        .build()
-                        .apply(getCursor(), original.getCoordinates().replace(), args.toArray());
+                       .contextSensitive()
+                       .build()
+                       .apply(getCursor(), original.getCoordinates().replace(), args.toArray());
             }
 
             @Override
@@ -449,14 +449,14 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                             J.MethodInvocation call = (J.MethodInvocation) s;
                             Integer index = returning.get(call.getSimpleName() + "/" + call.getArguments().size());
                             if (index == null || !(call.getSelect() == null || call.getSelect() instanceof J.Identifier &&
-                                                                         "this".equals(((J.Identifier) call.getSelect()).getSimpleName())) ||
-                                !(call.getArguments().get(index) instanceof J.Identifier)) {
+                                   "this".equals(((J.Identifier) call.getSelect()).getSimpleName())) ||
+                                   !(call.getArguments().get(index) instanceof J.Identifier)) {
                                 return s;
                             }
                             J.Identifier target = (J.Identifier) call.getArguments().get(index);
                             return new J.Assignment(randomId(), call.getPrefix(), Markers.EMPTY, target.withPrefix(Space.EMPTY),
-                                    JLeftPadded.build((Expression) call.withPrefix(Space.SINGLE_SPACE)).withBefore(Space.SINGLE_SPACE),
-                                    target.getType());
+                                   JLeftPadded.build((Expression) call.withPrefix(Space.SINGLE_SPACE)).withBefore(Space.SINGLE_SPACE),
+                                   target.getType());
                         }));
                     }
                 }.visitNonNull(c, 0, getCursor().getParentOrThrow());
@@ -467,7 +467,7 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
              */
             private @Nullable Integer rebuiltParameter(J.MethodDeclaration md) {
                 if (md.getBody() == null || !md.hasModifier(J.Modifier.Type.Private) || md.getReturnTypeExpression() == null ||
-                    md.getReturnTypeExpression().getType() != JavaType.Primitive.Void) {
+                       md.getReturnTypeExpression().getType() != JavaType.Primitive.Void) {
                     return null;
                 }
                 Map<String, Integer> params = new HashMap<>();
@@ -494,8 +494,8 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                     @Override
                     public J.Assignment visitAssignment(J.Assignment assignment, Integer p) {
                         if (assignment.getVariable() instanceof J.Identifier &&
-                            params.containsKey(((J.Identifier) assignment.getVariable()).getSimpleName()) &&
-                            rebuilds(assignment.getAssignment())) {
+                               params.containsKey(((J.Identifier) assignment.getVariable()).getSimpleName()) &&
+                               rebuilds(assignment.getAssignment())) {
                             rebuilt.add(params.get(((J.Identifier) assignment.getVariable()).getSimpleName()));
                         }
                         return super.visitAssignment(assignment, p);
@@ -509,7 +509,7 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                 String name = param.getVariables().get(0).getSimpleName();
                 TypeTree type = Objects.requireNonNull(param.getTypeExpression());
                 J.Identifier ref = new J.Identifier(randomId(), Space.SINGLE_SPACE, Markers.EMPTY, emptyList(), name,
-                        param.getType(), null);
+                       param.getType(), null);
                 J.Block body = Objects.requireNonNull(md.getBody());
                 body = (J.Block) new JavaIsoVisitor<Integer>() {
                     @Override
@@ -531,13 +531,13 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                 if (statements.isEmpty() || !(statements.get(statements.size() - 1) instanceof J.Return)) {
                     Space indent = statements.isEmpty() ? Space.format("\n") : statements.get(statements.size() - 1).getPrefix();
                     body = body.withStatements(ListUtils.concat(statements,
-                            new J.Return(randomId(), indent, Markers.EMPTY, ref.withId(randomId()))));
+                           new J.Return(randomId(), indent, Markers.EMPTY, ref.withId(randomId()))));
                 }
                 JavaType.Method mt = md.getMethodType() == null ? null : md.getMethodType().withReturnType(param.getType());
                 return md.withReturnTypeExpression(((TypeTree) type.withId(randomId())).withPrefix(md.getReturnTypeExpression().getPrefix()))
-                        .withBody(body)
-                        .withMethodType(mt)
-                        .withName(md.getName().withType(mt));
+                       .withBody(body)
+                       .withMethodType(mt)
+                       .withName(md.getName().withType(mt));
             }
         });
     }
@@ -551,14 +551,14 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
         for (int i = 0; i < statements.size(); i++) {
             Statement st = statements.get(i);
             if (!(st instanceof J.VariableDeclarations) || ((J.VariableDeclarations) st).getVariables().size() != 1 ||
-                !isV2ModelType(((J.VariableDeclarations) st).getType())) {
+                   !isV2ModelType(((J.VariableDeclarations) st).getType())) {
                 result.add(st);
                 continue;
             }
             J.VariableDeclarations decl = (J.VariableDeclarations) st;
             J.VariableDeclarations.NamedVariable var = decl.getVariables().get(0);
             if (!(var.getInitializer() instanceof J.MethodInvocation) || !"build".equals(((J.MethodInvocation) var.getInitializer()).getSimpleName()) ||
-                !(((J.MethodInvocation) var.getInitializer()).getSelect() instanceof J.MethodInvocation)) {
+                   !(((J.MethodInvocation) var.getInitializer()).getSelect() instanceof J.MethodInvocation)) {
                 result.add(st);
                 continue;
             }
@@ -584,7 +584,7 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
             J.VariableDeclarations folded = decl.withVariables(singletonList(var.withInitializer(build.withSelect(chain))));
             if (droppedBucket) {
                 folded = Comments.of(new Cursor(blockCursor, folded))
-                        .comment(" v1's S3ObjectSummary held its bucket; v2's S3Object does not, the listing request names it");
+                       .comment(" v1's S3ObjectSummary held its bucket; v2's S3Object does not, the listing request names it");
             }
             result.add(folded);
             i = j - 1;
@@ -597,8 +597,8 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
      */
     private static J.@Nullable MethodInvocation rebuildOf(Statement st, String name) {
         if (!(st instanceof J.Assignment) || !(((J.Assignment) st).getVariable() instanceof J.Identifier) ||
-            !name.equals(((J.Identifier) ((J.Assignment) st).getVariable()).getSimpleName()) ||
-            !(((J.Assignment) st).getAssignment() instanceof J.MethodInvocation)) {
+               !name.equals(((J.Identifier) ((J.Assignment) st).getVariable()).getSimpleName()) ||
+               !(((J.Assignment) st).getAssignment() instanceof J.MethodInvocation)) {
             return null;
         }
         J.MethodInvocation build = (J.MethodInvocation) ((J.Assignment) st).getAssignment();
@@ -607,9 +607,9 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
         }
         J.MethodInvocation link = (J.MethodInvocation) build.getSelect();
         if (link.getArguments().size() != 1 || !(link.getSelect() instanceof J.MethodInvocation) ||
-            !"toBuilder".equals(((J.MethodInvocation) link.getSelect()).getSimpleName()) ||
-            !(((J.MethodInvocation) link.getSelect()).getSelect() instanceof J.Identifier) ||
-            !name.equals(((J.Identifier) ((J.MethodInvocation) link.getSelect()).getSelect()).getSimpleName())) {
+               !"toBuilder".equals(((J.MethodInvocation) link.getSelect()).getSimpleName()) ||
+               !(((J.MethodInvocation) link.getSelect()).getSelect() instanceof J.Identifier) ||
+               !name.equals(((J.Identifier) ((J.MethodInvocation) link.getSelect()).getSelect()).getSimpleName())) {
             return null;
         }
         return link;
@@ -624,15 +624,15 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
         }
         JavaType.Method mt = link.getMethodType();
         boolean takesLong = mt != null && mt.getParameterTypes().size() == 1 ?
-                TypeUtils.isOfClassType(mt.getParameterTypes().get(0), "java.lang.Long") :
-                "size".equals(link.getSimpleName()) || "contentLength".equals(link.getSimpleName());
+               TypeUtils.isOfClassType(mt.getParameterTypes().get(0), "java.lang.Long") :
+               "size".equals(link.getSimpleName()) || "contentLength".equals(link.getSimpleName());
         if (!takesLong) {
             return arg;
         }
         J.Literal l = (J.Literal) arg;
         return l.withValue(((Number) Objects.requireNonNull(l.getValue())).longValue())
-                .withValueSource(l.getValueSource() + "L")
-                .withType(JavaType.Primitive.Long);
+               .withValueSource(l.getValueSource() + "L")
+               .withType(JavaType.Primitive.Long);
     }
 
     /**
@@ -640,8 +640,8 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
      */
     private static @Nullable String rebuiltVariable(J.Assignment a, Cursor cursor) {
         if (!(cursor.getParentTreeCursor().getValue() instanceof J.Block) || !(a.getVariable() instanceof J.Identifier) ||
-            !(a.getAssignment() instanceof J.MethodInvocation) || !"build".equals(((J.MethodInvocation) a.getAssignment()).getSimpleName()) ||
-            !isV2ModelType(a.getVariable().getType())) {
+               !(a.getAssignment() instanceof J.MethodInvocation) || !"build".equals(((J.MethodInvocation) a.getAssignment()).getSimpleName()) ||
+               !isV2ModelType(a.getVariable().getType())) {
             return null;
         }
         String name = ((J.Identifier) a.getVariable()).getSimpleName();
@@ -675,7 +675,7 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
             } else if (v instanceof J.Lambda) {
                 for (J p : ((J.Lambda) v).getParameters().getParameters()) {
                     if (p instanceof J.VariableDeclarations && declares((J.VariableDeclarations) p, name) ||
-                        p instanceof J.Identifier && name.equals(((J.Identifier) p).getSimpleName())) {
+                           p instanceof J.Identifier && name.equals(((J.Identifier) p).getSimpleName())) {
                         return "a lambda parameter";
                     }
                 }
@@ -688,7 +688,7 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
 
     private static boolean isLostRebuild(J j) {
         return j.getMarkers().findAll(SearchResult.class).stream()
-                .anyMatch(r -> r.getDescription() != null && r.getDescription().startsWith(LOST_REBUILD));
+               .anyMatch(r -> r.getDescription() != null && r.getDescription().startsWith(LOST_REBUILD));
     }
 
     /**
@@ -699,8 +699,8 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
         for (Cursor c = cursor.getParent(); c != null && scope == null; c = c.getParent()) {
             Object v = c.getValue();
             if (v instanceof J.ForEachLoop && ((J.ForEachLoop) v).getControl().getVariable() instanceof J.VariableDeclarations &&
-                declares((J.VariableDeclarations) ((J.ForEachLoop) v).getControl().getVariable(), name) ||
-                v instanceof J.Lambda || v instanceof J.MethodDeclaration) {
+                   declares((J.VariableDeclarations) ((J.ForEachLoop) v).getControl().getVariable(), name) ||
+                   v instanceof J.Lambda || v instanceof J.MethodDeclaration) {
                 scope = (J) v;
             }
         }
@@ -718,8 +718,8 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
             public J.Identifier visitIdentifier(J.Identifier identifier, Integer p) {
                 Object parent = getCursor().getParentTreeCursor().getValue();
                 if (name.equals(identifier.getSimpleName()) && identifier.getFieldType() != null &&
-                    !(parent instanceof J.VariableDeclarations.NamedVariable) && !(parent instanceof J.Lambda.Parameters) &&
-                    !(parent instanceof J.FieldAccess && ((J.FieldAccess) parent).getName() == identifier)) {
+                       !(parent instanceof J.VariableDeclarations.NamedVariable) && !(parent instanceof J.Lambda.Parameters) &&
+                       !(parent instanceof J.FieldAccess && ((J.FieldAccess) parent).getName() == identifier)) {
                     read.set(true);
                 }
                 return identifier;
@@ -738,13 +738,13 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
         for (Cursor c = cursor.getParent(); c != null && scope == null; c = c.getParent()) {
             Object v = c.getValue();
             if (v instanceof J.ForEachLoop && ((J.ForEachLoop) v).getControl().getVariable() instanceof J.VariableDeclarations &&
-                declares((J.VariableDeclarations) ((J.ForEachLoop) v).getControl().getVariable(), name)) {
+                   declares((J.VariableDeclarations) ((J.ForEachLoop) v).getControl().getVariable(), name)) {
                 scope = (J) v;
                 declaration = (J.VariableDeclarations) ((J.ForEachLoop) v).getControl().getVariable();
             } else if (v instanceof J.Lambda || v instanceof J.MethodDeclaration) {
                 scope = (J) v;
                 List<J> params = v instanceof J.Lambda ? ((J.Lambda) v).getParameters().getParameters() :
-                        new ArrayList<>(((J.MethodDeclaration) v).getParameters());
+                       new ArrayList<>(((J.MethodDeclaration) v).getParameters());
                 for (J param : params) {
                     if (param instanceof J.VariableDeclarations && declares((J.VariableDeclarations) param, name)) {
                         declaration = (J.VariableDeclarations) param;
@@ -789,7 +789,7 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
     private static String property(String name) {
         String p = name;
         if ((p.startsWith("with") || p.startsWith("set")) && p.length() > (p.startsWith("with") ? 4 : 3) &&
-            Character.isUpperCase(p.charAt(p.startsWith("with") ? 4 : 3))) {
+               Character.isUpperCase(p.charAt(p.startsWith("with") ? 4 : 3))) {
             p = p.substring(p.startsWith("with") ? 4 : 3);
             p = Character.toLowerCase(p.charAt(0)) + p.substring(1);
         }

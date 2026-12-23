@@ -69,35 +69,35 @@ public class MigrateAwsIamPolicies extends Recipe {
 
     static {
         String[][] prefixes = {
-                {"AutoScalingActions", "autoscaling"}, {"AutoscalingActions", "application-autoscaling"}, {"BudgetsActions", "budgets"},
-                {"CloudFormationActions", "cloudformation"}, {"CloudFrontActions", "cloudfront"}, {"CloudWatchActions", "cloudwatch"},
-                {"CodebuildActions", "codebuild"}, {"CodecommitActions", "codecommit"}, {"CodepipelineActions", "codepipeline"},
-                {"DevicefarmActions", "devicefarm"}, {"DirectConnectActions", "directconnect"}, {"DiscoveryActions", "discovery"},
-                {"DynamoDBv2Actions", "dynamodb"}, {"EC2Actions", "ec2"}, {"ElastiCacheActions", "elasticache"},
-                {"ElasticBeanstalkActions", "elasticbeanstalk"}, {"ElasticLoadBalancingActions", "elasticloadbalancing"},
-                {"ElasticMapReduceActions", "elasticmapreduce"}, {"GameliftActions", "gamelift"}, {"GlacierActions", "glacier"},
-                {"IdentityManagementActions", "iam"}, {"KMSActions", "kms"}, {"OrganizationsActions", "organizations"},
-                {"PinpointActions", "pinpoint"}, {"PollyActions", "polly"}, {"RDSActions", "rds"}, {"RedshiftActions", "redshift"},
-                {"Route53Actions", "route53"}, {"SNSActions", "sns"}, {"SQSActions", "sqs"}, {"SecurityTokenServiceActions", "sts"},
-                {"SimpleDBActions", "sdb"}, {"SimpleEmailServiceActions", "ses"}, {"SwfActions", "swf"}, {"WafRegionalActions", "waf-regional"}
+               {"AutoScalingActions", "autoscaling"}, {"AutoscalingActions", "application-autoscaling"}, {"BudgetsActions", "budgets"},
+               {"CloudFormationActions", "cloudformation"}, {"CloudFrontActions", "cloudfront"}, {"CloudWatchActions", "cloudwatch"},
+               {"CodebuildActions", "codebuild"}, {"CodecommitActions", "codecommit"}, {"CodepipelineActions", "codepipeline"},
+               {"DevicefarmActions", "devicefarm"}, {"DirectConnectActions", "directconnect"}, {"DiscoveryActions", "discovery"},
+               {"DynamoDBv2Actions", "dynamodb"}, {"EC2Actions", "ec2"}, {"ElastiCacheActions", "elasticache"},
+               {"ElasticBeanstalkActions", "elasticbeanstalk"}, {"ElasticLoadBalancingActions", "elasticloadbalancing"},
+               {"ElasticMapReduceActions", "elasticmapreduce"}, {"GameliftActions", "gamelift"}, {"GlacierActions", "glacier"},
+               {"IdentityManagementActions", "iam"}, {"KMSActions", "kms"}, {"OrganizationsActions", "organizations"},
+               {"PinpointActions", "pinpoint"}, {"PollyActions", "polly"}, {"RDSActions", "rds"}, {"RedshiftActions", "redshift"},
+               {"Route53Actions", "route53"}, {"SNSActions", "sns"}, {"SQSActions", "sqs"}, {"SecurityTokenServiceActions", "sts"},
+               {"SimpleDBActions", "sdb"}, {"SimpleEmailServiceActions", "ses"}, {"SwfActions", "swf"}, {"WafRegionalActions", "waf-regional"}
         };
         for (String[] p : prefixes) {
             ACTION_PREFIXES.put(p[0], p[1]);
         }
         String[][] keys = {
-                {"CURRENT_TIME_CONDITION_KEY", "aws:CurrentTime"}, {"SECURE_TRANSPORT_CONDITION_KEY", "aws:SecureTransport"},
-                {"SOURCE_IP_CONDITION_KEY", "aws:SourceIp"}, {"USER_AGENT_CONDITION_KEY", "aws:UserAgent"},
-                {"EPOCH_TIME_CONDITION_KEY", "aws:EpochTime"}, {"REFERER_CONDITION_KEY", "aws:Referer"},
-                {"SOURCE_ARN_CONDITION_KEY", "aws:SourceArn"}
+               {"CURRENT_TIME_CONDITION_KEY", "aws:CurrentTime"}, {"SECURE_TRANSPORT_CONDITION_KEY", "aws:SecureTransport"},
+               {"SOURCE_IP_CONDITION_KEY", "aws:SourceIp"}, {"USER_AGENT_CONDITION_KEY", "aws:UserAgent"},
+               {"EPOCH_TIME_CONDITION_KEY", "aws:EpochTime"}, {"REFERER_CONDITION_KEY", "aws:Referer"},
+               {"SOURCE_ARN_CONDITION_KEY", "aws:SourceArn"}
         };
         for (String[] k : keys) {
             CONDITION_KEYS.put(k[0], k[1]);
         }
         String[][] ids = {
-                {"AmazonApiGateway", "apigateway.amazonaws.com"}, {"AWSDataPipeline", "datapipeline.amazonaws.com"},
-                {"AmazonElasticTranscoder", "elastictranscoder.amazonaws.com"}, {"AmazonEC2", "ec2.amazonaws.com"},
-                {"AWSOpsWorks", "opsworks.amazonaws.com"}, {"AWSCloudHSM", "cloudhsm.amazonaws.com"}, {"AllServices", "*"},
-                {"Facebook", "graph.facebook.com"}, {"Google", "accounts.google.com"}, {"Amazon", "www.amazon.com"}, {"AllProviders", "*"}
+               {"AmazonApiGateway", "apigateway.amazonaws.com"}, {"AWSDataPipeline", "datapipeline.amazonaws.com"},
+               {"AmazonElasticTranscoder", "elastictranscoder.amazonaws.com"}, {"AmazonEC2", "ec2.amazonaws.com"},
+               {"AWSOpsWorks", "opsworks.amazonaws.com"}, {"AWSCloudHSM", "cloudhsm.amazonaws.com"}, {"AllServices", "*"},
+               {"Facebook", "graph.facebook.com"}, {"Google", "accounts.google.com"}, {"Amazon", "www.amazon.com"}, {"AllProviders", "*"}
         };
         for (String[] id : ids) {
             PRINCIPAL_IDS.put(id[0], id[1]);
@@ -106,24 +106,24 @@ public class MigrateAwsIamPolicies extends Recipe {
 
     static {
         String[][] actions = {
-                {"AllS3Actions", "s3:*"}, {"GetObject", "s3:GetObject"}, {"GetObjectVersion", "s3:GetObjectVersion"},
-                {"PutObject", "s3:PutObject"}, {"GetObjectAcl", "s3:GetObjectAcl"}, {"GetObjectVersionAcl", "s3:GetObjectVersionAcl"},
-                {"SetObjectAcl", "s3:PutObjectAcl"}, {"SetObjectVersionAcl", "s3:PutObjectAclVersion"}, {"DeleteObject", "s3:DeleteObject"},
-                {"DeleteObjectVersion", "s3:DeleteObjectVersion"}, {"ListMultipartUploadParts", "s3:ListMultipartUploadParts"},
-                {"AbortMultipartUpload", "s3:AbortMultipartUpload"}, {"RestoreObject", "s3:RestoreObject"}, {"CreateBucket", "s3:CreateBucket"},
-                {"DeleteBucket", "s3:DeleteBucket"}, {"ListObjects", "s3:ListBucket"}, {"ListObjectVersions", "s3:ListBucketVersions"},
-                {"ListBuckets", "s3:ListAllMyBuckets"}, {"ListBucketMultipartUploads", "s3:ListBucketMultipartUploads"},
-                {"GetBucketAcl", "s3:GetBucketAcl"}, {"SetBucketAcl", "s3:PutBucketAcl"},
-                {"GetBucketCrossOriginConfiguration", "s3:GetBucketCORS"}, {"SetBucketCrossOriginConfiguration", "s3:PutBucketCORS"},
-                {"GetBucketVersioningConfiguration", "s3:GetBucketVersioning"}, {"SetBucketVersioningConfiguration", "s3:PutBucketVersioning"},
-                {"GetBucketRequesterPays", "s3:GetBucketRequestPayment"}, {"SetBucketRequesterPays", "s3:PutBucketRequestPayment"},
-                {"GetBucketLocation", "s3:GetBucketLocation"}, {"GetBucketPolicy", "s3:GetBucketPolicy"}, {"SetBucketPolicy", "s3:PutBucketPolicy"},
-                {"DeleteBucketPolicy", "s3:DeleteBucketPolicy"}, {"GetBucketNotificationConfiguration", "s3:GetBucketNotification"},
-                {"SetBucketNotificationConfiguration", "s3:PutBucketNotification"}, {"GetBucketLogging", "s3:GetBucketLogging"},
-                {"SetBucketLogging", "s3:PutBucketLogging"}, {"GetBucketTagging", "s3:GetBucketTagging"}, {"SetBucketTagging", "s3:PutBucketTagging"},
-                {"GetBucketWebsiteConfiguration", "s3:GetBucketWebsite"}, {"SetBucketWebsiteConfiguration", "s3:PutBucketWebsite"},
-                {"DeleteBucketWebsiteConfiguration", "s3:DeleteBucketWebsite"}, {"GetBucketLifecycleConfiguration", "s3:GetLifecycleConfiguration"},
-                {"SetBucketLifecycleConfiguration", "s3:PutLifecycleConfiguration"}
+               {"AllS3Actions", "s3:*"}, {"GetObject", "s3:GetObject"}, {"GetObjectVersion", "s3:GetObjectVersion"},
+               {"PutObject", "s3:PutObject"}, {"GetObjectAcl", "s3:GetObjectAcl"}, {"GetObjectVersionAcl", "s3:GetObjectVersionAcl"},
+               {"SetObjectAcl", "s3:PutObjectAcl"}, {"SetObjectVersionAcl", "s3:PutObjectAclVersion"}, {"DeleteObject", "s3:DeleteObject"},
+               {"DeleteObjectVersion", "s3:DeleteObjectVersion"}, {"ListMultipartUploadParts", "s3:ListMultipartUploadParts"},
+               {"AbortMultipartUpload", "s3:AbortMultipartUpload"}, {"RestoreObject", "s3:RestoreObject"}, {"CreateBucket", "s3:CreateBucket"},
+               {"DeleteBucket", "s3:DeleteBucket"}, {"ListObjects", "s3:ListBucket"}, {"ListObjectVersions", "s3:ListBucketVersions"},
+               {"ListBuckets", "s3:ListAllMyBuckets"}, {"ListBucketMultipartUploads", "s3:ListBucketMultipartUploads"},
+               {"GetBucketAcl", "s3:GetBucketAcl"}, {"SetBucketAcl", "s3:PutBucketAcl"},
+               {"GetBucketCrossOriginConfiguration", "s3:GetBucketCORS"}, {"SetBucketCrossOriginConfiguration", "s3:PutBucketCORS"},
+               {"GetBucketVersioningConfiguration", "s3:GetBucketVersioning"}, {"SetBucketVersioningConfiguration", "s3:PutBucketVersioning"},
+               {"GetBucketRequesterPays", "s3:GetBucketRequestPayment"}, {"SetBucketRequesterPays", "s3:PutBucketRequestPayment"},
+               {"GetBucketLocation", "s3:GetBucketLocation"}, {"GetBucketPolicy", "s3:GetBucketPolicy"}, {"SetBucketPolicy", "s3:PutBucketPolicy"},
+               {"DeleteBucketPolicy", "s3:DeleteBucketPolicy"}, {"GetBucketNotificationConfiguration", "s3:GetBucketNotification"},
+               {"SetBucketNotificationConfiguration", "s3:PutBucketNotification"}, {"GetBucketLogging", "s3:GetBucketLogging"},
+               {"SetBucketLogging", "s3:PutBucketLogging"}, {"GetBucketTagging", "s3:GetBucketTagging"}, {"SetBucketTagging", "s3:PutBucketTagging"},
+               {"GetBucketWebsiteConfiguration", "s3:GetBucketWebsite"}, {"SetBucketWebsiteConfiguration", "s3:PutBucketWebsite"},
+               {"DeleteBucketWebsiteConfiguration", "s3:DeleteBucketWebsite"}, {"GetBucketLifecycleConfiguration", "s3:GetLifecycleConfiguration"},
+               {"SetBucketLifecycleConfiguration", "s3:PutLifecycleConfiguration"}
         };
         for (String[] a : actions) {
             S3_ACTIONS.put(a[0], a[1]);
@@ -137,10 +137,10 @@ public class MigrateAwsIamPolicies extends Recipe {
 
     @Getter
     final String description = "Converts `com.amazonaws.auth.policy` statements and policies built with `new Statement(Effect)`, " +
-                               "`withActions(S3Actions.X)`, `withResources(new Resource(arn))`, `withId` and `new Policy().withStatements(..)` " +
-                               "to v2's `IamStatement`/`IamPolicy` builders, which serialize the same policy with `toJson()`. " +
-                               "Principals, `Condition`s and `ConditionFactory` conditions become `addPrincipal`/`addCondition` with the " +
-                               "same type, key and value strings, and every v1 action enum becomes its action name.";
+           "`withActions(S3Actions.X)`, `withResources(new Resource(arn))`, `withId` and `new Policy().withStatements(..)` " +
+           "to v2's `IamStatement`/`IamPolicy` builders, which serialize the same policy with `toJson()`. " +
+           "Principals, `Condition`s and `ConditionFactory` conditions become `addPrincipal`/`addCondition` with the " +
+           "same type, key and value strings, and every v1 action enum becomes its action name.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -204,7 +204,7 @@ public class MigrateAwsIamPolicies extends Recipe {
 
             private J.Literal literal(Expression replaced, String value) {
                 return new J.Literal(Tree.randomId(), replaced.getPrefix(), Markers.EMPTY, value,
-                        "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"", null, JavaType.Primitive.String);
+                       "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"", null, JavaType.Primitive.String);
             }
 
             @Override
@@ -301,7 +301,7 @@ public class MigrateAwsIamPolicies extends Recipe {
                 }
                 code.append(".build()");
                 for (String type : Arrays.asList(STATEMENT, STATEMENT + ".Effect", POLICY, PKG + "Resource", PRINCIPAL,
-                        PRINCIPAL + ".Services", PRINCIPAL + ".WebIdentityProviders", CONDITIONS + "ConditionFactory")) {
+                       PRINCIPAL + ".Services", PRINCIPAL + ".WebIdentityProviders", CONDITIONS + "ConditionFactory")) {
                     maybeRemoveImport(type);
                 }
                 for (J.MethodInvocation call : calls) {
@@ -312,11 +312,11 @@ public class MigrateAwsIamPolicies extends Recipe {
                 maybeAddImport(V2_PKG + (statement ? "IamStatement" : "IamPolicy"));
                 maybeAddImport(V2_PKG + "IamEffect");
                 return JavaTemplate.builder(code.toString())
-                        .imports(V2_PKG + "IamStatement", V2_PKG + "IamEffect", V2_PKG + "IamPolicy", "java.util.Arrays",
-                                "java.time.ZoneOffset", "java.time.format.DateTimeFormatter")
-                        .javaParser(AwsV2Parser.parser(ctx))
-                        .build()
-                        .apply(getCursor(), outer.getCoordinates().replace(), params.toArray());
+                       .imports(V2_PKG + "IamStatement", V2_PKG + "IamEffect", V2_PKG + "IamPolicy", "java.util.Arrays",
+                              "java.time.ZoneOffset", "java.time.format.DateTimeFormatter")
+                       .javaParser(AwsV2Parser.parser(ctx))
+                       .build()
+                       .apply(getCursor(), outer.getCoordinates().replace(), params.toArray());
             }
 
             private boolean isSelectOfParent(Expression e) {
@@ -326,7 +326,7 @@ public class MigrateAwsIamPolicies extends Recipe {
                 return parent instanceof J.MethodInvocation && ((J.MethodInvocation) parent).getSelect() != null &&
                        ((J.MethodInvocation) parent).getSelect().getId().equals(e.getId()) &&
                        (TypeUtils.isOfClassType(((J.MethodInvocation) parent).getType(), STATEMENT) ||
-                        TypeUtils.isOfClassType(((J.MethodInvocation) parent).getType(), POLICY));
+                              TypeUtils.isOfClassType(((J.MethodInvocation) parent).getType(), POLICY));
             }
 
             private @Nullable String effect(Expression e) {
@@ -479,8 +479,8 @@ public class MigrateAwsIamPolicies extends Recipe {
                         }
                         // v1 wrote the date as an ISO 8601 UTC timestamp with milliseconds
                         code.append(".addCondition(\"").append(type).append("\", \"aws:CurrentTime\", " +
-                                    "DateTimeFormatter.ofPattern(\"yyyy-MM-dd'T'HH:mm:ss.SSS'Z'\")" +
-                                    ".withZone(ZoneOffset.UTC).format(#{any(java.util.Date)}.toInstant()))");
+                               "DateTimeFormatter.ofPattern(\"yyyy-MM-dd'T'HH:mm:ss.SSS'Z'\")" +
+                               ".withZone(ZoneOffset.UTC).format(#{any(java.util.Date)}.toInstant()))");
                         params.add(args.get(1));
                         maybeAddImport("java.time.ZoneOffset");
                         maybeAddImport("java.time.format.DateTimeFormatter");
@@ -506,8 +506,8 @@ public class MigrateAwsIamPolicies extends Recipe {
             private @Nullable String enumConstant(Expression e, @Nullable String enumType) {
                 JavaType.Variable field = field(e);
                 if (field == null || !(field.getOwner() instanceof JavaType.FullyQualified) ||
-                    ((JavaType.FullyQualified) field.getOwner()).getKind() != JavaType.FullyQualified.Kind.Enum ||
-                    enumType != null && !TypeUtils.isOfClassType(field.getOwner(), enumType)) {
+                       ((JavaType.FullyQualified) field.getOwner()).getKind() != JavaType.FullyQualified.Kind.Enum ||
+                       enumType != null && !TypeUtils.isOfClassType(field.getOwner(), enumType)) {
                     return null;
                 }
                 return field.getName();
@@ -518,7 +518,7 @@ public class MigrateAwsIamPolicies extends Recipe {
                     @Override
                     public J visitIdentifier(J.Identifier identifier, Set<String> found) {
                         JavaType.FullyQualified owner = identifier.getFieldType() == null ? null :
-                                TypeUtils.asFullyQualified(identifier.getFieldType().getOwner());
+                               TypeUtils.asFullyQualified(identifier.getFieldType().getOwner());
                         if (owner != null) {
                             found.add(owner.getFullyQualifiedName());
                             found.add(owner.getFullyQualifiedName() + "." + identifier.getSimpleName());
@@ -539,7 +539,7 @@ public class MigrateAwsIamPolicies extends Recipe {
 
             private JavaType.@Nullable Variable field(Expression e) {
                 return e instanceof J.FieldAccess ? ((J.FieldAccess) e).getName().getFieldType() :
-                        e instanceof J.Identifier ? ((J.Identifier) e).getFieldType() : null;
+                       e instanceof J.Identifier ? ((J.Identifier) e).getFieldType() : null;
             }
         });
     }

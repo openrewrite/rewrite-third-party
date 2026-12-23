@@ -191,7 +191,7 @@ final class AwsCredentialsProviderFactories {
             if (TypeUtils.isAssignableTo(AwsClientChain.V1_CREDENTIALS, longLived.getType())) {
                 imports.add(V2_CREDENTIALS + "StaticCredentialsProvider");
                 stsClient = "StsClient.builder().region(Region.AWS_GLOBAL).credentialsProvider(StaticCredentialsProvider.create(" +
-                            p(kotlin, V2_CREDENTIALS + "AwsCredentials") + ")).build()";
+                       p(kotlin, V2_CREDENTIALS + "AwsCredentials") + ")).build()";
             } else {
                 stsClient = "StsClient.builder().region(Region.AWS_GLOBAL).credentialsProvider(" + p(kotlin, V2_CREDENTIALS + "AwsCredentialsProvider") + ").build()";
             }
@@ -201,11 +201,11 @@ final class AwsCredentialsProviderFactories {
         args.add(sessionName);
         args.addAll(request);
         String code = "StsAssumeRoleCredentialsProvider.builder()" +
-                      ".stsClient(" + stsClient + ")" +
-                      ".refreshRequest(AssumeRoleRequest.builder()" +
-                      ".roleArn(" + p(kotlin, "java.lang.String") + ")" +
-                      ".roleSessionName(" + p(kotlin, "java.lang.String") + ")" + requestOptions + ".build())" +
-                      ".build()";
+               ".stsClient(" + stsClient + ")" +
+               ".refreshRequest(AssumeRoleRequest.builder()" +
+               ".roleArn(" + p(kotlin, "java.lang.String") + ")" +
+               ".roleSessionName(" + p(kotlin, "java.lang.String") + ")" + requestOptions + ".build())" +
+               ".build()";
         return new Conversion(code, args, imports);
     }
 

@@ -36,7 +36,7 @@ import static org.openrewrite.aws.sdk.AwsClientChain.*;
 final class KotlinAwsModelCalls {
 
     private static final String[] V2_ARTIFACTS = {"auth", "aws-core", "http-auth-aws", "http-auth-spi", "http-client-spi",
-            "identity-spi", "regions", "s3-2", "sdk-core", "sns-2", "sqs-2", "utils"};
+           "identity-spi", "regions", "s3-2", "sdk-core", "sns-2", "sqs-2", "utils"};
 
     private static final String V1_S3 = "com.amazonaws.services.s3.AmazonS3";
     private static final String V1_SNS = "com.amazonaws.services.sns.AmazonSNS";
@@ -106,40 +106,40 @@ final class KotlinAwsModelCalls {
         String sns = "com.amazonaws.services.sns.model.";
         String sqs = "com.amazonaws.services.sqs.model.";
         spec(new Spec(V1_S3_MODEL + "GetObjectRequest", V2_S3_MODEL + "GetObjectRequest")
-                .constructor("bucket", "key").constructor("bucket", "key", "versionId")
-                .property("bucketName", "bucket").same("key", "versionId"));
+               .constructor("bucket", "key").constructor("bucket", "key", "versionId")
+               .property("bucketName", "bucket").same("key", "versionId"));
         spec(new Spec(V1_S3_MODEL + "GetObjectMetadataRequest", V2_S3_MODEL + "HeadObjectRequest")
-                .constructor("bucket", "key").constructor("bucket", "key", "versionId")
-                .property("bucketName", "bucket").same("key", "versionId"));
+               .constructor("bucket", "key").constructor("bucket", "key", "versionId")
+               .property("bucketName", "bucket").same("key", "versionId"));
         spec(new Spec(V1_S3_MODEL + "DeleteObjectRequest", V2_S3_MODEL + "DeleteObjectRequest")
-                .constructor("bucket", "key").property("bucketName", "bucket").same("key"));
+               .constructor("bucket", "key").property("bucketName", "bucket").same("key"));
         spec(new Spec(V1_S3_MODEL + "CopyObjectRequest", V2_S3_MODEL + "CopyObjectRequest")
-                .constructor("sourceBucket", "sourceKey", "destinationBucket", "destinationKey")
-                .property("sourceBucketName", "sourceBucket").property("destinationBucketName", "destinationBucket")
-                .same("sourceKey", "destinationKey"));
+               .constructor("sourceBucket", "sourceKey", "destinationBucket", "destinationKey")
+               .property("sourceBucketName", "sourceBucket").property("destinationBucketName", "destinationBucket")
+               .same("sourceKey", "destinationKey"));
         spec(new Spec(V1_S3_MODEL + "ListObjectsRequest", V2_S3_MODEL + "ListObjectsRequest")
-                .constructor().constructor("bucket", "prefix", "marker", "delimiter", "maxKeys")
-                .property("bucketName", "bucket").same("prefix", "marker", "delimiter", "maxKeys"));
+               .constructor().constructor("bucket", "prefix", "marker", "delimiter", "maxKeys")
+               .property("bucketName", "bucket").same("prefix", "marker", "delimiter", "maxKeys"));
         // The body travels separately in v2, so these requests are only converted where the client call is
         spec(new Spec(V1_S3_MODEL + "PutObjectRequest", V2_S3_MODEL + "PutObjectRequest")
-                .constructor("bucket", "key", FILE)
-                .property("bucketName", "bucket").same("key").property("file", FILE).property("cannedAcl", ACL));
+               .constructor("bucket", "key", FILE)
+               .property("bucketName", "bucket").same("key").property("file", FILE).property("cannedAcl", ACL));
         spec(new Spec(V1_S3_MODEL + "GeneratePresignedUrlRequest", null)
-                .constructor("bucket", "key").constructor("bucket", "key", METHOD)
-                .property("bucketName", "bucket").same("key").property("method", METHOD).property("expiration", EXPIRATION));
+               .constructor("bucket", "key").constructor("bucket", "key", METHOD)
+               .property("bucketName", "bucket").same("key").property("method", METHOD).property("expiration", EXPIRATION));
         spec(new Spec(sns + "PublishRequest", "software.amazon.awssdk.services.sns.model.PublishRequest")
-                .constructor().constructor("topicArn", "message").constructor("topicArn", "message", "subject")
-                .same("topicArn", "targetArn", "phoneNumber", "message", "subject", "messageStructure", "messageGroupId",
-                        "messageDeduplicationId"));
+               .constructor().constructor("topicArn", "message").constructor("topicArn", "message", "subject")
+               .same("topicArn", "targetArn", "phoneNumber", "message", "subject", "messageStructure", "messageGroupId",
+                      "messageDeduplicationId"));
         spec(new Spec(sqs + "SendMessageRequest", "software.amazon.awssdk.services.sqs.model.SendMessageRequest")
-                .constructor().constructor("queueUrl", "messageBody")
-                .same("queueUrl", "messageBody", "delaySeconds", "messageGroupId", "messageDeduplicationId"));
+               .constructor().constructor("queueUrl", "messageBody")
+               .same("queueUrl", "messageBody", "delaySeconds", "messageGroupId", "messageDeduplicationId"));
         spec(new Spec(sqs + "ReceiveMessageRequest", "software.amazon.awssdk.services.sqs.model.ReceiveMessageRequest")
-                .constructor().constructor("queueUrl")
-                .same("queueUrl", "maxNumberOfMessages", "waitTimeSeconds", "visibilityTimeout"));
+               .constructor().constructor("queueUrl")
+               .same("queueUrl", "maxNumberOfMessages", "waitTimeSeconds", "visibilityTimeout"));
         spec(new Spec(sqs + "DeleteMessageRequest", "software.amazon.awssdk.services.sqs.model.DeleteMessageRequest")
-                .constructor().constructor("queueUrl", "receiptHandle")
-                .same("queueUrl", "receiptHandle"));
+               .constructor().constructor("queueUrl", "receiptHandle")
+               .same("queueUrl", "receiptHandle"));
     }
 
     // Kotlin property reads of v1 results: v1 type -> property -> v2 code, where %s is the receiver
@@ -157,22 +157,22 @@ final class KotlinAwsModelCalls {
         // v1 returns java.util.Date where v2 returns Instant
         String date = "%d.from(%s.lastModified())";
         results(V1_S3_MODEL + "ObjectMetadata", "lastModified", date, "contentLength", "%s.contentLength()",
-                "contentType", "%s.contentType()", "contentEncoding", "%s.contentEncoding()", "cacheControl", "%s.cacheControl()",
-                "contentDisposition", "%s.contentDisposition()", "contentLanguage", "%s.contentLanguage()",
-                "versionId", "%s.versionId()", "userMetadata", "%s.metadata()");
+               "contentType", "%s.contentType()", "contentEncoding", "%s.contentEncoding()", "cacheControl", "%s.cacheControl()",
+               "contentDisposition", "%s.contentDisposition()", "contentLanguage", "%s.contentLanguage()",
+               "versionId", "%s.versionId()", "userMetadata", "%s.metadata()");
         results(V1_S3_MODEL + "S3Object", "objectContent", "%s", "objectMetadata", "%s.response()");
         results(V1_S3_MODEL + "ObjectListing", "objectSummaries", "%s.contents()", "isTruncated", "%s.isTruncated()",
-                "nextMarker", "%s.nextMarker()", "prefix", "%s.prefix()", "bucketName", "%s.name()");
+               "nextMarker", "%s.nextMarker()", "prefix", "%s.prefix()", "bucketName", "%s.name()");
         results(V1_S3_MODEL + "S3ObjectSummary", "key", "%s.key()", "size", "%s.size()", "lastModified", date);
         results("com.amazonaws.services.sns.model.PublishResult", "messageId", "%s.messageId()");
         results("com.amazonaws.services.sqs.model.SendMessageResult", "messageId", "%s.messageId()");
         results("com.amazonaws.services.sqs.model.ReceiveMessageResult", "messages", "%s.messages()");
         results("com.amazonaws.services.sqs.model.Message", "body", "%s.body()", "receiptHandle", "%s.receiptHandle()",
-                "messageId", "%s.messageId()");
+               "messageId", "%s.messageId()");
         results("com.amazonaws.services.dynamodbv2.model.DescribeTableResult", "table", "%s.table()");
         // v1 returns the status as a String
         results("com.amazonaws.services.dynamodbv2.model.TableDescription", "tableName", "%s.tableName()",
-                "tableStatus", "%s.tableStatusAsString()", "itemCount", "%s.itemCount()", "tableArn", "%s.tableArn()");
+               "tableStatus", "%s.tableStatusAsString()", "itemCount", "%s.itemCount()", "tableArn", "%s.tableArn()");
     }
 
     private KotlinAwsModelCalls() {
@@ -258,7 +258,7 @@ final class KotlinAwsModelCalls {
     }
 
     private static @Nullable J result(KotlinVisitor<ExecutionContext> v, Expression site, Expression target, JavaType targetType,
-                                      String property, ExecutionContext ctx) {
+           String property, ExecutionContext ctx) {
         JavaType.FullyQualified fq = TypeUtils.asFullyQualified(targetType);
         if (fq == null) {
             return null;
@@ -284,15 +284,15 @@ final class KotlinAwsModelCalls {
             case "doesObjectExist/2":
                 // v1's HEAD of the object, where only a 404 means "absent"
                 code.append("try {\n").param(s3).append(".headObject(")
-                        .build(V2_S3_MODEL + "HeadObjectRequest", "bucket", args.get(0), "key", args.get(1))
-                        .append(")\ntrue\n} catch (e: ").type(V2_S3_MODEL + "S3Exception")
-                        .append(") {\nif (e.statusCode() == 404) false else throw e\n}");
+                       .build(V2_S3_MODEL + "HeadObjectRequest", "bucket", args.get(0), "key", args.get(1))
+                       .append(")\ntrue\n} catch (e: ").type(V2_S3_MODEL + "S3Exception")
+                       .append(") {\nif (e.statusCode() == 404) false else throw e\n}");
                 break;
             case "getObject/2": {
                 if (isString(args.get(1).getType())) {
                     // The v2 response stream is the v1 S3Object's content, and its response() the object's metadata
                     code.append("").param(s3).append(".getObject(")
-                            .build(V2_S3_MODEL + "GetObjectRequest", "bucket", args.get(0), "key", args.get(1)).append(")");
+                           .build(V2_S3_MODEL + "GetObjectRequest", "bucket", args.get(0), "key", args.get(1)).append(")");
                     break;
                 }
                 if (!TypeUtils.isOfClassType(args.get(1).getType(), "java.io.File")) {
@@ -304,8 +304,8 @@ final class KotlinAwsModelCalls {
                 }
                 // v1 creates missing parent directories and overwrites an existing file; v2 fails in both cases
                 code.append("").param(s3).append(".getObject(").param(request).append(", ").param(args.get(1))
-                        .append(".toPath().also { ").type("java.nio.file.Files").append(".createDirectories(it.toAbsolutePath().parent); ")
-                        .type("java.nio.file.Files").append(".deleteIfExists(it) })");
+                       .append(".toPath().also { ").type("java.nio.file.Files").append(".createDirectories(it.toAbsolutePath().parent); ")
+                       .type("java.nio.file.Files").append(".deleteIfExists(it) })");
                 break;
             }
             case "putObject/3": {
@@ -318,14 +318,14 @@ final class KotlinAwsModelCalls {
                     return null;
                 }
                 code.append("").param(s3).append(".putObject(")
-                        .build(V2_S3_MODEL + "PutObjectRequest", "bucket", args.get(0), "key", args.get(1))
-                        .append(", ").type("software.amazon.awssdk.core.sync.RequestBody").append("." + body + "(").param(args.get(2)).append("))");
+                       .build(V2_S3_MODEL + "PutObjectRequest", "bucket", args.get(0), "key", args.get(1))
+                       .append(", ").type("software.amazon.awssdk.core.sync.RequestBody").append("." + body + "(").param(args.get(2)).append("))");
                 break;
             }
             case "putObject/1": {
                 Parsed request = parse(args.get(0), cursor);
                 if (request == null || !SPECS.get(V1_S3_MODEL + "PutObjectRequest").equals(request.spec) ||
-                    request.slots.get(FILE) == null || request.slots.containsKey(METHOD) || request.slots.containsKey(EXPIRATION)) {
+                       request.slots.get(FILE) == null || request.slots.containsKey(METHOD) || request.slots.containsKey(EXPIRATION)) {
                     return null;
                 }
                 code.append("").param(s3).append(".putObject(");
@@ -333,33 +333,33 @@ final class KotlinAwsModelCalls {
                     return null;
                 }
                 code.append(", ").type("software.amazon.awssdk.core.sync.RequestBody").append(".fromFile(")
-                        .param(request.slots.get(FILE)).append("))");
+                       .param(request.slots.get(FILE)).append("))");
                 code.folded.addAll(request.folded);
                 break;
             }
             case "getObjectAsString/2":
                 code.append("").param(s3).append(".getObjectAsBytes(")
-                        .build(V2_S3_MODEL + "GetObjectRequest", "bucket", args.get(0), "key", args.get(1)).append(").asUtf8String()");
+                       .build(V2_S3_MODEL + "GetObjectRequest", "bucket", args.get(0), "key", args.get(1)).append(").asUtf8String()");
                 break;
             case "getUrl/2":
                 code.append("").param(s3).append(".utilities().getUrl(")
-                        .build(V2_S3_MODEL + "GetUrlRequest", "bucket", args.get(0), "key", args.get(1)).append(")");
+                       .build(V2_S3_MODEL + "GetUrlRequest", "bucket", args.get(0), "key", args.get(1)).append(")");
                 break;
             case "copyObject/4":
                 code.append("").param(s3).append(".copyObject(").build(V2_S3_MODEL + "CopyObjectRequest",
-                        "sourceBucket", args.get(0), "sourceKey", args.get(1), "destinationBucket", args.get(2),
-                        "destinationKey", args.get(3)).append(")");
+                       "sourceBucket", args.get(0), "sourceKey", args.get(1), "destinationBucket", args.get(2),
+                       "destinationKey", args.get(3)).append(")");
                 break;
             case "getObjectMetadata/2":
                 code.append("").param(s3).append(".headObject(")
-                        .build(V2_S3_MODEL + "HeadObjectRequest", "bucket", args.get(0), "key", args.get(1)).append(")");
+                       .build(V2_S3_MODEL + "HeadObjectRequest", "bucket", args.get(0), "key", args.get(1)).append(")");
                 break;
             case "getObjectMetadata/1":
             case "deleteObject/1":
             case "listObjects/1": {
                 if (isString(args.get(0).getType())) {
                     code.append("").param(s3).append(".listObjects(")
-                            .build(V2_S3_MODEL + "ListObjectsRequest", "bucket", args.get(0)).append(")");
+                           .build(V2_S3_MODEL + "ListObjectsRequest", "bucket", args.get(0)).append(")");
                     break;
                 }
                 Expression request = args.get(0);
@@ -367,25 +367,25 @@ final class KotlinAwsModelCalls {
                     return null;
                 }
                 code.append("").param(s3).append("getObjectMetadata".equals(m.getSimpleName()) ? ".headObject(" : "." + m.getSimpleName() + "(")
-                        .param(request).append(")");
+                       .param(request).append(")");
                 break;
             }
             case "deleteObject/2":
                 code.append("").param(s3).append(".deleteObject(")
-                        .build(V2_S3_MODEL + "DeleteObjectRequest", "bucket", args.get(0), "key", args.get(1)).append(")");
+                       .build(V2_S3_MODEL + "DeleteObjectRequest", "bucket", args.get(0), "key", args.get(1)).append(")");
                 break;
             case "listObjects/2":
                 code.append("").param(s3).append(".listObjects(")
-                        .build(V2_S3_MODEL + "ListObjectsRequest", "bucket", args.get(0), "prefix", args.get(1)).append(")");
+                       .build(V2_S3_MODEL + "ListObjectsRequest", "bucket", args.get(0), "prefix", args.get(1)).append(")");
                 break;
             case "generatePresignedUrl/1": {
                 Parsed request = parse(args.get(0), cursor);
                 if (request == null || request.spec.v2 != null || !request.properties.keySet().containsAll(Arrays.asList("bucket", "key")) ||
-                    request.properties.size() != 2) {
+                       request.properties.size() != 2) {
                     return null;
                 }
                 if (!presign(code, s3, request.slots.get(METHOD), request.properties.get("bucket"), request.properties.get("key"),
-                        request.slots.get(EXPIRATION))) {
+                       request.slots.get(EXPIRATION))) {
                     return null;
                 }
                 code.folded.addAll(request.folded);
@@ -407,7 +407,7 @@ final class KotlinAwsModelCalls {
      * {@code S3Presigner} built from the client, as v2-migration does in Java. v1's default expiry is 15 minutes.
      */
     private static boolean presign(Code code, Expression s3, @Nullable Expression method, Expression bucket, Expression key,
-                                   @Nullable Expression expiration) {
+           @Nullable Expression expiration) {
         String httpMethod = method == null ? "GET" : constant(method, V1_HTTP_METHOD);
         String operation;
         if ("GET".equals(httpMethod)) {
@@ -421,15 +421,15 @@ final class KotlinAwsModelCalls {
         }
         String presign = "software.amazon.awssdk.services.s3.presigner.model." + operation + "PresignRequest";
         code.type("software.amazon.awssdk.services.s3.presigner.S3Presigner").append(".builder().s3Client(").param(s3)
-                .append(").build().presign" + operation + "(").type(presign).append(".builder().signatureDuration(");
+               .append(").build().presign" + operation + "(").type(presign).append(".builder().signatureDuration(");
         if (expiration == null) {
             code.type("java.time.Duration").append(".ofMinutes(15)");
         } else {
             code.type("java.time.Duration").append(".between(").type("java.time.Instant").append(".now(), ")
-                    .param(expiration).append(".toInstant())");
+                   .param(expiration).append(".toInstant())");
         }
         code.append(")." + Character.toLowerCase(operation.charAt(0)) + operation.substring(1) + "Request(")
-                .build(V2_S3_MODEL + operation + "Request", "bucket", bucket, "key", key).append(").build()).url()");
+               .build(V2_S3_MODEL + operation + "Request", "bucket", bucket, "key", key).append(").build()).url()");
         return true;
     }
 
@@ -446,7 +446,7 @@ final class KotlinAwsModelCalls {
             code.append("").param(m.getSelect()).append(".publish(").build(request, "topicArn", args.get(0), "message", args.get(1)).append(")");
         } else if (args.size() == 3) {
             code.append("").param(m.getSelect()).append(".publish(")
-                    .build(request, "topicArn", args.get(0), "message", args.get(1), "subject", args.get(2)).append(")");
+                   .build(request, "topicArn", args.get(0), "message", args.get(1), "subject", args.get(2)).append(")");
         } else {
             return null;
         }
@@ -464,17 +464,17 @@ final class KotlinAwsModelCalls {
             case "receiveMessage/1":
                 if (isString(args.get(0).getType())) {
                     code.append("").param(m.getSelect()).append(".receiveMessage(")
-                            .build(model + "ReceiveMessageRequest", "queueUrl", args.get(0)).append(")");
+                           .build(model + "ReceiveMessageRequest", "queueUrl", args.get(0)).append(")");
                     break;
                 }
                 return passThrough(args.get(0)) ? m : null;
             case "sendMessage/2":
                 code.append("").param(m.getSelect()).append(".sendMessage(")
-                        .build(model + "SendMessageRequest", "queueUrl", args.get(0), "messageBody", args.get(1)).append(")");
+                       .build(model + "SendMessageRequest", "queueUrl", args.get(0), "messageBody", args.get(1)).append(")");
                 break;
             case "deleteMessage/2":
                 code.append("").param(m.getSelect()).append(".deleteMessage(")
-                        .build(model + "DeleteMessageRequest", "queueUrl", args.get(0), "receiptHandle", args.get(1)).append(")");
+                       .build(model + "DeleteMessageRequest", "queueUrl", args.get(0), "receiptHandle", args.get(1)).append(")");
                 break;
             default:
                 return null;
@@ -485,11 +485,11 @@ final class KotlinAwsModelCalls {
     private static @Nullable J dynamoDb(KotlinVisitor<ExecutionContext> v, J.MethodInvocation m, ExecutionContext ctx) {
         List<Expression> args = arguments(m);
         if (args.size() != 1 || !isString(args.get(0).getType()) ||
-            !("describeTable".equals(m.getSimpleName()) || "deleteTable".equals(m.getSimpleName()))) {
+               !("describeTable".equals(m.getSimpleName()) || "deleteTable".equals(m.getSimpleName()))) {
             return null;
         }
         String request = "software.amazon.awssdk.services.dynamodb.model." +
-                         Character.toUpperCase(m.getSimpleName().charAt(0)) + m.getSimpleName().substring(1) + "Request";
+               Character.toUpperCase(m.getSimpleName().charAt(0)) + m.getSimpleName().substring(1) + "Request";
         Code code = new Code(v.getCursor());
         code.append("").param(m.getSelect()).append("." + m.getSimpleName() + "(").build(request, "tableName", args.get(0)).append(")");
         return code.apply(v, m, ctx);
@@ -643,7 +643,7 @@ final class KotlinAwsModelCalls {
             return ((J.FieldAccess) e).getSimpleName();
         }
         if (e instanceof J.Identifier && ((J.Identifier) e).getFieldType() != null &&
-            TypeUtils.isOfClassType(((J.Identifier) e).getFieldType().getOwner(), enumType)) {
+               TypeUtils.isOfClassType(((J.Identifier) e).getFieldType().getOwner(), enumType)) {
             return ((J.Identifier) e).getSimpleName();
         }
         return null;
@@ -690,7 +690,7 @@ final class KotlinAwsModelCalls {
             for (JavaType type : sourceFile.getTypesInUse().getTypesInUse()) {
                 JavaType.FullyQualified fq = TypeUtils.asFullyQualified(type);
                 if (fq != null && simpleName.equals(simpleName(fq.getFullyQualifiedName().replace('$', '.'))) &&
-                    !fqn.equals(fq.getFullyQualifiedName())) {
+                       !fqn.equals(fq.getFullyQualifiedName())) {
                     if (!fqn.equals(v2Request(fq.getFullyQualifiedName()))) {
                         return fqn;
                     }
@@ -748,12 +748,12 @@ final class KotlinAwsModelCalls {
     }
 
     private static J template(KotlinVisitor<ExecutionContext> v, Expression original, String code, Set<String> imports,
-                              List<Expression> params, ExecutionContext ctx) {
+           List<Expression> params, ExecutionContext ctx) {
         J result = KotlinTemplate.builder(code)
-                .imports(imports.toArray(new String[0]))
-                .parser(KotlinParser.builder().classpathFromResources(ctx, V2_ARTIFACTS))
-                .build()
-                .apply(v.getCursor(), original.getCoordinates().replace(), params.toArray());
+               .imports(imports.toArray(new String[0]))
+               .parser(KotlinParser.builder().classpathFromResources(ctx, V2_ARTIFACTS))
+               .build()
+               .apply(v.getCursor(), original.getCoordinates().replace(), params.toArray());
         for (String fqn : imports) {
             v.maybeAddImport(fqn, false);
         }

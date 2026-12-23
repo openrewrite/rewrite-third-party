@@ -33,7 +33,7 @@ final class JavaOnly {
     }
 
     static TreeVisitor<?, ExecutionContext> check(TreeVisitor<?, ExecutionContext> precondition,
-                                                  TreeVisitor<?, ExecutionContext> visitor) {
+           TreeVisitor<?, ExecutionContext> visitor) {
         return Preconditions.check(Preconditions.and(javaSources(), precondition), visitor);
     }
 

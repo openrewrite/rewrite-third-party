@@ -45,8 +45,8 @@ import static java.util.Collections.emptySet;
 public class MigrateAwsEndpointConfigurationValues extends ScanningRecipe<MigrateAwsEndpointConfigurationValues.Accumulator> {
 
     @Option(displayName = "Generate helpers",
-            description = AwsMigrationScope.GENERATE_HELPERS,
-            required = false)
+           description = AwsMigrationScope.GENERATE_HELPERS,
+           required = false)
     @Nullable
     Boolean generateHelpers;
 
@@ -58,10 +58,10 @@ public class MigrateAwsEndpointConfigurationValues extends ScanningRecipe<Migrat
 
     @Getter
     final String description = "Runs before builder folding. Where an `AwsClientBuilder.EndpointConfiguration` is returned, passed or " +
-            "kept in a variable but never given to a client builder, it becomes a generated `AwsEndpointConfiguration` holding the " +
-            "endpoint and signing region with v1's getters, which builder folding reads when such a value is given to a service " +
-            "client builder. Projects that pass a non-inline `EndpointConfiguration` to a generic `AwsClientBuilder`, read it " +
-            "back from a builder outside tests or extend `AwsClientBuilder` are left alone.";
+           "kept in a variable but never given to a client builder, it becomes a generated `AwsEndpointConfiguration` holding the " +
+           "endpoint and signing region with v1's getters, which builder folding reads when such a value is given to a service " +
+           "client builder. Projects that pass a non-inline `EndpointConfiguration` to a generic `AwsClientBuilder`, read it " +
+           "back from a builder outside tests or extend `AwsClientBuilder` are left alone.";
 
     public static class Accumulator extends ShimRoots {
         final Set<String> excludedProjects = ConcurrentHashMap.newKeySet();
@@ -81,7 +81,7 @@ public class MigrateAwsEndpointConfigurationValues extends ScanningRecipe<Migrat
                     acc.shims.recordExisting((SourceFile) tree);
                 }
                 if (!(tree instanceof J.CompilationUnit) || !((J.CompilationUnit) tree).getSourcePath().toString().endsWith(".java") ||
-                    new UsesType<>(V1_BUILDER + "*", true).visit(tree, ctx) == tree) {
+                       new UsesType<>(V1_BUILDER + "*", true).visit(tree, ctx) == tree) {
                     return tree;
                 }
                 J.CompilationUnit cu = (J.CompilationUnit) tree;
@@ -125,14 +125,14 @@ public class MigrateAwsEndpointConfigurationValues extends ScanningRecipe<Migrat
                                 Expression arg = method.getArguments().get(0);
                                 // Folding reads a value of the generated class through its getters, but only on a service builder
                                 if (method.getArguments().size() != 1 || !(arg instanceof J.NewClass) &&
-                                    (method.getSelect() == null || AwsClientChain.v2ClientForV1Builder(method.getSelect().getType()) == null ||
-                                     !AwsClientChain.isSideEffectFree(arg) || !folds(method))) {
+                                       (method.getSelect() == null || AwsClientChain.v2ClientForV1Builder(method.getSelect().getType()) == null ||
+                                              !AwsClientChain.isSideEffectFree(arg) || !folds(method))) {
                                     acc.excludedProjects.add(project);
                                 }
                             }
                         }
                         if (mt != null && !mt.getDeclaringType().getFullyQualifiedName().startsWith("com.amazonaws.") &&
-                            (isV1(mt.getReturnType()) || mt.getParameterTypes().stream().anyMatch(MigrateAwsEndpointConfigurationValues::isV1))) {
+                               (isV1(mt.getReturnType()) || mt.getParameterTypes().stream().anyMatch(MigrateAwsEndpointConfigurationValues::isV1))) {
                             acc.reference(project, mt.getDeclaringType().getFullyQualifiedName());
                         }
                         return super.visitMethodInvocation(method, ctx);

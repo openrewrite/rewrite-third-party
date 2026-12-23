@@ -70,10 +70,10 @@ public final class KotlinAwsUtilities {
                 code = "StringUtils." + m.getSimpleName() + "(#{any()})";
         }
         J result = KotlinTemplate.builder(code)
-                .imports(V2_STRING_UTILS)
-                .parser(KotlinParser.builder().classpathFromResources(ctx, "utils"))
-                .build()
-                .apply(visitor.getCursor(), m.getCoordinates().replace(), args.get(0));
+               .imports(V2_STRING_UTILS)
+               .parser(KotlinParser.builder().classpathFromResources(ctx, "utils"))
+               .build()
+               .apply(visitor.getCursor(), m.getCoordinates().replace(), args.get(0));
         visitor.maybeRemoveImport(V1_STRING_UTILS);
         visitor.maybeAddImport(V2_STRING_UTILS);
         return result.withPrefix(m.getPrefix());

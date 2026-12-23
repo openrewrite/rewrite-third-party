@@ -41,8 +41,8 @@ import static java.util.Collections.emptyList;
 public class PrepareAwsAsyncClientCalls extends ScanningRecipe<ProjectShims> {
 
     @Option(displayName = "Generate helpers",
-            description = AwsMigrationScope.GENERATE_HELPERS,
-            required = false)
+           description = AwsMigrationScope.GENERATE_HELPERS,
+           required = false)
     @Nullable
     Boolean generateHelpers;
 
@@ -54,12 +54,12 @@ public class PrepareAwsAsyncClientCalls extends ScanningRecipe<ProjectShims> {
 
     @Getter
     final String description = "Runs before `software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2`. A v1 `*Async` client also implements " +
-            "the sync interface, so `sqsAsync.sendMessage(req)` blocked and threw, whereas on the v2 async client the same call returns a " +
-            "`CompletableFuture`. This renames `xxxAsync(req)` to the v2 name `xxx(req)`, so that after v2-migration " +
-            "`CompleteAwsAsyncClientCalls` can tell the two apart: a former blocking call still returns the response type, a former " +
-            "`xxxAsync` call a `Future`. An async client used where a sync client is expected is wrapped in a generated " +
-            "`AwsSyncClients.blocking(client, SyncClient.class)`, a blocking view of the same client. Calls that take an `AsyncHandler` " +
-            "are marked for manual migration.";
+           "the sync interface, so `sqsAsync.sendMessage(req)` blocked and threw, whereas on the v2 async client the same call returns a " +
+           "`CompletableFuture`. This renames `xxxAsync(req)` to the v2 name `xxx(req)`, so that after v2-migration " +
+           "`CompleteAwsAsyncClientCalls` can tell the two apart: a former blocking call still returns the response type, a former " +
+           "`xxxAsync` call a `Future`. An async client used where a sync client is expected is wrapped in a generated " +
+           "`AwsSyncClients.blocking(client, SyncClient.class)`, a blocking view of the same client. Calls that take an `AsyncHandler` " +
+           "are marked for manual migration.";
 
     @Override
     public ProjectShims getInitialValue(ExecutionContext ctx) {
@@ -117,13 +117,13 @@ public class PrepareAwsAsyncClientCalls extends ScanningRecipe<ProjectShims> {
                 maybeAddImport(shim);
                 maybeAddImport(syncFqn);
                 return JavaTemplate.builder(AwsSyncClientsShim.SHIM + ".blocking(#{any()}, " + syncType.getClassName() + ".class)")
-                        .imports(shim, syncFqn)
-                        .javaParser(JavaParser.fromJavaVersion().dependsOn(
-                                "package " + syncPkg + "; public interface " + syncType.getClassName() + " {}",
-                                ProjectShims.packageLine(shimPkg) + "public final class " + AwsSyncClientsShim.SHIM +
-                                " { public static <T> T blocking(Object c, Class<T> t) { return null; } }"))
-                        .build()
-                        .apply(new Cursor(getCursor(), e), e.getCoordinates().replace(), e);
+                       .imports(shim, syncFqn)
+                       .javaParser(JavaParser.fromJavaVersion().dependsOn(
+                              "package " + syncPkg + "; public interface " + syncType.getClassName() + " {}",
+                              ProjectShims.packageLine(shimPkg) + "public final class " + AwsSyncClientsShim.SHIM +
+                                     " { public static <T> T blocking(Object c, Class<T> t) { return null; } }"))
+                       .build()
+                       .apply(new Cursor(getCursor(), e), e.getCoordinates().replace(), e);
             }
 
             @Override
@@ -139,7 +139,7 @@ public class PrepareAwsAsyncClientCalls extends ScanningRecipe<ProjectShims> {
                     for (JavaType p : mt.getParameterTypes()) {
                         if (TypeUtils.isOfClassType(p, "com.amazonaws.handlers.AsyncHandler")) {
                             return SearchResult.found(m, "AsyncHandler callbacks have no v2 equivalent: call " +
-                                    name.substring(0, name.length() - 5) + "(request) and attach the callback with whenComplete");
+                                   name.substring(0, name.length() - 5) + "(request) and attach the callback with whenComplete");
                         }
                     }
                     String syncName = name.substring(0, name.length() - 5);
@@ -178,7 +178,7 @@ public class PrepareAwsAsyncClientCalls extends ScanningRecipe<ProjectShims> {
             J.Return r = super.visitReturn(_return, ctx);
             J.MethodDeclaration enclosing = getCursor().firstEnclosing(J.MethodDeclaration.class);
             if (r.getExpression() != null && enclosing != null && enclosing.getReturnTypeExpression() != null &&
-                getCursor().firstEnclosing(J.Lambda.class) == null) {
+                   getCursor().firstEnclosing(J.Lambda.class) == null) {
                 JavaType.FullyQualified sync = syncTarget(r.getExpression().getType(), enclosing.getReturnTypeExpression().getType());
                 if (sync != null) {
                     return r.withExpression(onSite(r.getExpression(), sync));

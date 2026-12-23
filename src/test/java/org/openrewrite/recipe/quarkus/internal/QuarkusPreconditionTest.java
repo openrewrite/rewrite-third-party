@@ -36,35 +36,35 @@ class QuarkusPreconditionTest implements RewriteTest {
     private static String pomWithQuarkusBom(String bomVersion) {
         //language=xml
         return """
-          <project>
-              <modelVersion>4.0.0</modelVersion>
-              <groupId>com.example</groupId>
-              <artifactId>test</artifactId>
-              <version>1.0</version>
-              <dependencyManagement>
-                  <dependencies>
-                      <dependency>
-                          <groupId>io.quarkus.platform</groupId>
-                          <artifactId>quarkus-bom</artifactId>
-                          <version>%s</version>
-                          <type>pom</type>
-                          <scope>import</scope>
-                      </dependency>
-                  </dependencies>
-              </dependencyManagement>
-              <dependencies>
-                  <dependency>
-                      <groupId>io.quarkus</groupId>
-                      <artifactId>quarkus-core</artifactId>
-                  </dependency>
-                  <dependency>
-                      <groupId>javax.validation</groupId>
-                      <artifactId>validation-api</artifactId>
-                      <version>2.0.1.Final</version>
-                  </dependency>
-              </dependencies>
-          </project>
-          """.formatted(bomVersion);
+               <project>
+                   <modelVersion>4.0.0</modelVersion>
+                   <groupId>com.example</groupId>
+                   <artifactId>test</artifactId>
+                   <version>1.0</version>
+                   <dependencyManagement>
+                       <dependencies>
+                           <dependency>
+                               <groupId>io.quarkus.platform</groupId>
+                               <artifactId>quarkus-bom</artifactId>
+                               <version>%s</version>
+                               <type>pom</type>
+                               <scope>import</scope>
+                           </dependency>
+                       </dependencies>
+                   </dependencyManagement>
+                   <dependencies>
+                       <dependency>
+                           <groupId>io.quarkus</groupId>
+                           <artifactId>quarkus-core</artifactId>
+                       </dependency>
+                       <dependency>
+                           <groupId>javax.validation</groupId>
+                           <artifactId>validation-api</artifactId>
+                           <version>2.0.1.Final</version>
+                       </dependency>
+                   </dependencies>
+               </project>
+               """.formatted(bomVersion);
     }
 
     @Test
@@ -73,26 +73,26 @@ class QuarkusPreconditionTest implements RewriteTest {
         // because the precondition version: (,3.1.0) excludes 3.1.0 itself.
         // quarkus-core resolves to 3.1.0.Final via the BOM.
         rewriteRun(
-          mavenProject(
-            "project",
-            pomXml(pomWithQuarkusBom("3.1.0.Final"))
-          )
+               mavenProject(
+                      "project",
+                      pomXml(pomWithQuarkusBom("3.1.0.Final"))
+               )
         );
     }
 
     @Test
     void runsWhenQuarkusVersionIsBelowTarget() {
         rewriteRun(
-          mavenProject(
-            "project",
-            pomXml(
-              pomWithQuarkusBom("2.16.12.Final"),
-              after -> after.after(pom -> assertThat(pom)
-                .doesNotContain("javax")
-                .contains("jakarta")
-                .actual())
-            )
-          )
+               mavenProject(
+                      "project",
+                      pomXml(
+                             pomWithQuarkusBom("2.16.12.Final"),
+                             after -> after.after(pom -> assertThat(pom)
+                                    .doesNotContain("javax")
+                                    .contains("jakarta")
+                                    .actual())
+                      )
+               )
         );
     }
 }

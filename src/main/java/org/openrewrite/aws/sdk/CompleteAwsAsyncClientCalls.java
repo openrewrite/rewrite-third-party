@@ -41,10 +41,10 @@ public class CompleteAwsAsyncClientCalls extends Recipe {
 
     @Getter
     final String description = "Runs after `software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2`, which retypes a v1 async client to the " +
-            "v2 async client but keeps each call's v1 return type. A call on a v2 `*AsyncClient` that still returns a response was a " +
-            "blocking call in v1: it gets `.join()`, so it still blocks and throws instead of becoming a fire-and-forget future whose " +
-            "failure is lost. A call that still returns `Future` was an `xxxAsync(..)` call renamed by `PrepareAwsAsyncClientCalls`: its " +
-            "type and the variable holding it become `CompletableFuture`. Calls that Mockito stubs or verifies are left alone.";
+           "v2 async client but keeps each call's v1 return type. A call on a v2 `*AsyncClient` that still returns a response was a " +
+           "blocking call in v1: it gets `.join()`, so it still blocks and throws instead of becoming a fire-and-forget future whose " +
+           "failure is lost. A call that still returns `Future` was an `xxxAsync(..)` call renamed by `PrepareAwsAsyncClientCalls`: its " +
+           "type and the variable holding it become `CompletableFuture`. Calls that Mockito stubs or verifies are left alone.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -59,19 +59,19 @@ public class CompleteAwsAsyncClientCalls extends Recipe {
                 Expression init = mv.getVariables().get(0).getInitializer();
                 J.ParameterizedType pt = (J.ParameterizedType) mv.getTypeExpression();
                 if (init == null || !(init.unwrap() instanceof J.MethodInvocation) || !(pt.getClazz() instanceof J.Identifier) ||
-                    !TypeUtils.isOfClassType(pt.getClazz().getType(), "java.util.concurrent.Future") ||
-                    !TypeUtils.isOfClassType(init.unwrap().getType(), "java.util.concurrent.CompletableFuture") ||
-                    !isV2AsyncClient(((J.MethodInvocation) init.unwrap()).getSelect())) {
+                       !TypeUtils.isOfClassType(pt.getClazz().getType(), "java.util.concurrent.Future") ||
+                       !TypeUtils.isOfClassType(init.unwrap().getType(), "java.util.concurrent.CompletableFuture") ||
+                       !isV2AsyncClient(((J.MethodInvocation) init.unwrap()).getSelect())) {
                     return mv;
                 }
                 JavaType.Parameterized cf = LstFactory.completableFutureOf(
-                        pt.getTypeParameters() == null || pt.getTypeParameters().isEmpty() ? null : pt.getTypeParameters().get(0).getType());
+                       pt.getTypeParameters() == null || pt.getTypeParameters().isEmpty() ? null : pt.getTypeParameters().get(0).getType());
                 maybeRemoveImport("java.util.concurrent.Future");
                 maybeAddImport("java.util.concurrent.CompletableFuture");
                 return mv.withTypeExpression(pt
-                                .withClazz(((J.Identifier) pt.getClazz()).withSimpleName("CompletableFuture").withType(cf.getType()))
-                                .withType(cf))
-                        .withVariables(ListUtils.map(mv.getVariables(), v -> v.withType(cf).withName(v.getName().withType(cf))));
+                       .withClazz(((J.Identifier) pt.getClazz()).withSimpleName("CompletableFuture").withType(cf.getType()))
+                       .withType(cf))
+                       .withVariables(ListUtils.map(mv.getVariables(), v -> v.withType(cf).withName(v.getName().withType(cf))));
             }
 
             @Override
@@ -82,9 +82,9 @@ public class CompleteAwsAsyncClientCalls extends Recipe {
                     return m;
                 }
                 if (TypeUtils.isOfClassType(mt.getReturnType(), "java.util.concurrent.Future") &&
-                    mt.getReturnType() instanceof JavaType.Parameterized) {
+                       mt.getReturnType() instanceof JavaType.Parameterized) {
                     JavaType.Method retyped = mt.withReturnType(LstFactory.completableFutureOf(
-                            ((JavaType.Parameterized) mt.getReturnType()).getTypeParameters().get(0)));
+                           ((JavaType.Parameterized) mt.getReturnType()).getTypeParameters().get(0)));
                     return m.withMethodType(retyped).withName(m.getName().withType(retyped));
                 }
                 JavaType.FullyQualified response = TypeUtils.asFullyQualified(mt.getReturnType());
