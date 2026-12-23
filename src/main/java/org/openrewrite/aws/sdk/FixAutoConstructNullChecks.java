@@ -43,10 +43,10 @@ public class FixAutoConstructNullChecks extends Recipe {
 
     @Getter
     final String description = "Runs after `software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2`. v1 model getters returned `null` for " +
-            "a list or map the service did not send, while v2 returns an empty auto-construct collection. A migrated " +
-            "`result.getLastEvaluatedKey() == null` therefore never becomes true in v2, which can turn a pagination loop into an " +
-            "infinite one. This rewrites `x.m() == null` to `!x.hasM()` and `x.m() != null` to `x.hasM()` on v2 model types, and " +
-            "stores `x.hasM() ? x.m() : null` where the getter's value is kept in a variable that is later compared to null.";
+           "a list or map the service did not send, while v2 returns an empty auto-construct collection. A migrated " +
+           "`result.getLastEvaluatedKey() == null` therefore never becomes true in v2, which can turn a pagination loop into an " +
+           "infinite one. This rewrites `x.m() == null` to `!x.hasM()` and `x.m() != null` to `x.hasM()` on v2 model types, and " +
+           "stores `x.hasM() ? x.m() : null` where the getter's value is kept in a variable that is later compared to null.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -96,7 +96,7 @@ public class FixAutoConstructNullChecks extends Recipe {
                 J.MethodDeclaration method = getCursor().firstEnclosing(J.MethodDeclaration.class);
                 Expression getter = value.unwrap();
                 if (method == null || method.getBody() == null || !(getter instanceof J.MethodInvocation) ||
-                    !(((J.MethodInvocation) getter).getSelect() instanceof J.Identifier) || !isNullChecked(method.getBody(), variable)) {
+                       !(((J.MethodInvocation) getter).getSelect() instanceof J.Identifier) || !isNullChecked(method.getBody(), variable)) {
                     return null;
                 }
                 J.MethodInvocation has = hasCall(getter);
@@ -104,11 +104,11 @@ public class FixAutoConstructNullChecks extends Recipe {
                     return null;
                 }
                 return new J.Ternary(randomId(), value.getPrefix(), Markers.EMPTY,
-                        has.withPrefix(Space.EMPTY),
-                        JLeftPadded.build((Expression) getter.withPrefix(Space.SINGLE_SPACE)).withBefore(Space.SINGLE_SPACE),
-                        JLeftPadded.build((Expression) new J.Literal(randomId(), Space.SINGLE_SPACE, Markers.EMPTY, null, "null", null,
-                                JavaType.Primitive.Null)).withBefore(Space.SINGLE_SPACE),
-                        getter.getType());
+                       has.withPrefix(Space.EMPTY),
+                       JLeftPadded.build((Expression) getter.withPrefix(Space.SINGLE_SPACE)).withBefore(Space.SINGLE_SPACE),
+                       JLeftPadded.build((Expression) new J.Literal(randomId(), Space.SINGLE_SPACE, Markers.EMPTY, null, "null", null,
+                              JavaType.Primitive.Null)).withBefore(Space.SINGLE_SPACE),
+                       getter.getType());
             }
 
             @Override
@@ -138,7 +138,7 @@ public class FixAutoConstructNullChecks extends Recipe {
             @Override
             public J.Binary visitBinary(J.Binary binary, Integer p) {
                 if ((binary.getOperator() == J.Binary.Type.Equal || binary.getOperator() == J.Binary.Type.NotEqual) &&
-                    (isNull(binary.getLeft()) && isVariable(binary.getRight()) || isNull(binary.getRight()) && isVariable(binary.getLeft()))) {
+                       (isNull(binary.getLeft()) && isVariable(binary.getRight()) || isNull(binary.getRight()) && isVariable(binary.getLeft()))) {
                     found[0] = true;
                 }
                 return super.visitBinary(binary, p);
@@ -166,8 +166,8 @@ public class FixAutoConstructNullChecks extends Recipe {
         J.MethodInvocation getter = (J.MethodInvocation) e;
         JavaType.Method mt = getter.getMethodType();
         if (getter.getSelect() == null || mt == null || !getter.getArguments().stream().allMatch(J.Empty.class::isInstance) ||
-            !V2_MODEL.matcher(mt.getDeclaringType().getFullyQualifiedName()).matches() ||
-            !(TypeUtils.isOfClassType(mt.getReturnType(), "java.util.List") || TypeUtils.isOfClassType(mt.getReturnType(), "java.util.Map"))) {
+               !V2_MODEL.matcher(mt.getDeclaringType().getFullyQualifiedName()).matches() ||
+               !(TypeUtils.isOfClassType(mt.getReturnType(), "java.util.List") || TypeUtils.isOfClassType(mt.getReturnType(), "java.util.Map"))) {
             return null;
         }
         String name = getter.getSimpleName();
@@ -176,7 +176,7 @@ public class FixAutoConstructNullChecks extends Recipe {
         }
         String hasName = "has" + Character.toUpperCase(name.charAt(0)) + name.substring(1);
         return LstFactory.noArgCall(getter.getSelect(), hasName, mt.getDeclaringType(), JavaType.Primitive.Boolean)
-                .withPrefix(getter.getPrefix());
+               .withPrefix(getter.getPrefix());
     }
 
     private static J.Unary not(Expression e, Space prefix) {

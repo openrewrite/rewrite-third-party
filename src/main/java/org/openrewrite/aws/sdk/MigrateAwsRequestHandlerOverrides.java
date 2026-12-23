@@ -52,19 +52,19 @@ public class MigrateAwsRequestHandlerOverrides extends ScanningRecipe<MigrateAws
 
     static {
         chain("sqs/request.handlers", "com.amazonaws.services.sqs.QueueUrlHandler",
-                "com.amazonaws.services.sqs.internal.SQSRequestHandler", SQS_MD5_HANDLER);
+               "com.amazonaws.services.sqs.internal.SQSRequestHandler", SQS_MD5_HANDLER);
         chain("route53/request.handlers", "com.amazonaws.services.route53.internal.Route53IdRequestHandler");
         chain("glacier/request.handlers", "com.amazonaws.services.glacier.internal.AcceptJsonRequestHandler",
-                "com.amazonaws.services.glacier.internal.GlacierRequestHandler");
+               "com.amazonaws.services.glacier.internal.GlacierRequestHandler");
         chain("ec2/request.handlers", "com.amazonaws.services.ec2.model.transform.EC2RequestHandler");
         chain("ec2/request.handler2s", "com.amazonaws.services.ec2.model.transform.GeneratePreSignUrlRequestHandler",
-                "com.amazonaws.services.ec2.model.transform.TimestampFormatRequestHandler");
+               "com.amazonaws.services.ec2.model.transform.TimestampFormatRequestHandler");
         chain("logs/request.handlers", "com.amazonaws.services.logs.internal.AcceptJsonRequestHandler");
         chain("apigateway/request.handler2s", "com.amazonaws.services.apigateway.internal.AcceptJsonRequestHandler");
         chain("cloudsearchdomain/request.handler2s", "com.amazonaws.services.cloudsearchdomain.SwitchToPostHandler");
         chain("dynamodbv2/request.handler2s", "com.amazonaws.services.dynamodbv2.AccountEndpointOverrideRequestHandler");
         chain("machinelearning/request.handler2s", "com.amazonaws.services.machinelearning.internal.PredictEndpointHandler",
-                "com.amazonaws.services.machinelearning.internal.RandomIdHandler");
+               "com.amazonaws.services.machinelearning.internal.RandomIdHandler");
     }
 
     private static void chain(String key, String... handlers) {
@@ -86,9 +86,9 @@ public class MigrateAwsRequestHandlerOverrides extends ScanningRecipe<MigrateAws
 
     @Getter
     final String description = "Translates a project's `com/amazonaws/services/<service>/request.handlers` or `request.handler2s` " +
-                               "file, which replaces SDK v1's built-in handler chain for that service, and then deletes it. Leaving " +
-                               "out SQS's `MessageMD5ChecksumHandler` becomes `checksumValidationEnabled(false)` on every SQS client " +
-                               "builder of the module, Java or Kotlin, and `SqsClient.create()` becomes such a builder. Files that list custom handlers, or drop a handler v2 cannot turn off, are kept.";
+           "file, which replaces SDK v1's built-in handler chain for that service, and then deletes it. Leaving " +
+           "out SQS's `MessageMD5ChecksumHandler` becomes `checksumValidationEnabled(false)` on every SQS client " +
+           "builder of the module, Java or Kotlin, and `SqsClient.create()` becomes such a builder. Files that list custom handlers, or drop a handler v2 cannot turn off, are kept.";
 
     public static class Accumulator {
         final Map<String, Set<String>> removalsByModule = new HashMap<>();
@@ -166,7 +166,7 @@ public class MigrateAwsRequestHandlerOverrides extends ScanningRecipe<MigrateAws
                 }
                 Set<String> removals = acc.removalsByModule.get(moduleOf(s));
                 if ((s instanceof J.CompilationUnit || s instanceof K.CompilationUnit) && removals != null &&
-                    removals.contains(SQS_MD5_HANDLER)) {
+                       removals.contains(SQS_MD5_HANDLER)) {
                     return new DisableSqsChecksumValidation().visit(s, ctx);
                 }
                 return s;
@@ -198,10 +198,10 @@ public class MigrateAwsRequestHandlerOverrides extends ScanningRecipe<MigrateAws
             String client = async ? "SqsAsyncClient" : "SqsClient";
             maybeAddImport(SQS + client);
             return JavaTemplate.builder(client + ".builder().checksumValidationEnabled(false).build()")
-                    .imports(SQS + client)
-                    .javaParser(parser(ctx))
-                    .build()
-                    .apply(getCursor(), m.getCoordinates().replace());
+                   .imports(SQS + client)
+                   .javaParser(parser(ctx))
+                   .build()
+                   .apply(getCursor(), m.getCoordinates().replace());
         }
 
         private J.MethodInvocation disable(J.MethodInvocation builder, boolean async, ExecutionContext ctx) {
@@ -209,9 +209,9 @@ public class MigrateAwsRequestHandlerOverrides extends ScanningRecipe<MigrateAws
                 return checksumDisabled(builder, async);
             }
             return JavaTemplate.builder("#{any(" + builderFqn(async) + ")}.checksumValidationEnabled(false)")
-                    .javaParser(parser(ctx))
-                    .build()
-                    .apply(getCursor(), builder.getCoordinates().replace(), builder);
+                   .javaParser(parser(ctx))
+                   .build()
+                   .apply(getCursor(), builder.getCoordinates().replace(), builder);
         }
 
         private boolean isKotlin() {
@@ -222,13 +222,13 @@ public class MigrateAwsRequestHandlerOverrides extends ScanningRecipe<MigrateAws
         private static J.MethodInvocation checksumDisabled(J.MethodInvocation builder, boolean async) {
             JavaType.FullyQualified builderType = JavaType.ShallowClass.build(builderFqn(async));
             return call(builder, "checksumValidationEnabled",
-                    new J.Literal(randomId(), Space.EMPTY, Markers.EMPTY, false, "false", null, JavaType.Primitive.Boolean),
-                    builderType, builderType);
+                   new J.Literal(randomId(), Space.EMPTY, Markers.EMPTY, false, "false", null, JavaType.Primitive.Boolean),
+                   builderType, builderType);
         }
 
         private static JavaParser.Builder<?, ?> parser(ExecutionContext ctx) {
             return JavaParser.fromJavaVersion().classpathFromResources(ctx, "sqs-2", "aws-core-2",
-                    "sdk-core-2", "regions-2", "utils-2", "auth-2", "identity-spi-2", "http-client-spi-2");
+                   "sdk-core-2", "regions-2", "utils-2", "auth-2", "identity-spi-2", "http-client-spi-2");
         }
 
         private static String builderFqn(boolean async) {
@@ -236,16 +236,16 @@ public class MigrateAwsRequestHandlerOverrides extends ScanningRecipe<MigrateAws
         }
 
         private static J.MethodInvocation call(@Nullable Expression select, String name, @Nullable Expression argument,
-                                               JavaType.@Nullable FullyQualified declaringType, @Nullable JavaType returnType) {
+               JavaType.@Nullable FullyQualified declaringType, @Nullable JavaType returnType) {
             JavaType.Method type = declaringType == null ? null : new JavaType.Method(null, Flag.Public.getBitMask(),
-                    declaringType, name, returnType, emptyList(),
-                    argument == null ? emptyList() : singletonList(JavaType.Primitive.Boolean), emptyList(), emptyList(), null, null);
+                   declaringType, name, returnType, emptyList(),
+                   argument == null ? emptyList() : singletonList(JavaType.Primitive.Boolean), emptyList(), emptyList(), null, null);
             return new J.MethodInvocation(randomId(), select == null ? Space.EMPTY : select.getPrefix(), Markers.EMPTY,
-                    select == null ? null : JRightPadded.build(select.withPrefix(Space.EMPTY)), null,
-                    new J.Identifier(randomId(), Space.EMPTY, Markers.EMPTY, emptyList(), name, type, null),
-                    JContainer.build(singletonList(JRightPadded.build(argument == null ?
-                            new J.Empty(randomId(), Space.EMPTY, Markers.EMPTY) : argument))),
-                    type);
+                   select == null ? null : JRightPadded.build(select.withPrefix(Space.EMPTY)), null,
+                   new J.Identifier(randomId(), Space.EMPTY, Markers.EMPTY, emptyList(), name, type, null),
+                   JContainer.build(singletonList(JRightPadded.build(argument == null ?
+                          new J.Empty(randomId(), Space.EMPTY, Markers.EMPTY) : argument))),
+                   type);
         }
 
         /**
@@ -259,8 +259,8 @@ public class MigrateAwsRequestHandlerOverrides extends ScanningRecipe<MigrateAws
                 return false;
             }
             if (m.getMethodType() == null && name.equals(m.getSimpleName()) &&
-                m.getArguments().stream().allMatch(J.Empty.class::isInstance) &&
-                m.getSelect() instanceof J.Identifier && importsSqsClient(((J.Identifier) m.getSelect()).getSimpleName())) {
+                   m.getArguments().stream().allMatch(J.Empty.class::isInstance) &&
+                   m.getSelect() instanceof J.Identifier && importsSqsClient(((J.Identifier) m.getSelect()).getSimpleName())) {
                 // Freshly migrated sources may not carry v2 types yet
                 return "SqsAsyncClient".equals(((J.Identifier) m.getSelect()).getSimpleName());
             }
@@ -273,8 +273,8 @@ public class MigrateAwsRequestHandlerOverrides extends ScanningRecipe<MigrateAws
             }
             JavaSourceFile cu = getCursor().firstEnclosing(JavaSourceFile.class);
             return cu != null && cu.getImports().stream().anyMatch(i ->
-                    (SQS + simpleName).equals(i.getTypeName()) ||
-                    (!i.isStatic() && (SQS + "*").equals(i.getQualid().toString())));
+                   (SQS + simpleName).equals(i.getTypeName()) ||
+                          (!i.isStatic() && (SQS + "*").equals(i.getQualid().toString())));
         }
 
         private boolean chainSetsChecksumValidation() {

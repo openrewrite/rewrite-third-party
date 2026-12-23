@@ -45,7 +45,7 @@ public class CompleteAwsServiceExceptionConstructors extends Recipe {
 
     @Getter
     final String description = "Runs after `software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2`. Replaces `new XException(message)` " +
-            "of a v2 service model exception with `XException.builder().message(message).build()`, in Java and Kotlin.";
+           "of a v2 service model exception with `XException.builder().message(message).build()`, in Java and Kotlin.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -55,7 +55,7 @@ public class CompleteAwsServiceExceptionConstructors extends Recipe {
                 J.NewClass n = (J.NewClass) super.visitNewClass(newClass, ctx);
                 JavaType.FullyQualified type = TypeUtils.asFullyQualified(n.getType());
                 if (type == null || n.getClazz() == null || n.getBody() != null || n.getEnclosing() != null ||
-                    n.getArguments().size() != 1 || !V2_EXCEPTION.matcher(type.getFullyQualifiedName()).matches()) {
+                       n.getArguments().size() != 1 || !V2_EXCEPTION.matcher(type.getFullyQualifiedName()).matches()) {
                     return n;
                 }
                 Expression message = n.getArguments().get(0);
@@ -65,8 +65,8 @@ public class CompleteAwsServiceExceptionConstructors extends Recipe {
                 String reference = n.getClazz().printTrimmed(getCursor());
                 if (getCursor().firstEnclosing(K.CompilationUnit.class) != null) {
                     return KotlinTemplate.builder(reference + ".builder().message(#{any()}).build()")
-                            .build()
-                            .apply(getCursor(), n.getCoordinates().replace(), message);
+                           .build()
+                           .apply(getCursor(), n.getCoordinates().replace(), message);
                 }
                 return JavaTemplate.apply(reference + ".builder().message(#{any(java.lang.String)}).build()", getCursor(), n.getCoordinates().replace(), message);
             }

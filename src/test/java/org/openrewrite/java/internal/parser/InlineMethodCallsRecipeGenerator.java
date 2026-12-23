@@ -55,8 +55,8 @@ public class InlineMethodCallsRecipeGenerator {
 
         TypeTable.Reader reader = new TypeTable.Reader(new InMemoryExecutionContext());
         TypeTable.Reader.Options options = TypeTable.Reader.Options.builder()
-          .artifactMatcher(artifactIdVersion -> artifactIdVersion.startsWith(artifactId + '-'))
-          .build();
+               .artifactMatcher(artifactIdVersion -> artifactIdVersion.startsWith(artifactId + '-'))
+               .build();
         try {
             // Read the type tables of this project only; dependencies ship their own for other versions
             for (String sourceSet : List.of("main", "test")) {
@@ -66,13 +66,13 @@ public class InlineMethodCallsRecipeGenerator {
                 }
                 try (InputStream is = Files.newInputStream(typeTable); InputStream inflate = new GZIPInputStream(is)) {
                     reader.parseTsvAndProcess(inflate, options, (gav, classes, nestedTypes, classBytes) ->
-                      collectInlineMeMethods(gav, classes.values(), inlineMethods));
+                           collectInlineMeMethods(gav, classes.values(), inlineMethods));
                 }
             }
 
             if (inlineMethods.isEmpty()) {
                 throw new IllegalStateException("No `@InlineMe` annotated methods found for " + artifactId +
-                  "; is it listed as a `parserClasspath` or `testParserClasspath` dependency, and is the type table up to date?");
+                       "; is it listed as a `parserClasspath` or `testParserClasspath` dependency, and is the type table up to date?");
             }
             generateYamlRecipes(inlineMethods, outputFile);
         } catch (IOException e) {
@@ -81,9 +81,9 @@ public class InlineMethodCallsRecipeGenerator {
     }
 
     private static void collectInlineMeMethods(
-      TypeTable.GroupArtifactVersion gav,
-      Collection<TypeTable.ClassDefinition> classes,
-      List<InlineMeMethod> inlineMethods) {
+           TypeTable.GroupArtifactVersion gav,
+           Collection<TypeTable.ClassDefinition> classes,
+           List<InlineMeMethod> inlineMethods) {
         for (TypeTable.ClassDefinition classDef : classes) {
             for (TypeTable.Member member : classDef.getMembers()) {
                 // Bridge methods carry a copy of the annotation of the method they delegate to
@@ -103,13 +103,13 @@ public class InlineMethodCallsRecipeGenerator {
     }
 
     private static @Nullable InlineMeMethod extractInlineMeMethod(
-      TypeTable.GroupArtifactVersion gav,
-      TypeTable.ClassDefinition classDef,
-      TypeTable.Member member) {
+           TypeTable.GroupArtifactVersion gav,
+           TypeTable.ClassDefinition classDef,
+           TypeTable.Member member) {
         try {
             // Parse the annotations to find @InlineMe
             List<AnnotationDeserializer.AnnotationInfo> annotations =
-              AnnotationDeserializer.parseAnnotations(requireNonNull(member.getAnnotations()));
+                   AnnotationDeserializer.parseAnnotations(requireNonNull(member.getAnnotations()));
             for (AnnotationDeserializer.AnnotationInfo annotation : annotations) {
                 if (!annotation.getDescriptor().endsWith("/InlineMe;")) {
                     continue;
@@ -152,12 +152,12 @@ public class InlineMethodCallsRecipeGenerator {
                     String methodPattern = buildMethodPattern(classDef, member);
                     String classpathResource = gav.getArtifactId() + "-" + gav.getVersion().substring(0, gav.getVersion().indexOf('.'));
                     return new InlineMeMethod(
-                      gav,
-                      methodPattern,
-                      replacement,
-                      imports,
-                      staticImports,
-                      classpathResource);
+                           gav,
+                           methodPattern,
+                           replacement,
+                           imports,
+                           staticImports,
+                           classpathResource);
                 }
             }
         } catch (Exception e) {
@@ -302,16 +302,16 @@ public class InlineMethodCallsRecipeGenerator {
         InlineMeMethod firstMethod = methods.getFirst();
         TypeTable.GroupArtifactVersion gav = firstMethod.gav();
         String moduleName = Arrays.stream(gav.getArtifactId().split("-"))
-          .map(StringUtils::capitalize)
-          .collect(joining());
+               .map(StringUtils::capitalize)
+               .collect(joining());
         Files.createDirectories(outputFile.toAbsolutePath().getParent());
 
         StringBuilder yaml = new StringBuilder();
         yaml.append("#\n");
         yaml.append("# Recipes generated for `@InlineMe` annotated methods in `")
-          .append(gav.getGroupId()).append(":")
-          .append(gav.getArtifactId()).append(":")
-          .append(gav.getVersion()).append("`\n");
+               .append(gav.getGroupId()).append(":")
+               .append(gav.getArtifactId()).append(":")
+               .append(gav.getVersion()).append("`\n");
         yaml.append("# by `InlineMethodCallsRecipeGenerator` in https://github.com/openrewrite/rewrite-third-party\n");
         yaml.append("#\n\n");
 
@@ -359,11 +359,11 @@ public class InlineMethodCallsRecipeGenerator {
     }
 
     private record InlineMeMethod(
-      TypeTable.GroupArtifactVersion gav,
-      String methodPattern,
-      String replacement,
-      List<String> imports,
-      List<String> staticImports,
-      String classpathResource) {
+    TypeTable.GroupArtifactVersion gav,
+    String methodPattern,
+    String replacement,
+    List<String> imports,
+    List<String> staticImports,
+    String classpathResource) {
     }
 }

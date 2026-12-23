@@ -24,27 +24,27 @@ public class AwsSdkV2DependencyChanges extends DataTable<AwsSdkV2DependencyChang
 
     public AwsSdkV2DependencyChanges(Recipe recipe) {
         super(recipe,
-                "AWS SDK v2 dependency changes",
-                "Build and configuration changes made while moving a project to AWS SDK for Java v2.");
+               "AWS SDK v2 dependency changes",
+               "Build and configuration changes made while moving a project to AWS SDK for Java v2.");
     }
 
     @Value
     public static class Row {
         @Column(displayName = "Source path",
-                description = "The build or configuration file that changed.")
+               description = "The build or configuration file that changed.")
         String sourcePath;
 
         @Column(displayName = "Change",
-                description = "`added`, `removed`, `removed-unused`, `bom-added`, `bom-aligned`, `version-removed`, " +
-                        "`preserved-transitive` or `logging-key-removed`.")
+               description = "`added`, `removed`, `removed-unused`, `bom-added`, `bom-aligned`, `version-removed`, " +
+                      "`preserved-transitive` or `logging-key-removed`.")
         String change;
 
         @Column(displayName = "Item",
-                description = "Dependency coordinates or property key.")
+               description = "Dependency coordinates or property key.")
         String item;
 
         @Column(displayName = "Detail",
-                description = "Why the change was made.")
+               description = "Why the change was made.")
         String detail;
     }
 }

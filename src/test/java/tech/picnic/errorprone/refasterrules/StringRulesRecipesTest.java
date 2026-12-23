@@ -33,23 +33,23 @@ class StringRulesRecipesTest implements RewriteTest {
     void stringValueOf() {
         //language=java
         rewriteRun(
-          java(
-            """
-              import java.util.Objects;
-              class Test {
-                String test(Object object) {
-                  return Objects.toString(object);
-                }
-              }
-              """,
-            """
-              class Test {
-                String test(Object object) {
-                  return String.valueOf(object);
-                }
-              }
-              """
-          )
+               java(
+                      """
+                             import java.util.Objects;
+                             class Test {
+                               String test(Object object) {
+                                 return Objects.toString(object);
+                               }
+                             }
+                             """,
+                      """
+                             class Test {
+                               String test(Object object) {
+                                 return String.valueOf(object);
+                               }
+                             }
+                             """
+               )
         );
     }
 }

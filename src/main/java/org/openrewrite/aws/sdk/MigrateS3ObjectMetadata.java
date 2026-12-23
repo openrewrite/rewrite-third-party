@@ -41,8 +41,8 @@ import static java.util.Collections.*;
 public class MigrateS3ObjectMetadata extends ScanningRecipe<MigrateS3ObjectMetadata.Accumulator> {
 
     @Option(displayName = "Generate helpers",
-            description = AwsMigrationScope.GENERATE_HELPERS,
-            required = false)
+           description = AwsMigrationScope.GENERATE_HELPERS,
+           required = false)
     @Nullable
     Boolean generateHelpers;
 
@@ -56,20 +56,20 @@ public class MigrateS3ObjectMetadata extends ScanningRecipe<MigrateS3ObjectMetad
 
     // Accessors that v2-migration cannot turn into request builder calls
     private static final Set<String> UNFOLDABLE = new HashSet<>(Arrays.asList("setHeader", "clone", "setLastModified",
-            "setExpirationTime", "setExpirationTimeRuleId", "getRawMetadata", "getRawMetadataValue", "setHttpExpiresDate"));
+           "setExpirationTime", "setExpirationTimeRuleId", "getRawMetadata", "getRawMetadataValue", "setHttpExpiresDate"));
 
     private static final List<String> HELPERS = Arrays.asList("getObjectMetadata", "of", "putObject", "putObjectRequest",
-            "withMetadata", "withNewObjectMetadata", "withCannedAcl", "withAccessControlList", "upload");
+           "withMetadata", "withNewObjectMetadata", "withCannedAcl", "withAccessControlList", "upload");
 
     @Getter
     final String displayName = "Migrate AWS SDK v1 S3 `ObjectMetadata` shared between methods";
 
     @Getter
     final String description = "Runs before `software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2`. Where an S3 `ObjectMetadata` " +
-            "is returned, passed as a parameter, kept in a field, or uses accessors such as `setHeader` or `clone`, it becomes a " +
-            "generated mutable `ObjectMetadata` with v1's accessors. `putObject`, `getObjectMetadata`, `S3Object.getObjectMetadata`, " +
-            "`PutObjectRequest.setMetadata`, `CopyObjectRequest.withNewObjectMetadata` and `TransferManager.upload` of a stream go " +
-            "through its helpers, which copy the values to the v2 request or from the v2 response.";
+           "is returned, passed as a parameter, kept in a field, or uses accessors such as `setHeader` or `clone`, it becomes a " +
+           "generated mutable `ObjectMetadata` with v1's accessors. `putObject`, `getObjectMetadata`, `S3Object.getObjectMetadata`, " +
+           "`PutObjectRequest.setMetadata`, `CopyObjectRequest.withNewObjectMetadata` and `TransferManager.upload` of a stream go " +
+           "through its helpers, which copy the values to the v2 request or from the v2 response.";
 
     public static class Accumulator extends ShimRoots {
         final Set<String> transferProjects = ConcurrentHashMap.newKeySet();
@@ -89,7 +89,7 @@ public class MigrateS3ObjectMetadata extends ScanningRecipe<MigrateS3ObjectMetad
                     acc.shims.recordExisting((SourceFile) tree);
                 }
                 if (!(tree instanceof J.CompilationUnit) || !((J.CompilationUnit) tree).getSourcePath().toString().endsWith(".java") ||
-                    new UsesType<>(V1_METADATA, true).visit(tree, ctx) == tree) {
+                       new UsesType<>(V1_METADATA, true).visit(tree, ctx) == tree) {
                     return tree;
                 }
                 J.CompilationUnit cu = (J.CompilationUnit) tree;
@@ -108,7 +108,7 @@ public class MigrateS3ObjectMetadata extends ScanningRecipe<MigrateS3ObjectMetad
                     @Override
                     public J.VariableDeclarations visitVariableDeclarations(J.VariableDeclarations multiVariable, ExecutionContext ctx) {
                         if (isV1Metadata(multiVariable.getType()) && getCursor().getParentTreeCursor().getValue() instanceof J.Block &&
-                            getCursor().getParentTreeCursor().getParentTreeCursor().getValue() instanceof J.ClassDeclaration) {
+                               getCursor().getParentTreeCursor().getParentTreeCursor().getValue() instanceof J.ClassDeclaration) {
                             producer[0] = true;
                         }
                         return super.visitVariableDeclarations(multiVariable, ctx);
@@ -177,7 +177,7 @@ public class MigrateS3ObjectMetadata extends ScanningRecipe<MigrateS3ObjectMetad
             }
         }
         return acc.shims.generate(S3ObjectMetadataShim.SHIM, pkg -> S3ObjectMetadataShim.source(pkg, transferPackages.contains(pkg)),
-                MigrateS3Residuals.v2Parser(ctx), ctx);
+               MigrateS3Residuals.v2Parser(ctx), ctx);
     }
 
     @Override
@@ -226,9 +226,9 @@ public class MigrateS3ObjectMetadata extends ScanningRecipe<MigrateS3ObjectMetad
                 J.NewClass n = (J.NewClass) j;
                 JavaType.Method mt = n.getMethodType();
                 if (mt == null || !TypeUtils.isOfClassType(mt.getDeclaringType(), V1_PUT_REQUEST) || n.getArguments().size() != 4 ||
-                    !TypeUtils.isOfClassType(mt.getParameterTypes().get(2), "java.io.InputStream") ||
-                    !isV1Metadata(mt.getParameterTypes().get(3)) ||
-                    !(n.getArguments().get(2) instanceof J.Identifier) || !(n.getArguments().get(3) instanceof J.Identifier)) {
+                       !TypeUtils.isOfClassType(mt.getParameterTypes().get(2), "java.io.InputStream") ||
+                       !isV1Metadata(mt.getParameterTypes().get(3)) ||
+                       !(n.getArguments().get(2) instanceof J.Identifier) || !(n.getArguments().get(3) instanceof J.Identifier)) {
                     return n;
                 }
                 Object parent = getCursor().getParentTreeCursor().getValue();
@@ -237,10 +237,10 @@ public class MigrateS3ObjectMetadata extends ScanningRecipe<MigrateS3ObjectMetad
                     return n;
                 }
                 streams.put(((J.VariableDeclarations.NamedVariable) parent).getSimpleName(),
-                        new Expression[]{n.getArguments().get(2), n.getArguments().get(3)});
+                       new Expression[]{n.getArguments().get(2), n.getArguments().get(3)});
                 return helper("putObjectRequest", n.getType(), Arrays.asList(n.getArguments().get(0), n.getArguments().get(1),
-                        n.getArguments().get(3)), Arrays.asList(mt.getParameterTypes().get(0), mt.getParameterTypes().get(1),
-                        mt.getParameterTypes().get(3)), n.getPrefix());
+                       n.getArguments().get(3)), Arrays.asList(mt.getParameterTypes().get(0), mt.getParameterTypes().get(1),
+                       mt.getParameterTypes().get(3)), n.getPrefix());
             }
 
             @Override
@@ -261,9 +261,9 @@ public class MigrateS3ObjectMetadata extends ScanningRecipe<MigrateS3ObjectMetad
                 JavaType.FullyQualified declaring = mt.getDeclaringType();
                 Map<String, Expression[]> streams = getCursor().getNearestMessage(STREAMS);
                 Expression[] stream = streams != null && args.size() == 1 && args.get(0) instanceof J.Identifier ?
-                        streams.get(((J.Identifier) args.get(0)).getSimpleName()) : null;
+                       streams.get(((J.Identifier) args.get(0)).getSimpleName()) : null;
                 Expression[] target = streams != null && select instanceof J.Identifier ?
-                        streams.get(((J.Identifier) select).getSimpleName()) : null;
+                       streams.get(((J.Identifier) select).getSimpleName()) : null;
 
                 if (TypeUtils.isAssignableTo(V1_S3, declaring)) {
                     if ("getObjectMetadata".equals(name) && args.size() == 2 && isString(params.get(0))) {
@@ -274,17 +274,17 @@ public class MigrateS3ObjectMetadata extends ScanningRecipe<MigrateS3ObjectMetad
                     }
                     if ("putObject".equals(name) && stream != null) {
                         return helper("putObject", mt.getReturnType(), Arrays.asList(select, args.get(0), stream[0], stream[1]),
-                                Arrays.asList(select.getType(), params.get(0), stream[0].getType(), stream[1].getType()), m.getPrefix());
+                               Arrays.asList(select.getType(), params.get(0), stream[0].getType(), stream[1].getType()), m.getPrefix());
                     }
                 }
                 if (declaring.getFullyQualifiedName().startsWith(V1_TRANSFER) && "upload".equals(name) && stream != null) {
                     return helper("upload", mt.getReturnType(), Arrays.asList(select, args.get(0), stream[0], stream[1]),
-                            Arrays.asList(select.getType(), params.get(0), stream[0].getType(), stream[1].getType()), m.getPrefix());
+                           Arrays.asList(select.getType(), params.get(0), stream[0].getType(), stream[1].getType()), m.getPrefix());
                 }
                 if ("getObjectMetadata".equals(name) && args.isEmpty() && isV1Metadata(mt.getReturnType()) &&
-                    (TypeUtils.isOfClassType(declaring, V1_MODEL + "S3Object") || declaring.getFullyQualifiedName().startsWith(V1_TRANSFER))) {
+                       (TypeUtils.isOfClassType(declaring, V1_MODEL + "S3Object") || declaring.getFullyQualifiedName().startsWith(V1_TRANSFER))) {
                     return helper("of", mt.getReturnType(), singletonList(select),
-                            singletonList(select.getType()), m.getPrefix());
+                           singletonList(select.getType()), m.getPrefix());
                 }
                 if (getCursor().getParentTreeCursor().getValue() instanceof J.Block && select instanceof J.Identifier && args.size() == 1) {
                     String helper = null;
@@ -294,23 +294,23 @@ public class MigrateS3ObjectMetadata extends ScanningRecipe<MigrateS3ObjectMetad
                     } else if (TypeUtils.isAssignableTo(V1_COPY_REQUEST, select.getType()) && "setNewObjectMetadata".equals(name)) {
                         helper = "withNewObjectMetadata";
                     } else if (target != null && putRequest &&
-                               ("setCannedAcl".equals(name) || "setAcl".equals(name))) {
+                           ("setCannedAcl".equals(name) || "setAcl".equals(name))) {
                         helper = "withCannedAcl";
                     } else if (target != null && putRequest && "setAccessControlList".equals(name)) {
                         helper = "withAccessControlList";
                     }
                     if (helper != null) {
                         J.MethodInvocation call = helper(helper, select.getType(), Arrays.asList(select, args.get(0)),
-                                Arrays.asList(select.getType(), params.get(0)), Space.EMPTY);
+                               Arrays.asList(select.getType(), params.get(0)), Space.EMPTY);
                         J.Assignment assignment = JavaTemplate.builder("#{any()} = #{any()}")
-                                .contextSensitive()
-                                .build()
-                                .apply(getCursor(), m.getCoordinates().replace(), select, call);
+                               .contextSensitive()
+                               .build()
+                               .apply(getCursor(), m.getCoordinates().replace(), select, call);
                         return assignment.withPrefix(m.getPrefix());
                     }
                 }
                 if (!(getCursor().getParentTreeCursor().getValue() instanceof J.MethodInvocation &&
-                      ((J.MethodInvocation) getCursor().getParentTreeCursor().getValue()).getSelect() == method)) {
+                       ((J.MethodInvocation) getCursor().getParentTreeCursor().getValue()).getSelect() == method)) {
                     return liftMetadataWither(m);
                 }
                 return m;
@@ -326,8 +326,8 @@ public class MigrateS3ObjectMetadata extends ScanningRecipe<MigrateS3ObjectMetad
                     J.MethodInvocation link = (J.MethodInvocation) e;
                     JavaType.Method mt = link.getMethodType();
                     if (mt != null && link.getSelect() != null && link.getArguments().size() == 1 &&
-                        (TypeUtils.isAssignableTo(V1_PUT_REQUEST, link.getSelect().getType()) && "withMetadata".equals(link.getSimpleName()) ||
-                         TypeUtils.isAssignableTo(V1_COPY_REQUEST, link.getSelect().getType()) && "withNewObjectMetadata".equals(link.getSimpleName()))) {
+                           (TypeUtils.isAssignableTo(V1_PUT_REQUEST, link.getSelect().getType()) && "withMetadata".equals(link.getSimpleName()) ||
+                                  TypeUtils.isAssignableTo(V1_COPY_REQUEST, link.getSelect().getType()) && "withNewObjectMetadata".equals(link.getSimpleName()))) {
                         wither = link;
                         break;
                     }
@@ -340,7 +340,7 @@ public class MigrateS3ObjectMetadata extends ScanningRecipe<MigrateS3ObjectMetad
                 JavaType.Method mt = Objects.requireNonNull(found.getMethodType());
                 String helper = "withMetadata".equals(found.getSimpleName()) ? "withMetadata" : "withNewObjectMetadata";
                 return helper(helper, top.getType(), Arrays.asList(Objects.requireNonNull(request), found.getArguments().get(0)),
-                        Arrays.asList(found.getSelect() == null ? null : found.getSelect().getType(), mt.getParameterTypes().get(0)), top.getPrefix());
+                       Arrays.asList(found.getSelect() == null ? null : found.getSelect().getType(), mt.getParameterTypes().get(0)), top.getPrefix());
             }
 
             private Expression unlink(J.MethodInvocation link, J.MethodInvocation remove) {
@@ -351,17 +351,17 @@ public class MigrateS3ObjectMetadata extends ScanningRecipe<MigrateS3ObjectMetad
             }
 
             private J.MethodInvocation helper(String name, @Nullable JavaType returnType, List<Expression> args,
-                                              List<@Nullable JavaType> paramTypes, Space prefix) {
+                   List<@Nullable JavaType> paramTypes, Space prefix) {
                 String shimFqn = Objects.requireNonNull(shim);
                 StringJoiner placeholders = new StringJoiner(", ");
                 for (int i = 0; i < args.size(); i++) {
                     placeholders.add("#{any()}");
                 }
                 J call = JavaTemplate.builder(S3ObjectMetadataShim.SHIM + "." + name + "(" + placeholders + ")")
-                        .javaParser(JavaParser.fromJavaVersion().dependsOn(stub(shimFqn)))
-                        .imports(shimFqn)
-                        .build()
-                        .apply(getCursor(), ((Expression) getCursor().getValue()).getCoordinates().replace(), args.toArray());
+                       .javaParser(JavaParser.fromJavaVersion().dependsOn(stub(shimFqn)))
+                       .imports(shimFqn)
+                       .build()
+                       .apply(getCursor(), ((Expression) getCursor().getValue()).getCoordinates().replace(), args.toArray());
                 maybeAddImport(shimFqn, false);
                 // The template cannot attribute v1 types, so the call keeps them for v2-migration to retype
                 JavaType.FullyQualified shimType = JavaType.ShallowClass.build(shimFqn);
@@ -373,7 +373,7 @@ public class MigrateS3ObjectMetadata extends ScanningRecipe<MigrateS3ObjectMetad
                     types.add(t == null ? JavaType.Unknown.getInstance() : t);
                 }
                 JavaType.Method type = new JavaType.Method(null, Flag.Public.getBitMask() | Flag.Static.getBitMask(), shimType, name,
-                        returnType, names, types, emptyList(), emptyList(), null, null);
+                       returnType, names, types, emptyList(), emptyList(), null, null);
                 J.MethodInvocation invocation = (J.MethodInvocation) call;
                 return invocation.withMethodType(type).withName(invocation.getName().withType(type)).withPrefix(prefix);
             }
@@ -382,7 +382,7 @@ public class MigrateS3ObjectMetadata extends ScanningRecipe<MigrateS3ObjectMetad
 
     private static String stub(String shim) {
         StringBuilder s = new StringBuilder(ProjectShims.packageLine(packageOf(shim)))
-                .append("public class ").append(S3ObjectMetadataShim.SHIM).append(" {\n");
+               .append("public class ").append(S3ObjectMetadataShim.SHIM).append(" {\n");
         for (String h : HELPERS) {
             s.append("    public static <T> T ").append(h).append("(Object... args) { return null; }\n");
         }

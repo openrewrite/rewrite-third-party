@@ -115,7 +115,7 @@ final class ProjectShims implements AwsMigrationScope.Limitable {
             return;
         }
         String pkg = cu.getPackageDeclaration() == null ? "" :
-                cu.getPackageDeclaration().getPackageName();
+               cu.getPackageDeclaration().getPackageName();
         Path dir = cu.getSourcePath().getParent();
         Path root = dir;
         if (!pkg.isEmpty() && dir != null) {
@@ -220,13 +220,13 @@ final class ProjectShims implements AwsMigrationScope.Limitable {
                 continue;
             }
             Optional<SourceFile> parsed = parser.build()
-                    .parse(ctx, source.apply(p.packageName))
-                    .findFirst();
+                   .parse(ctx, source.apply(p.packageName))
+                   .findFirst();
             if (parsed.isPresent() && parsed.get() instanceof J.CompilationUnit) {
                 J.CompilationUnit cu = (J.CompilationUnit) parsed.get();
                 generated.add(cu.withId(Tree.randomId())
-                        .withSourcePath(path)
-                        .withMarkers(p.toMarkers()));
+                       .withSourcePath(path)
+                       .withMarkers(p.toMarkers()));
                 existingSources.add(path);
             }
         }

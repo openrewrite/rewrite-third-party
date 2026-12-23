@@ -49,7 +49,7 @@ final class AwsRequestSigning {
     static final Set<String> POST_BUG_VERSIONS = new HashSet<>(Arrays.asList("b3772780da", "deb7941e85"));
 
     static final String[] SHIM_CLASSPATH = {"httpclient-4", "httpcore-4", "auth-2", "http-auth-aws-2", "http-auth-spi-2",
-            "http-client-spi-2", "identity-spi-2", "utils-2"};
+           "http-client-spi-2", "identity-spi-2", "utils-2"};
 
     private AwsRequestSigning() {
     }
@@ -60,7 +60,7 @@ final class AwsRequestSigning {
 
     static boolean isTest(SourceFile sf) {
         return sf.getMarkers().findFirst(JavaSourceSet.class).map(s -> s.getName().toLowerCase().contains("test"))
-                .orElseGet(() -> sf.getSourcePath().toString().replace('\\', '/').contains("/test/"));
+               .orElseGet(() -> sf.getSourcePath().toString().replace('\\', '/').contains("/test/"));
     }
 
     static String packageName(JavaSourceFile cu) {

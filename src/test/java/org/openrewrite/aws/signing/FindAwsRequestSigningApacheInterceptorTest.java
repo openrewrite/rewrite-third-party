@@ -31,172 +31,172 @@ class FindAwsRequestSigningApacheInterceptorTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipe(new FindAwsRequestSigningApacheInterceptor())
-          .parser(InterceptorStubs.javaWithoutStub());
+               .parser(InterceptorStubs.javaWithoutStub());
     }
 
     @DocumentExample
     @Test
     void reportsEveryRemnant() {
         rewriteRun(
-          spec -> spec.dataTable(AwsRequestSigningRemnants.Row.class, rows -> assertThat(rows)
-            .extracting(AwsRequestSigningRemnants.Row::getKind)
-            .containsExactlyInAnyOrder("dependency", "vendored copy", "vendored copy", "type reference")),
-          mavenProject("app",
-            pomXml(
-              """
-                <project>
-                    <groupId>com.example</groupId>
-                    <artifactId>app</artifactId>
-                    <version>1</version>
-                    <repositories>
-                        <repository>
-                            <id>jitpack.io</id>
-                            <url>https://jitpack.io</url>
-                        </repository>
-                    </repositories>
-                    <dependencies>
-                        <dependency>
-                            <groupId>com.github.awslabs</groupId>
-                            <artifactId>aws-request-signing-apache-interceptor</artifactId>
-                            <version>b3772780da</version>
-                        </dependency>
-                    </dependencies>
-                </project>
-                """,
-              """
-                <project>
-                    <groupId>com.example</groupId>
-                    <artifactId>app</artifactId>
-                    <version>1</version>
-                    <repositories>
-                        <repository>
-                            <id>jitpack.io</id>
-                            <url>https://jitpack.io</url>
-                        </repository>
-                    </repositories>
-                    <dependencies>
-                        <!--~~>--><dependency>
-                            <groupId>com.github.awslabs</groupId>
-                            <artifactId>aws-request-signing-apache-interceptor</artifactId>
-                            <version>b3772780da</version>
-                        </dependency>
-                    </dependencies>
-                </project>
-                """
-            ),
-            srcMainJava(
-              java(
-                InterceptorStubs.INTERCEPTOR_JAVA,
-                "/*~~(Vendored copy of awslabs' AWSRequestSigningApacheInterceptor)~~>*/" + InterceptorStubs.INTERCEPTOR_JAVA,
-                spec -> spec.path("com/amazonaws/http/AWSRequestSigningApacheInterceptor.java")
-              ),
-              java(
-                """
-                  package com.amazonaws.http;
-                  """,
-                """
-                  /*~~(package-info.java of the vendored com.amazonaws.http package)~~>*/package com.amazonaws.http;
-                  """,
-                spec -> spec.path("com/amazonaws/http/package-info.java")
-              ),
-              java(
-                """
-                  package com.example;
+               spec -> spec.dataTable(AwsRequestSigningRemnants.Row.class, rows -> assertThat(rows)
+                      .extracting(AwsRequestSigningRemnants.Row::getKind)
+                      .containsExactlyInAnyOrder("dependency", "vendored copy", "vendored copy", "type reference")),
+               mavenProject("app",
+                      pomXml(
+                             """
+                                    <project>
+                                        <groupId>com.example</groupId>
+                                        <artifactId>app</artifactId>
+                                        <version>1</version>
+                                        <repositories>
+                                            <repository>
+                                                <id>jitpack.io</id>
+                                                <url>https://jitpack.io</url>
+                                            </repository>
+                                        </repositories>
+                                        <dependencies>
+                                            <dependency>
+                                                <groupId>com.github.awslabs</groupId>
+                                                <artifactId>aws-request-signing-apache-interceptor</artifactId>
+                                                <version>b3772780da</version>
+                                            </dependency>
+                                        </dependencies>
+                                    </project>
+                                    """,
+                             """
+                                    <project>
+                                        <groupId>com.example</groupId>
+                                        <artifactId>app</artifactId>
+                                        <version>1</version>
+                                        <repositories>
+                                            <repository>
+                                                <id>jitpack.io</id>
+                                                <url>https://jitpack.io</url>
+                                            </repository>
+                                        </repositories>
+                                        <dependencies>
+                                            <!--~~>--><dependency>
+                                                <groupId>com.github.awslabs</groupId>
+                                                <artifactId>aws-request-signing-apache-interceptor</artifactId>
+                                                <version>b3772780da</version>
+                                            </dependency>
+                                        </dependencies>
+                                    </project>
+                                    """
+                      ),
+                      srcMainJava(
+                             java(
+                                    InterceptorStubs.INTERCEPTOR_JAVA,
+                                    "/*~~(Vendored copy of awslabs' AWSRequestSigningApacheInterceptor)~~>*/" + InterceptorStubs.INTERCEPTOR_JAVA,
+                                    spec -> spec.path("com/amazonaws/http/AWSRequestSigningApacheInterceptor.java")
+                             ),
+                             java(
+                                    """
+                                           package com.amazonaws.http;
+                                           """,
+                                    """
+                                           /*~~(package-info.java of the vendored com.amazonaws.http package)~~>*/package com.amazonaws.http;
+                                           """,
+                                    spec -> spec.path("com/amazonaws/http/package-info.java")
+                             ),
+                             java(
+                                    """
+                                           package com.example;
 
-                  import com.amazonaws.http.AWSRequestSigningApacheInterceptor;
+                                           import com.amazonaws.http.AWSRequestSigningApacheInterceptor;
 
-                  class Check {
-                      boolean signs(Object o) {
-                          return o instanceof AWSRequestSigningApacheInterceptor;
-                      }
-                  }
-                  """,
-                """
-                  package com.example;
+                                           class Check {
+                                               boolean signs(Object o) {
+                                                   return o instanceof AWSRequestSigningApacheInterceptor;
+                                               }
+                                           }
+                                           """,
+                                    """
+                                           package com.example;
 
-                  import com.amazonaws.http.AWSRequestSigningApacheInterceptor;
+                                           import com.amazonaws.http.AWSRequestSigningApacheInterceptor;
 
-                  class Check {
-                      boolean signs(Object o) {
-                          return o instanceof /*~~>*/AWSRequestSigningApacheInterceptor;
-                      }
-                  }
-                  """
-              )
-            )
-          )
+                                           class Check {
+                                               boolean signs(Object o) {
+                                                   return o instanceof /*~~>*/AWSRequestSigningApacheInterceptor;
+                                               }
+                                           }
+                                           """
+                             )
+                      )
+               )
         );
     }
 
     @Test
     void migratedModuleIsUnmarked() {
         rewriteRun(
-          srcMainJava(
-            java(InterceptorStubs.shim("com.example"), spec -> spec.path("com/example/AwsSigV4RequestInterceptor.java"))
-          )
+               srcMainJava(
+                      java(InterceptorStubs.shim("com.example"), spec -> spec.path("com/example/AwsSigV4RequestInterceptor.java"))
+               )
         );
     }
 
     @Test
     void reportsInreachLeftovers() {
         rewriteRun(
-          spec -> spec.parser(InterceptorStubs.javaWithInreach())
-            .dataTable(AwsRequestSigningRemnants.Row.class, rows -> assertThat(rows)
-              .extracting(AwsRequestSigningRemnants.Row::getKind, AwsRequestSigningRemnants.Row::getDetail)
-              .containsExactlyInAnyOrder(
-                tuple("dependency", "vc.inreach.aws:aws-signing-request-interceptor"),
-                tuple("type reference", "vc.inreach.aws"))),
-          mavenProject("app",
-            pomXml(
-              """
-                <project>
-                    <groupId>com.example</groupId>
-                    <artifactId>app</artifactId>
-                    <version>1</version>
-                    <dependencies>
-                        <dependency>
-                            <groupId>vc.inreach.aws</groupId>
-                            <artifactId>aws-signing-request-interceptor</artifactId>
-                            <version>0.0.22</version>
-                        </dependency>
-                    </dependencies>
-                </project>
-                """,
-              """
-                <project>
-                    <groupId>com.example</groupId>
-                    <artifactId>app</artifactId>
-                    <version>1</version>
-                    <dependencies>
-                        <!--~~>--><dependency>
-                            <groupId>vc.inreach.aws</groupId>
-                            <artifactId>aws-signing-request-interceptor</artifactId>
-                            <version>0.0.22</version>
-                        </dependency>
-                    </dependencies>
-                </project>
-                """
-            ),
-            srcMainJava(
-              //language=java
-              java(
-                """
-                  import vc.inreach.aws.request.AWSSigningRequestInterceptor;
+               spec -> spec.parser(InterceptorStubs.javaWithInreach())
+                      .dataTable(AwsRequestSigningRemnants.Row.class, rows -> assertThat(rows)
+                             .extracting(AwsRequestSigningRemnants.Row::getKind, AwsRequestSigningRemnants.Row::getDetail)
+                             .containsExactlyInAnyOrder(
+                                    tuple("dependency", "vc.inreach.aws:aws-signing-request-interceptor"),
+                                    tuple("type reference", "vc.inreach.aws"))),
+               mavenProject("app",
+                      pomXml(
+                             """
+                                    <project>
+                                        <groupId>com.example</groupId>
+                                        <artifactId>app</artifactId>
+                                        <version>1</version>
+                                        <dependencies>
+                                            <dependency>
+                                                <groupId>vc.inreach.aws</groupId>
+                                                <artifactId>aws-signing-request-interceptor</artifactId>
+                                                <version>0.0.22</version>
+                                            </dependency>
+                                        </dependencies>
+                                    </project>
+                                    """,
+                             """
+                                    <project>
+                                        <groupId>com.example</groupId>
+                                        <artifactId>app</artifactId>
+                                        <version>1</version>
+                                        <dependencies>
+                                            <!--~~>--><dependency>
+                                                <groupId>vc.inreach.aws</groupId>
+                                                <artifactId>aws-signing-request-interceptor</artifactId>
+                                                <version>0.0.22</version>
+                                            </dependency>
+                                        </dependencies>
+                                    </project>
+                                    """
+                      ),
+                      srcMainJava(
+                             //language=java
+                             java(
+                                    """
+                                           import vc.inreach.aws.request.AWSSigningRequestInterceptor;
 
-                  class Search {
-                      AWSSigningRequestInterceptor interceptor;
-                  }
-                  """,
-                """
-                  import vc.inreach.aws.request.AWSSigningRequestInterceptor;
+                                           class Search {
+                                               AWSSigningRequestInterceptor interceptor;
+                                           }
+                                           """,
+                                    """
+                                           import vc.inreach.aws.request.AWSSigningRequestInterceptor;
 
-                  class Search {
-                      /*~~>*/AWSSigningRequestInterceptor interceptor;
-                  }
-                  """
-              )
-            )
-          )
+                                           class Search {
+                                               /*~~>*/AWSSigningRequestInterceptor interceptor;
+                                           }
+                                           """
+                             )
+                      )
+               )
         );
     }
 }

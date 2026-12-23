@@ -80,15 +80,15 @@ public class CheckParserClasspath {
 
     private static List<String> artifacts(byte[] typeTable) throws IOException {
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-                new GZIPInputStream(new ByteArrayInputStream(typeTable)), UTF_8))) {
+                    new GZIPInputStream(new ByteArrayInputStream(typeTable)), UTF_8))) {
             return reader.lines()
-                    .skip(1)
-                    .map(line -> line.split("\t", 4))
-                    .filter(columns -> columns.length > 2)
-                    .map(columns -> columns[1] + "-" + columns[2])
-                    .distinct()
-                    .sorted()
-                    .toList();
+                   .skip(1)
+                   .map(line -> line.split("\t", 4))
+                   .filter(columns -> columns.length > 2)
+                   .map(columns -> columns[1] + "-" + columns[2])
+                   .distinct()
+                   .sorted()
+                   .toList();
         }
     }
 
@@ -136,14 +136,14 @@ public class CheckParserClasspath {
                 continue;
             }
             if (instruction instanceof NewReferenceArrayInstruction array &&
-                array.componentType().asInternalName().equals("java/lang/String")) {
+                   array.componentType().asInternalName().equals("java/lang/String")) {
                 names = new ArrayList<>();
             } else if (instruction instanceof InvokeInstruction invoke && invoke.name().equalsString(METHOD)) {
                 call.accept(names == null ? List.of() : names, names != null && !names.isEmpty());
                 names = null;
             } else if (names != null && fillsArray(instruction)) {
                 if (instruction instanceof ConstantInstruction.LoadConstantInstruction load &&
-                    load.constantEntry() instanceof StringEntry string) {
+                       load.constantEntry() instanceof StringEntry string) {
                     names.add(string.stringValue());
                 }
             } else {
@@ -171,9 +171,9 @@ public class CheckParserClasspath {
             }
         });
         System.out.printf("type table: %d artifacts; requested and present: %s%n",
-                available.size(), present.isEmpty() ? "none" : String.join(", ", present));
+               available.size(), present.isEmpty() ? "none" : String.join(", ", present));
         missing.forEach((name, classes) -> System.out.printf("MISSING %s (%d classes), e.g. %s%n",
-                name, classes.size(), classes.first()));
+               name, classes.size(), classes.first()));
         return missing.isEmpty();
     }
 }

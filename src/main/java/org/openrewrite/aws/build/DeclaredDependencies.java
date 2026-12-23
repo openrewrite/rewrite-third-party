@@ -143,13 +143,13 @@ public final class DeclaredDependencies {
         }
         List<ResolvedDependency> direct = new ArrayList<>();
         MavenResolutionResult mrr = (ctx == null ? sf.getMarkers().findFirst(MavenResolutionResult.class) :
-                MavenExecutionContextView.view(ctx).getResolutionResult(sf)).orElse(null);
+               MavenExecutionContextView.view(ctx).getResolutionResult(sf)).orElse(null);
         GradleProject gp = sf.getMarkers().findFirst(GradleProject.class).orElse(null);
         if (mrr != null) {
             boolean unchanged = false;
             for (Dependency requested : mrr.getPom().getRequested().getDependencies()) {
                 if (d.getArtifactId().equals(requested.getArtifactId()) &&
-                    Objects.equals(d.getRawVersion(), requested.getVersion())) {
+                       Objects.equals(d.getRawVersion(), requested.getVersion())) {
                     unchanged = true;
                 }
             }
@@ -223,7 +223,7 @@ public final class DeclaredDependencies {
     private static List<Declaration> maven(Xml.Document pom, @Nullable ExecutionContext ctx) {
         Map<String, String> properties = new HashMap<>();
         MavenResolutionResult mrr = (ctx == null ? pom.getMarkers().findFirst(MavenResolutionResult.class) :
-                MavenExecutionContextView.view(ctx).getResolutionResult(pom)).orElse(null);
+               MavenExecutionContextView.view(ctx).getResolutionResult(pom)).orElse(null);
         if (mrr != null) {
             properties.putAll(mrr.getPom().getProperties());
             properties.put("project.version", mrr.getPom().getVersion());
@@ -240,15 +240,15 @@ public final class DeclaredDependencies {
             @Override
             public Xml.Tag visitTag(Xml.Tag tag, Integer p) {
                 if ("dependency".equals(tag.getName()) && getCursor().getParentTreeCursor().getValue() instanceof Xml.Tag &&
-                    "dependencies".equals(((Xml.Tag) getCursor().getParentTreeCursor().getValue()).getName())) {
+                       "dependencies".equals(((Xml.Tag) getCursor().getParentTreeCursor().getValue()).getName())) {
                     String groupId = resolve(tag.getChildValue("groupId").orElse(null), properties);
                     String artifactId = resolve(tag.getChildValue("artifactId").orElse(null), properties);
                     String rawVersion = tag.getChildValue("version").map(String::trim).orElse(null);
                     if (groupId != null && artifactId != null) {
                         boolean managed = getCursor().getPathAsStream().anyMatch(t -> t instanceof Xml.Tag &&
-                                "dependencyManagement".equals(((Xml.Tag) t).getName()));
+                               "dependencyManagement".equals(((Xml.Tag) t).getName()));
                         found.add(new Declaration(tag.getId(), groupId, artifactId, resolve(rawVersion, properties),
-                                rawVersion, managed));
+                               rawVersion, managed));
                     }
                     return tag;
                 }
@@ -292,7 +292,7 @@ public final class DeclaredDependencies {
             public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, Integer p) {
                 List<Expression> args = method.getArguments();
                 if ("version".equals(method.getSimpleName()) && method.getSelect() == null && args.size() == 2 &&
-                    stringValue(args.get(0)) != null && stringValue(args.get(1)) != null) {
+                       stringValue(args.get(0)) != null && stringValue(args.get(1)) != null) {
                     catalogVersions.put(stringValue(args.get(0)), stringValue(args.get(1)));
                 }
                 return super.visitMethodInvocation(method, p);
@@ -312,11 +312,11 @@ public final class DeclaredDependencies {
                         String version = null;
                         Object parent = getCursor().getParentTreeCursor().getValue();
                         if (parent instanceof J.MethodInvocation && ((J.MethodInvocation) parent).getSelect() == method &&
-                            !((J.MethodInvocation) parent).getArguments().isEmpty()) {
+                               !((J.MethodInvocation) parent).getArguments().isEmpty()) {
                             J.MethodInvocation chained = (J.MethodInvocation) parent;
                             String arg = stringValue(chained.getArguments().get(0));
                             version = "versionRef".equals(chained.getSimpleName()) ? catalogVersions.get(arg) :
-                                    "version".equals(chained.getSimpleName()) ? arg : null;
+                                   "version".equals(chained.getSimpleName()) ? arg : null;
                         }
                         found.add(new Declaration(method.getId(), groupId, artifactId, version, version, true));
                         args.forEach(a -> claimed.add(a.getId()));
@@ -364,7 +364,7 @@ public final class DeclaredDependencies {
                     if (m.matches() && m.group(1).contains(".")) {
                         String version = m.group(3) == null || m.group(3).isEmpty() ? null : m.group(3);
                         found.add(new Declaration(literal.getId(), m.group(1), m.group(2), version, version,
-                                settings || isPlatform(getCursor())));
+                               settings || isPlatform(getCursor())));
                     }
                 }
                 return literal;
@@ -377,7 +377,7 @@ public final class DeclaredDependencies {
                     Matcher m = TEMPLATE_COORDINATE.matcher(text);
                     if (m.find() && m.group(1).contains(".")) {
                         found.add(new Declaration(tree.getId(), m.group(1), m.group(2), null,
-                                text.substring(m.end()), settings || isPlatform(getCursor())));
+                               text.substring(m.end()), settings || isPlatform(getCursor())));
                     }
                     stopAfterPreVisit();
                 }
@@ -390,7 +390,7 @@ public final class DeclaredDependencies {
     private static boolean isPlatform(Cursor cursor) {
         J.MethodInvocation call = cursor.firstEnclosing(J.MethodInvocation.class);
         return call != null && ("platform".equals(call.getSimpleName()) || "enforcedPlatform".equals(call.getSimpleName()) ||
-                                "mavenBom".equals(call.getSimpleName()));
+               "mavenBom".equals(call.getSimpleName()));
     }
 
     private static @Nullable String stringValue(Expression e) {

@@ -26,25 +26,25 @@ public class S3ResidualChanges extends DataTable<S3ResidualChanges.Row> {
 
     public S3ResidualChanges(Recipe recipe) {
         super(recipe, "S3 residual migrations",
-                "S3 v1 calls that AWS's v2 migration does not handle, how each was migrated, and any behaviour that differs or was fixed.");
+               "S3 v1 calls that AWS's v2 migration does not handle, how each was migrated, and any behaviour that differs or was fixed.");
     }
 
     @Value
     public static class Row {
         @Column(displayName = "Source path",
-                description = "The source file containing the call.")
+               description = "The source file containing the call.")
         String sourcePath;
 
         @Column(displayName = "Pattern",
-                description = "The v1 pattern that was found.")
+               description = "The v1 pattern that was found.")
         String pattern;
 
         @Column(displayName = "Outcome",
-                description = "`migrated`, `bug fixed` or `unmigrated` (marked in the source for manual migration).")
+               description = "`migrated`, `bug fixed` or `unmigrated` (marked in the source for manual migration).")
         String outcome;
 
         @Column(displayName = "Note",
-                description = "What changed, or why the site was not migrated.")
+               description = "What changed, or why the site was not migrated.")
         String note;
     }
 }

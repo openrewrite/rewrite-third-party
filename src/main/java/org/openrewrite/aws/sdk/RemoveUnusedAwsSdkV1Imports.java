@@ -36,15 +36,15 @@ public class RemoveUnusedAwsSdkV1Imports extends Recipe {
 
     @Getter
     final String description = "Removes single-type imports of `com.amazonaws` SDK classes that the file never refers to. Such an " +
-            "import is all that would keep the file on SDK v1 once the referencing code is migrated or was never there. Also " +
-            "removes unused imports of `software.amazon.awssdk` types that don't exist, which the type mapping leaves behind " +
-            "for v1 types without a v2 counterpart once their usages are rewritten.";
+           "import is all that would keep the file on SDK v1 once the referencing code is migrated or was never there. Also " +
+           "removes unused imports of `software.amazon.awssdk` types that don't exist, which the type mapping leaves behind " +
+           "for v1 types without a v2 counterpart once their usages are rewritten.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
         return JavaOnly.check(Preconditions.or(
-                new UsesType<>("com.amazonaws..*", true),
-                new UsesType<>("software.amazon.awssdk..*", true)), new JavaIsoVisitor<ExecutionContext>() {
+               new UsesType<>("com.amazonaws..*", true),
+               new UsesType<>("software.amazon.awssdk..*", true)), new JavaIsoVisitor<ExecutionContext>() {
             @Override
             public J.CompilationUnit visitCompilationUnit(J.CompilationUnit cu, ExecutionContext ctx) {
                 // Compared by name rather than type, so that a file parsed without its classpath keeps every import it uses
@@ -67,7 +67,7 @@ public class RemoveUnusedAwsSdkV1Imports extends Recipe {
                            !referenced.contains(imp.getQualid().getSimpleName()) ? null : imp;
                 }));
                 if (c != cu && !c.getImports().isEmpty() && !cu.getImports().isEmpty() &&
-                    c.getImports().get(0) != cu.getImports().get(0)) {
+                       c.getImports().get(0) != cu.getImports().get(0)) {
                     // Keep the first import's position when it was the one removed
                     c = c.withImports(ListUtils.mapFirst(c.getImports(), imp -> imp.withPrefix(cu.getImports().get(0).getPrefix())));
                 }

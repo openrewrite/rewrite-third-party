@@ -29,8 +29,8 @@ public class FindAwsSdkV1MigrationTargets extends Recipe {
 
     @Getter
     final String description = "Marks Java sources that use `com.amazonaws` types, and the Maven and Gradle build files that declare " +
-            "`com.amazonaws` artifacts the migration renames. Used as a precondition because AWS's recipes fail or half-migrate on other languages and " +
-            "can throw on sources already on SDK v2.";
+           "`com.amazonaws` artifacts the migration renames. Used as a precondition because AWS's recipes fail or half-migrate on other languages and " +
+           "can throw on sources already on SDK v2.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {

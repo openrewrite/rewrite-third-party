@@ -46,8 +46,8 @@ public class MergeAwsModelMapEntryAdders extends Recipe {
 
     @Getter
     final String description = "Runs before `software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2`. In a chain that starts from a " +
-            "new v1 request or model object, replaces the `addXEntry(key, value)` calls of one map with a single `withX(Map.of(..))`, " +
-            "which v2-migration turns into the builder's `x(..)`. Chains that also set the map otherwise are left alone.";
+           "new v1 request or model object, replaces the `addXEntry(key, value)` calls of one map with a single `withX(Map.of(..))`, " +
+           "which v2-migration turns into the builder's `x(..)`. Chains that also set the map otherwise are left alone.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -74,7 +74,7 @@ public class MergeAwsModelMapEntryAdders extends Recipe {
                     root = ((J.MethodInvocation) root).getSelect();
                 }
                 if (!(root instanceof J.NewClass) || !isV1Model(root.getType()) ||
-                    ((J.NewClass) root).getArguments().stream().anyMatch(a -> !(a instanceof J.Empty))) {
+                       ((J.NewClass) root).getArguments().stream().anyMatch(a -> !(a instanceof J.Empty))) {
                     return outer;
                 }
                 Map<String, List<J.MethodInvocation>> adders = new LinkedHashMap<>();
@@ -85,7 +85,7 @@ public class MergeAwsModelMapEntryAdders extends Recipe {
                     }
                 }
                 adders.entrySet().removeIf(e -> e.getValue().size() > MAX_ENTRIES || setsOtherwise(chain, e.getKey()) ||
-                                                withMethod(e.getValue().get(0), e.getKey()) == null);
+                       withMethod(e.getValue().get(0), e.getKey()) == null);
                 if (adders.isEmpty()) {
                     return outer;
                 }
@@ -112,13 +112,13 @@ public class MergeAwsModelMapEntryAdders extends Recipe {
                     args.add(adder.getArguments().get(1));
                 }
                 J.MethodInvocation mapOf = JavaTemplate.builder("Map.of(" + placeholders + ")")
-                        .imports("java.util.Map")
-                        .build()
-                        .apply(new Cursor(getCursor().getParentOrThrow(), first), first.getCoordinates().replace(), args.toArray());
+                       .imports("java.util.Map")
+                       .build()
+                       .apply(new Cursor(getCursor().getParentOrThrow(), first), first.getCoordinates().replace(), args.toArray());
                 JavaType.Method with = withMethod(first, map);
                 return first.withName(first.getName().withSimpleName("with" + map).withType(with))
-                        .withMethodType(with)
-                        .withArguments(singletonList(mapOf.withPrefix(Space.EMPTY)));
+                       .withMethodType(with)
+                       .withArguments(singletonList(mapOf.withPrefix(Space.EMPTY)));
             }
         });
     }
@@ -126,7 +126,7 @@ public class MergeAwsModelMapEntryAdders extends Recipe {
     private static @Nullable String mapOf(J.MethodInvocation call) {
         Matcher adder = ADDER.matcher(call.getSimpleName());
         if (!adder.matches() || call.getArguments().size() != 2 || call.getMethodType() == null ||
-            !isV1Model(call.getMethodType().getDeclaringType())) {
+               !isV1Model(call.getMethodType().getDeclaringType())) {
             return null;
         }
         return adder.group(1);
@@ -149,7 +149,7 @@ public class MergeAwsModelMapEntryAdders extends Recipe {
         }
         for (JavaType.Method candidate : type.getDeclaringType().getMethods()) {
             if (candidate.getName().equals("with" + map) && candidate.getParameterTypes().size() == 1 &&
-                TypeUtils.isAssignableTo("java.util.Map", candidate.getParameterTypes().get(0))) {
+                   TypeUtils.isAssignableTo("java.util.Map", candidate.getParameterTypes().get(0))) {
                 return candidate;
             }
         }

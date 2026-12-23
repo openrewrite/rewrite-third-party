@@ -50,68 +50,68 @@ public class MigrateAwsRegionResiduals extends Recipe {
 
     @Getter
     final String description = "v2-migration maps only the `Regions` enum. This maps v1 `Region` and `RegionUtils.getRegion(name)` to v2 " +
-                               "`Region`/`Region.of(name)`, `Region.getRegion(Regions.X)` to the enum constant, `getName()` to `id()`, and v1 " +
-                               "`DefaultAwsRegionProviderChain` to v2's, whose `getRegion()` returns a `Region`, so `.id()` keeps the `String`. " +
-                               "Both chains read the environment, system properties, profile and instance metadata, and both throw when no region " +
-                               "is found. Other `Region`/`RegionUtils` methods and `Regions.getCurrentRegion()` are marked.";
+           "`Region`/`Region.of(name)`, `Region.getRegion(Regions.X)` to the enum constant, `getName()` to `id()`, and v1 " +
+           "`DefaultAwsRegionProviderChain` to v2's, whose `getRegion()` returns a `Region`, so `.id()` keeps the `String`. " +
+           "Both chains read the environment, system properties, profile and instance metadata, and both throw when no region " +
+           "is found. Other `Region`/`RegionUtils` methods and `Regions.getCurrentRegion()` are marked.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
         return JavaOnly.check(Preconditions.or(
-                        new UsesType<>(V1_REGION, false),
-                        new UsesType<>(V1_REGION_UTILS, false),
-                        new UsesType<>(V1_CHAIN, false),
-                        new UsesMethod<>(CURRENT_REGION)),
-                new JavaVisitor<ExecutionContext>() {
-                    @Override
-                    public J visitCompilationUnit(J.CompilationUnit cu, ExecutionContext ctx) {
-                        J c = super.visitCompilationUnit(cu, ctx);
-                        doAfterVisit(new ChangeType(V1_CHAIN, V2_CHAIN, true).getVisitor());
-                        doAfterVisit(new ChangeType(V1_REGION, "software.amazon.awssdk.regions.Region", true).getVisitor());
-                        return c;
-                    }
+                      new UsesType<>(V1_REGION, false),
+                      new UsesType<>(V1_REGION_UTILS, false),
+                      new UsesType<>(V1_CHAIN, false),
+                      new UsesMethod<>(CURRENT_REGION)),
+               new JavaVisitor<ExecutionContext>() {
+                   @Override
+                   public J visitCompilationUnit(J.CompilationUnit cu, ExecutionContext ctx) {
+                       J c = super.visitCompilationUnit(cu, ctx);
+                       doAfterVisit(new ChangeType(V1_CHAIN, V2_CHAIN, true).getVisitor());
+                       doAfterVisit(new ChangeType(V1_REGION, "software.amazon.awssdk.regions.Region", true).getVisitor());
+                       return c;
+                   }
 
-                    @Override
-                    public J visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
-                        J j = super.visitMethodInvocation(method, ctx);
-                        if (!(j instanceof J.MethodInvocation)) {
-                            return j;
-                        }
-                        J.MethodInvocation m = (J.MethodInvocation) j;
-                        if (CHAIN_GET_REGION.matches(m) && m.getSelect() != null && TypeUtils.isOfClassType(m.getSelect().getType(), V1_CHAIN)) {
-                            return JavaTemplate.builder("#{any(" + V2_CHAIN + ")}.getRegion().id()")
-                                    .javaParser(AwsV2Parser.parser(ctx))
-                                    .build()
-                                    .apply(getCursor(), m.getCoordinates().replace(), m.getSelect());
-                        }
-                        if (REGION_UTILS_GET_REGION.matches(m)) {
-                            maybeRemoveImport(V1_REGION_UTILS);
-                            maybeAddImport("software.amazon.awssdk.regions.Region");
-                            return JavaTemplate.builder("Region.of(#{any(String)})")
-                                    .imports("software.amazon.awssdk.regions.Region")
-                                    .javaParser(AwsV2Parser.parser(ctx))
-                                    .build()
-                                    .apply(getCursor(), m.getCoordinates().replace(), m.getArguments().get(0));
-                        }
-                        if (REGION_GET_REGION.matches(m)) {
-                            // v2-migration turns the Regions constant into the equivalent v2 Region
-                            return m.getArguments().get(0).withPrefix(m.getPrefix());
-                        }
-                        if (REGION_GET_NAME.matches(m) && m.getSelect() != null) {
-                            return JavaTemplate.builder("#{any(software.amazon.awssdk.regions.Region)}.id()")
-                                    .javaParser(AwsV2Parser.parser(ctx))
-                                    .build()
-                                    .apply(getCursor(), m.getCoordinates().replace(), m.getSelect());
-                        }
-                        if (REGION_ANY.matches(m) || REGION_UTILS_ANY.matches(m)) {
-                            return SearchResult.found(m, "AWS SDK v1 region method with no v2 equivalent");
-                        }
-                        if (CURRENT_REGION.matches(m)) {
-                            return SearchResult.found(m, "Regions.getCurrentRegion() returns null off EC2; v2 has no equivalent, use " +
-                                                         "software.amazon.awssdk.regions.providers.InstanceProfileRegionProvider, which throws instead");
-                        }
-                        return m;
-                    }
-                });
+                   @Override
+                   public J visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
+                       J j = super.visitMethodInvocation(method, ctx);
+                       if (!(j instanceof J.MethodInvocation)) {
+                           return j;
+                       }
+                       J.MethodInvocation m = (J.MethodInvocation) j;
+                       if (CHAIN_GET_REGION.matches(m) && m.getSelect() != null && TypeUtils.isOfClassType(m.getSelect().getType(), V1_CHAIN)) {
+                           return JavaTemplate.builder("#{any(" + V2_CHAIN + ")}.getRegion().id()")
+                                  .javaParser(AwsV2Parser.parser(ctx))
+                                  .build()
+                                  .apply(getCursor(), m.getCoordinates().replace(), m.getSelect());
+                       }
+                       if (REGION_UTILS_GET_REGION.matches(m)) {
+                           maybeRemoveImport(V1_REGION_UTILS);
+                           maybeAddImport("software.amazon.awssdk.regions.Region");
+                           return JavaTemplate.builder("Region.of(#{any(String)})")
+                                  .imports("software.amazon.awssdk.regions.Region")
+                                  .javaParser(AwsV2Parser.parser(ctx))
+                                  .build()
+                                  .apply(getCursor(), m.getCoordinates().replace(), m.getArguments().get(0));
+                       }
+                       if (REGION_GET_REGION.matches(m)) {
+                           // v2-migration turns the Regions constant into the equivalent v2 Region
+                           return m.getArguments().get(0).withPrefix(m.getPrefix());
+                       }
+                       if (REGION_GET_NAME.matches(m) && m.getSelect() != null) {
+                           return JavaTemplate.builder("#{any(software.amazon.awssdk.regions.Region)}.id()")
+                                  .javaParser(AwsV2Parser.parser(ctx))
+                                  .build()
+                                  .apply(getCursor(), m.getCoordinates().replace(), m.getSelect());
+                       }
+                       if (REGION_ANY.matches(m) || REGION_UTILS_ANY.matches(m)) {
+                           return SearchResult.found(m, "AWS SDK v1 region method with no v2 equivalent");
+                       }
+                       if (CURRENT_REGION.matches(m)) {
+                           return SearchResult.found(m, "Regions.getCurrentRegion() returns null off EC2; v2 has no equivalent, use " +
+                                  "software.amazon.awssdk.regions.providers.InstanceProfileRegionProvider, which throws instead");
+                       }
+                       return m;
+                   }
+               });
     }
 }

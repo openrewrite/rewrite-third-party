@@ -37,17 +37,17 @@ abstract class RequestHandlerInterceptors extends JavaIsoVisitor<ExecutionContex
     static final String OVERRIDE_CONFIG = "software.amazon.awssdk.core.client.config.ClientOverrideConfiguration";
 
     private static final String[] STUBS = {
-            "package software.amazon.awssdk.core.interceptor; public interface ExecutionInterceptor {}",
-            "package software.amazon.awssdk.core.client.config; " +
-            "public final class ClientOverrideConfiguration { " +
-            "  public static Builder builder() { return null; } " +
-            "  public Builder toBuilder() { return null; } " +
-            "  public interface Builder { " +
-            "    Builder addExecutionInterceptor(software.amazon.awssdk.core.interceptor.ExecutionInterceptor i); " +
-            "    Builder applyMutation(java.util.function.Consumer<Builder> mutator); " +
-            "    ClientOverrideConfiguration build(); " +
-            "  } " +
-            "}"
+           "package software.amazon.awssdk.core.interceptor; public interface ExecutionInterceptor {}",
+           "package software.amazon.awssdk.core.client.config; " +
+                  "public final class ClientOverrideConfiguration { " +
+                  "  public static Builder builder() { return null; } " +
+                  "  public Builder toBuilder() { return null; } " +
+                  "  public interface Builder { " +
+                  "    Builder addExecutionInterceptor(software.amazon.awssdk.core.interceptor.ExecutionInterceptor i); " +
+                  "    Builder applyMutation(java.util.function.Consumer<Builder> mutator); " +
+                  "    ClientOverrideConfiguration build(); " +
+                  "  } " +
+                  "}"
     };
 
     static final class Interceptor {
@@ -101,7 +101,7 @@ abstract class RequestHandlerInterceptors extends JavaIsoVisitor<ExecutionContex
                 public J.MethodInvocation visitMethodInvocation(J.MethodInvocation mi, ExecutionContext ctx) {
                     J.MethodInvocation inner = super.visitMethodInvocation(mi, ctx);
                     return inner.getId().equals(existing.getId()) ?
-                            mergeInto(inner, inner.getSelect(), interceptor, getCursor(), ctx) : inner;
+                           mergeInto(inner, inner.getSelect(), interceptor, getCursor(), ctx) : inner;
                 }
             }.visitNonNull(m.getSelect(), ctx, cursor);
             return (J.MethodInvocation) merged.withPrefix(m.getPrefix());
@@ -112,20 +112,20 @@ abstract class RequestHandlerInterceptors extends JavaIsoVisitor<ExecutionContex
         params.add(m.getSelect());
         params.addAll(interceptor.args);
         J.MethodInvocation replaced = template("#{any()}.overrideConfiguration(ClientOverrideConfiguration.builder()" +
-                                               ".addExecutionInterceptor(" + interceptor.code + ").build())", interceptor)
-                .apply(getCursor(), m.getCoordinates().replace(), params.toArray());
+               ".addExecutionInterceptor(" + interceptor.code + ").build())", interceptor)
+               .apply(getCursor(), m.getCoordinates().replace(), params.toArray());
         return keepSelectPadding(replaced, m);
     }
 
     private J.MethodInvocation mergeInto(J.MethodInvocation overrideCall, @Nullable Expression select, Interceptor interceptor,
-                                         Cursor cursor, ExecutionContext ctx) {
+           Cursor cursor, ExecutionContext ctx) {
         Expression config = overrideCall.getArguments().get(0);
         String merged;
         List<Object> params = new ArrayList<>();
         params.add(select);
         if (config instanceof J.MethodInvocation && "build".equals(((J.MethodInvocation) config).getSimpleName()) &&
-            ((J.MethodInvocation) config).getSelect() != null &&
-            TypeUtils.isOfClassType(((J.MethodInvocation) config).getSelect().getType(), OVERRIDE_CONFIG + "$Builder")) {
+               ((J.MethodInvocation) config).getSelect() != null &&
+               TypeUtils.isOfClassType(((J.MethodInvocation) config).getSelect().getType(), OVERRIDE_CONFIG + "$Builder")) {
             merged = "#{any()}.addExecutionInterceptor(" + interceptor.code + ").build()";
             params.add(((J.MethodInvocation) config).getSelect());
         } else if (config instanceof J.Lambda) {
@@ -139,7 +139,7 @@ abstract class RequestHandlerInterceptors extends JavaIsoVisitor<ExecutionContex
         cleanUpImports();
         maybeAddImport(OVERRIDE_CONFIG);
         J.MethodInvocation replaced = template("#{any()}.overrideConfiguration(" + merged + ")", interceptor)
-                .apply(cursor, overrideCall.getCoordinates().replace(), params.toArray());
+               .apply(cursor, overrideCall.getCoordinates().replace(), params.toArray());
         return keepSelectPadding(replaced, overrideCall);
     }
 
@@ -149,9 +149,9 @@ abstract class RequestHandlerInterceptors extends JavaIsoVisitor<ExecutionContex
         List<String> stubs = new ArrayList<>(Arrays.asList(STUBS));
         stubs.addAll(Arrays.asList(interceptor.stubs));
         return JavaTemplate.builder(code)
-                .imports(imports.toArray(new String[0]))
-                .javaParser(JavaParser.fromJavaVersion().dependsOn(stubs.toArray(new String[0])))
-                .build();
+               .imports(imports.toArray(new String[0]))
+               .javaParser(JavaParser.fromJavaVersion().dependsOn(stubs.toArray(new String[0])))
+               .build();
     }
 
     private boolean isLastOverrideConfiguration(J.MethodInvocation m) {
@@ -178,7 +178,7 @@ abstract class RequestHandlerInterceptors extends JavaIsoVisitor<ExecutionContex
     private static J.@Nullable MethodInvocation lastOverrideConfiguration(@Nullable Expression select) {
         for (Expression e = select; e instanceof J.MethodInvocation; e = ((J.MethodInvocation) e).getSelect()) {
             if ("overrideConfiguration".equals(((J.MethodInvocation) e).getSimpleName()) &&
-                ((J.MethodInvocation) e).getArguments().size() == 1) {
+                   ((J.MethodInvocation) e).getArguments().size() == 1) {
                 return (J.MethodInvocation) e;
             }
         }
@@ -219,6 +219,6 @@ abstract class RequestHandlerInterceptors extends JavaIsoVisitor<ExecutionContex
     private static J.MethodInvocation keepSelectPadding(J.MethodInvocation replaced, J.MethodInvocation original) {
         JRightPadded<Expression> select = replaced.getPadding().getSelect();
         return select == null || original.getPadding().getSelect() == null ? replaced :
-                replaced.getPadding().withSelect(select.withAfter(original.getPadding().getSelect().getAfter()));
+               replaced.getPadding().withSelect(select.withAfter(original.getPadding().getSelect().getAfter()));
     }
 }

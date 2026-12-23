@@ -59,8 +59,8 @@ public class CompleteDynamoDbAttributeValues extends Recipe {
 
     @Getter
     final String description = "Runs after `software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2`. Renames the `null(..)` it derives " +
-            "from v1 `withNULL(..)` and `getNULL()` to v2's `nul(..)`, the `isNULL()` and `isBOOL()` getters to `nul()` and `bool()`, " +
-            "and method references such as `AttributeValue::getS` to their v2 accessors.";
+           "from v1 `withNULL(..)` and `getNULL()` to v2's `nul(..)`, the `isNULL()` and `isBOOL()` getters to `nul()` and `bool()`, " +
+           "and method references such as `AttributeValue::getS` to their v2 accessors.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -95,8 +95,8 @@ public class CompleteDynamoDbAttributeValues extends Recipe {
         }
         JavaType.FullyQualified type = TypeUtils.asFullyQualified(e.getType());
         if (type != null && (ATTRIBUTE_VALUE.equals(type.getFullyQualifiedName()) ||
-                             (ATTRIBUTE_VALUE + "$Builder").equals(type.getFullyQualifiedName()) ||
-                             (ATTRIBUTE_VALUE + ".Builder").equals(type.getFullyQualifiedName()))) {
+               (ATTRIBUTE_VALUE + "$Builder").equals(type.getFullyQualifiedName()) ||
+               (ATTRIBUTE_VALUE + ".Builder").equals(type.getFullyQualifiedName()))) {
             return true;
         }
         // the builder chains v2-migration writes are not always type attributed

@@ -36,23 +36,23 @@ final class LstFactory {
      * a template could not attribute the call.
      */
     static J.MethodInvocation noArgCall(Expression select, String name, JavaType.@Nullable FullyQualified declaringType,
-                                        @Nullable JavaType returnType) {
+           @Nullable JavaType returnType) {
         JavaType.Method type = declaringType == null ? null : new JavaType.Method(null, Flag.Public.getBitMask(), declaringType, name,
-                returnType, emptyList(), emptyList(), emptyList(), emptyList(), null, null);
+               returnType, emptyList(), emptyList(), emptyList(), emptyList(), null, null);
         return new J.MethodInvocation(
-                randomId(),
-                select.getPrefix(),
-                Markers.EMPTY,
-                JRightPadded.build(select.withPrefix(Space.EMPTY)),
-                null,
-                new J.Identifier(randomId(), Space.EMPTY, Markers.EMPTY, emptyList(), name, type, null),
-                JContainer.build(singletonList(JRightPadded.build(new J.Empty(randomId(), Space.EMPTY, Markers.EMPTY)))),
-                type);
+               randomId(),
+               select.getPrefix(),
+               Markers.EMPTY,
+               JRightPadded.build(select.withPrefix(Space.EMPTY)),
+               null,
+               new J.Identifier(randomId(), Space.EMPTY, Markers.EMPTY, emptyList(), name, type, null),
+               JContainer.build(singletonList(JRightPadded.build(new J.Empty(randomId(), Space.EMPTY, Markers.EMPTY)))),
+               type);
     }
 
     static JavaType.Parameterized completableFutureOf(@Nullable JavaType value) {
         return new JavaType.Parameterized(null, JavaType.ShallowClass.build("java.util.concurrent.CompletableFuture"),
-                value == null ? emptyList() : singletonList(value));
+               value == null ? emptyList() : singletonList(value));
     }
 
     // By name rather than SemanticallyEqual: callers bail out when this is true, so a same-named shadowing variable or an

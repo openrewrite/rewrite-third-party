@@ -40,8 +40,8 @@ public class UseV2StringSettersOfEnumProperties extends Recipe {
 
     @Getter
     final String description = "Renames v1 model setters that take strings for a list of enum values, such as " +
-            "`GetQueueAttributesRequest.withAttributeNames(List<String>)`, so that v2-migration turns them into v2's " +
-            "`attributeNamesWithStrings` rather than `attributeNames`, which only takes enum values.";
+           "`GetQueueAttributesRequest.withAttributeNames(List<String>)`, so that v2-migration turns them into v2's " +
+           "`attributeNamesWithStrings` rather than `attributeNames`, which only takes enum values.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -52,9 +52,9 @@ public class UseV2StringSettersOfEnumProperties extends Recipe {
                 JavaType.Method type = m.getMethodType();
                 String name = m.getSimpleName();
                 if (type == null || !(name.startsWith("with") || name.startsWith("set")) ||
-                    !type.getDeclaringType().getFullyQualifiedName().startsWith("com.amazonaws.services.") ||
-                    !type.getDeclaringType().getPackageName().endsWith(".model") ||
-                    !takesStrings(m) || !hasEnumOverload(type.getDeclaringType(), name)) {
+                       !type.getDeclaringType().getFullyQualifiedName().startsWith("com.amazonaws.services.") ||
+                       !type.getDeclaringType().getPackageName().endsWith(".model") ||
+                       !takesStrings(m) || !hasEnumOverload(type.getDeclaringType(), name)) {
                     return m;
                 }
                 JavaType.Method renamed = type.withName(name + "WithStrings");
@@ -86,7 +86,7 @@ public class UseV2StringSettersOfEnumProperties extends Recipe {
     private static boolean hasEnumOverload(JavaType.FullyQualified declaring, String name) {
         for (JavaType.Method overload : declaring.getMethods()) {
             if (overload.getName().equals(name) && overload.getParameterTypes().size() == 1 &&
-                isEnum(overload.getParameterTypes().get(0))) {
+                   isEnum(overload.getParameterTypes().get(0))) {
                 return true;
             }
         }
@@ -95,8 +95,8 @@ public class UseV2StringSettersOfEnumProperties extends Recipe {
 
     private static boolean isEnum(JavaType parameter) {
         JavaType element = parameter instanceof JavaType.Array ? ((JavaType.Array) parameter).getElemType() :
-                parameter instanceof JavaType.Parameterized && ((JavaType.Parameterized) parameter).getTypeParameters().size() == 1 ?
-                        ((JavaType.Parameterized) parameter).getTypeParameters().get(0) : null;
+               parameter instanceof JavaType.Parameterized && ((JavaType.Parameterized) parameter).getTypeParameters().size() == 1 ?
+                      ((JavaType.Parameterized) parameter).getTypeParameters().get(0) : null;
         JavaType.FullyQualified fq = TypeUtils.asFullyQualified(element);
         return fq != null && fq.getKind() == JavaType.FullyQualified.Kind.Enum;
     }

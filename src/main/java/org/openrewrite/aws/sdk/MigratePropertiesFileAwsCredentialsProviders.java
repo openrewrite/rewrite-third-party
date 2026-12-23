@@ -39,8 +39,8 @@ import static java.util.Collections.emptyList;
 public class MigratePropertiesFileAwsCredentialsProviders extends ScanningRecipe<MigratePropertiesFileAwsCredentialsProviders.Accumulator> {
 
     @Option(displayName = "Generate helpers",
-            description = AwsMigrationScope.GENERATE_HELPERS,
-            required = false)
+           description = AwsMigrationScope.GENERATE_HELPERS,
+           required = false)
     @Nullable
     Boolean generateHelpers;
 
@@ -54,8 +54,8 @@ public class MigratePropertiesFileAwsCredentialsProviders extends ScanningRecipe
 
     @Getter
     final String description = "Replaces `PropertiesFileCredentialsProvider` and `ClasspathPropertiesFileCredentialsProvider`, which have no " +
-                               "v2 counterpart, with copies generated into the project that implement v2's `AwsCredentialsProvider`. " +
-                               "They read the same `accessKey`, `secretKey` and `accountId` properties on every call, as v1 does.";
+           "v2 counterpart, with copies generated into the project that implement v2's `AwsCredentialsProvider`. " +
+           "They read the same `accessKey`, `secretKey` and `accountId` properties on every call, as v1 does.";
 
     public static class Accumulator implements AwsMigrationScope.Limitable {
         final ProjectShims file = new ProjectShims();
@@ -109,20 +109,20 @@ public class MigratePropertiesFileAwsCredentialsProviders extends ScanningRecipe
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor(Accumulator acc) {
         return JavaOnly.check(Preconditions.or(new UsesType<>(V1_FILE, false), new UsesType<>(V1_CLASSPATH, false)),
-                new JavaIsoVisitor<ExecutionContext>() {
-                    @Override
-                    public J.CompilationUnit visitCompilationUnit(J.CompilationUnit cu, ExecutionContext ctx) {
-                        String file = acc.file.fqn(cu, FILE);
-                        if (file != null) {
-                            doAfterVisit(new ChangeType(V1_FILE, file, true).getVisitor());
-                        }
-                        String classpath = acc.classpath.fqn(cu, CLASSPATH);
-                        if (classpath != null) {
-                            doAfterVisit(new ChangeType(V1_CLASSPATH, classpath, true).getVisitor());
-                        }
-                        return cu;
-                    }
-                });
+               new JavaIsoVisitor<ExecutionContext>() {
+                   @Override
+                   public J.CompilationUnit visitCompilationUnit(J.CompilationUnit cu, ExecutionContext ctx) {
+                       String file = acc.file.fqn(cu, FILE);
+                       if (file != null) {
+                           doAfterVisit(new ChangeType(V1_FILE, file, true).getVisitor());
+                       }
+                       String classpath = acc.classpath.fqn(cu, CLASSPATH);
+                       if (classpath != null) {
+                           doAfterVisit(new ChangeType(V1_CLASSPATH, classpath, true).getVisitor());
+                       }
+                       return cu;
+                   }
+               });
     }
 
     static boolean uses(J.CompilationUnit cu, String fqn, ExecutionContext ctx) {

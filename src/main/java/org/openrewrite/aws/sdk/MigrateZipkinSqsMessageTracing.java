@@ -46,8 +46,8 @@ import static java.util.Collections.singletonList;
 public class MigrateZipkinSqsMessageTracing extends ScanningRecipe<MigrateZipkinSqsMessageTracing.Accumulator> {
 
     @Option(displayName = "Generate helpers",
-            description = AwsMigrationScope.GENERATE_HELPERS,
-            required = false)
+           description = AwsMigrationScope.GENERATE_HELPERS,
+           required = false)
     @Nullable
     Boolean generateHelpers;
 
@@ -59,21 +59,21 @@ public class MigrateZipkinSqsMessageTracing extends ScanningRecipe<MigrateZipkin
     static final String SHIM = "SqsMessageTracing";
     // the v1 type as it is once renamed, for the template
     private static final String STUB = "package brave.instrumentation.aws.sqs; public class SqsMessageTracing { " +
-                                       "public software.amazon.awssdk.core.interceptor.ExecutionInterceptor executionInterceptor() { return null; } }";
+           "public software.amazon.awssdk.core.interceptor.ExecutionInterceptor executionInterceptor() { return null; } }";
 
     @Getter
     final String displayName = "Migrate zipkin-aws `SqsMessageTracing` to AWS SDK v2";
 
     @Getter
     final String description = "zipkin-aws' `SqsMessageTracing` puts the trace context on sent SQS messages through an AWS SDK " +
-                               "v1 request handler, and zipkin-aws has no AWS SDK v2 counterpart. It becomes a generated " +
-                               "`SqsMessageTracing` of the same shape whose `executionInterceptor()` does the same on a v2 client, " +
-                               "and `withRequestHandlers(tracing.requestHandler())` becomes that interceptor added to the " +
-                               "builder's `ClientOverrideConfiguration`. The zipkin-aws dependency is removed from modules " +
-                               "where nothing else, such as Kotlin sources, still uses it.";
+           "v1 request handler, and zipkin-aws has no AWS SDK v2 counterpart. It becomes a generated " +
+           "`SqsMessageTracing` of the same shape whose `executionInterceptor()` does the same on a v2 client, " +
+           "and `withRequestHandlers(tracing.requestHandler())` becomes that interceptor added to the " +
+           "builder's `ClientOverrideConfiguration`. The zipkin-aws dependency is removed from modules " +
+           "where nothing else, such as Kotlin sources, still uses it.";
 
     private static final String UNMOVED = "zipkin-aws' request handler is now an AWS SDK v2 `ExecutionInterceptor`, which this " +
-                                          "call cannot take: add it to the client's `ClientOverrideConfiguration`";
+           "call cannot take: add it to the client's `ClientOverrideConfiguration`";
 
     @Getter
     transient AwsSdkV1Remnants remnants = new AwsSdkV1Remnants(this);
@@ -119,7 +119,7 @@ public class MigrateZipkinSqsMessageTracing extends ScanningRecipe<MigrateZipkin
                     acc.shims.recordExisting((SourceFile) tree);
                 }
                 if (tree instanceof JavaSourceFile && !BuildFiles.isGradleBuild((SourceFile) tree) &&
-                    new UsesType<>(V1_TRACING, false).visit(tree, ctx) != tree) {
+                       new UsesType<>(V1_TRACING, false).visit(tree, ctx) != tree) {
                     JavaSourceFile s = (JavaSourceFile) tree;
                     if (s instanceof J.CompilationUnit && s.getSourcePath().toString().endsWith(".java")) {
                         acc.shims.require((J.CompilationUnit) s);
@@ -130,9 +130,9 @@ public class MigrateZipkinSqsMessageTracing extends ScanningRecipe<MigrateZipkin
                 }
                 // the artifact's other types have no generated counterpart, so their modules keep it
                 if (tree instanceof JavaSourceFile && !BuildFiles.isGradleBuild((SourceFile) tree) &&
-                    ((JavaSourceFile) tree).getTypesInUse().getTypesInUse().stream().anyMatch(t -> t instanceof JavaType.FullyQualified &&
-                            ((JavaType.FullyQualified) t).getFullyQualifiedName().startsWith(V1_PACKAGE) &&
-                            !TypeUtils.isOfClassType(t, V1_TRACING))) {
+                       ((JavaSourceFile) tree).getTypesInUse().getTypesInUse().stream().anyMatch(t -> t instanceof JavaType.FullyQualified &&
+                              ((JavaType.FullyQualified) t).getFullyQualifiedName().startsWith(V1_PACKAGE) &&
+                              !TypeUtils.isOfClassType(t, V1_TRACING))) {
                     acc.unmigrated.add(((JavaSourceFile) tree).getSourcePath());
                 }
                 return tree;
@@ -160,11 +160,11 @@ public class MigrateZipkinSqsMessageTracing extends ScanningRecipe<MigrateZipkin
                 SourceFile s = (SourceFile) tree;
                 if (BuildFiles.isMavenPom(s)) {
                     return acc.keepsDependency(BuildFiles.moduleDir(s)) ? s :
-                            new org.openrewrite.maven.RemoveDependency(GROUP_ID, ARTIFACT_ID, null).getVisitor().visitNonNull(s, ctx);
+                           new org.openrewrite.maven.RemoveDependency(GROUP_ID, ARTIFACT_ID, null).getVisitor().visitNonNull(s, ctx);
                 }
                 if (BuildFiles.isGradleBuild(s)) {
                     return acc.keepsDependency(BuildFiles.moduleDir(s)) ? s :
-                            new org.openrewrite.gradle.RemoveDependency(GROUP_ID, ARTIFACT_ID, null).getVisitor().visitNonNull(s, ctx);
+                           new org.openrewrite.gradle.RemoveDependency(GROUP_ID, ARTIFACT_ID, null).getVisitor().visitNonNull(s, ctx);
                 }
                 return java.visit(tree, ctx);
             }
@@ -187,7 +187,7 @@ public class MigrateZipkinSqsMessageTracing extends ScanningRecipe<MigrateZipkin
                                 return m;
                             }
                             remnants.insertRow(ctx, new AwsSdkV1Remnants.Row(cu.getSourcePath().toString(), "code",
-                                    m.printTrimmed(getCursor().getParentOrThrow()), AwsSdkV1Remnants.UNMIGRATABLE, UNMOVED));
+                                   m.printTrimmed(getCursor().getParentOrThrow()), AwsSdkV1Remnants.UNMIGRATABLE, UNMOVED));
                             return SearchResult.found(m, UNMOVED);
                         }
                     }.visitNonNull(c, ctx, getCursor().getParentOrThrow());
@@ -200,13 +200,13 @@ public class MigrateZipkinSqsMessageTracing extends ScanningRecipe<MigrateZipkin
             @Override
             RequestHandlerInterceptors.@Nullable Interceptor interceptor(Expression handler) {
                 if (!(handler instanceof J.MethodInvocation) || !"requestHandler".equals(((J.MethodInvocation) handler).getSimpleName()) ||
-                    ((J.MethodInvocation) handler).getSelect() == null ||
-                    !TypeUtils.isOfClassType(((J.MethodInvocation) handler).getSelect().getType(), V1_TRACING) ||
-                    acc.fqn(getCursor().firstEnclosingOrThrow(J.CompilationUnit.class), SHIM) == null) {
+                       ((J.MethodInvocation) handler).getSelect() == null ||
+                       !TypeUtils.isOfClassType(((J.MethodInvocation) handler).getSelect().getType(), V1_TRACING) ||
+                       acc.fqn(getCursor().firstEnclosingOrThrow(J.CompilationUnit.class), SHIM) == null) {
                     return null;
                 }
                 return new Interceptor("#{any(" + V1_TRACING + ")}.executionInterceptor()",
-                        singletonList(((J.MethodInvocation) handler).getSelect()), new String[0], STUB);
+                       singletonList(((J.MethodInvocation) handler).getSelect()), new String[0], STUB);
             }
 
             @Override
@@ -218,7 +218,7 @@ public class MigrateZipkinSqsMessageTracing extends ScanningRecipe<MigrateZipkin
     static String source(String pkg) {
         try (InputStream in = MigrateZipkinSqsMessageTracing.class.getResourceAsStream("/META-INF/rewrite/aws-sdk/" + SHIM + ".java.template")) {
             return StringUtils.readFully(Objects.requireNonNull(in), StandardCharsets.UTF_8)
-                    .replace("__PACKAGE__", ProjectShims.packageLine(pkg));
+                   .replace("__PACKAGE__", ProjectShims.packageLine(pkg));
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }

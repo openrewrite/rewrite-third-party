@@ -111,7 +111,7 @@ final class BuildFiles {
         }
         for (Xml.Tag d : deps.getChildren("dependency")) {
             if (groupId.equals(d.getChildValue("groupId").orElse(null)) &&
-                artifactId.equals(d.getChildValue("artifactId").orElse(null))) {
+                   artifactId.equals(d.getChildValue("artifactId").orElse(null))) {
                 return true;
             }
         }
@@ -123,28 +123,28 @@ final class BuildFiles {
      * The caller is responsible for updating the Maven model afterwards.
      */
     static Xml.Document addMavenDependency(Xml.Document pom, String groupId, String artifactId, @Nullable String version,
-                                           @Nullable String scope, ExecutionContext ctx) {
+           @Nullable String scope, ExecutionContext ctx) {
         if (declaresMavenDependency(pom, groupId, artifactId)) {
             return pom;
         }
         Xml.Tag root = pom.getRoot();
         if (!root.getChild("dependencies").isPresent()) {
             pom = (Xml.Document) new AddToTagVisitor<ExecutionContext>(root, Xml.Tag.build("<dependencies/>"),
-                    new MavenTagInsertionComparator(root.getContent() == null ? emptyList() : root.getContent()))
-                    .visitNonNull(pom, ctx);
+                   new MavenTagInsertionComparator(root.getContent() == null ? emptyList() : root.getContent()))
+                   .visitNonNull(pom, ctx);
             root = pom.getRoot();
         }
         Xml.Tag dependencies = root.getChild("dependencies").get();
         Xml.Tag dependency = Xml.Tag.build(
-                "\n<dependency>\n" +
-                "<groupId>" + groupId + "</groupId>\n" +
-                "<artifactId>" + artifactId + "</artifactId>\n" +
-                (version == null ? "" : "<version>" + version + "</version>\n") +
-                (scope == null || "compile".equals(scope) ? "" : "<scope>" + scope + "</scope>\n") +
-                "</dependency>");
+               "\n<dependency>\n" +
+                      "<groupId>" + groupId + "</groupId>\n" +
+                      "<artifactId>" + artifactId + "</artifactId>\n" +
+                      (version == null ? "" : "<version>" + version + "</version>\n") +
+                      (scope == null || "compile".equals(scope) ? "" : "<scope>" + scope + "</scope>\n") +
+                      "</dependency>");
         return (Xml.Document) new AddToTagVisitor<ExecutionContext>(dependencies, dependency,
-                new InsertDependencyComparator(dependencies.getContent() == null ? emptyList() : dependencies.getContent(), dependency))
-                .visitNonNull(pom, ctx);
+               new InsertDependencyComparator(dependencies.getContent() == null ? emptyList() : dependencies.getContent(), dependency))
+               .visitNonNull(pom, ctx);
     }
 
     /**

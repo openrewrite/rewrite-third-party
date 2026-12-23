@@ -52,18 +52,18 @@ public final class KotlinAwsCredentialMappings {
     }
 
     public static final List<ConstructorMapping> CONSTRUCTORS = unmodifiableList(Arrays.asList(
-            new ConstructorMapping(V1 + "BasicAWSCredentials", 2, V2 + "AwsBasicCredentials", "create"),
-            new ConstructorMapping(V1 + "BasicSessionCredentials", 3, V2 + "AwsSessionCredentials", "create"),
-            new ConstructorMapping(V1 + "AWSStaticCredentialsProvider", 1, V2 + "StaticCredentialsProvider", "create"),
-            new ConstructorMapping("com.amazonaws.internal.StaticCredentialsProvider", 1, V2 + "StaticCredentialsProvider", "create"),
-            new ConstructorMapping(V1 + "DefaultAWSCredentialsProviderChain", 0, V2 + "DefaultCredentialsProvider", "create"),
-            new ConstructorMapping(V1 + "EnvironmentVariableCredentialsProvider", 0, V2 + "EnvironmentVariableCredentialsProvider", "create"),
-            new ConstructorMapping(V1 + "SystemPropertiesCredentialsProvider", 0, V2 + "SystemPropertyCredentialsProvider", "create"),
-            new ConstructorMapping(V1 + "profile.ProfileCredentialsProvider", 0, V2 + "ProfileCredentialsProvider", "create"),
-            new ConstructorMapping(V1 + "profile.ProfileCredentialsProvider", 1, V2 + "ProfileCredentialsProvider", "create"),
-            new ConstructorMapping(V1 + "ContainerCredentialsProvider", 0, V2 + "ContainerCredentialsProvider", "create"),
-            new ConstructorMapping(V1 + "InstanceProfileCredentialsProvider", 0, V2 + "InstanceProfileCredentialsProvider", "create"),
-            new ConstructorMapping(V1 + "WebIdentityTokenCredentialsProvider", 0, V2 + "WebIdentityTokenFileCredentialsProvider", "create")));
+           new ConstructorMapping(V1 + "BasicAWSCredentials", 2, V2 + "AwsBasicCredentials", "create"),
+           new ConstructorMapping(V1 + "BasicSessionCredentials", 3, V2 + "AwsSessionCredentials", "create"),
+           new ConstructorMapping(V1 + "AWSStaticCredentialsProvider", 1, V2 + "StaticCredentialsProvider", "create"),
+           new ConstructorMapping("com.amazonaws.internal.StaticCredentialsProvider", 1, V2 + "StaticCredentialsProvider", "create"),
+           new ConstructorMapping(V1 + "DefaultAWSCredentialsProviderChain", 0, V2 + "DefaultCredentialsProvider", "create"),
+           new ConstructorMapping(V1 + "EnvironmentVariableCredentialsProvider", 0, V2 + "EnvironmentVariableCredentialsProvider", "create"),
+           new ConstructorMapping(V1 + "SystemPropertiesCredentialsProvider", 0, V2 + "SystemPropertyCredentialsProvider", "create"),
+           new ConstructorMapping(V1 + "profile.ProfileCredentialsProvider", 0, V2 + "ProfileCredentialsProvider", "create"),
+           new ConstructorMapping(V1 + "profile.ProfileCredentialsProvider", 1, V2 + "ProfileCredentialsProvider", "create"),
+           new ConstructorMapping(V1 + "ContainerCredentialsProvider", 0, V2 + "ContainerCredentialsProvider", "create"),
+           new ConstructorMapping(V1 + "InstanceProfileCredentialsProvider", 0, V2 + "InstanceProfileCredentialsProvider", "create"),
+           new ConstructorMapping(V1 + "WebIdentityTokenCredentialsProvider", 0, V2 + "WebIdentityTokenFileCredentialsProvider", "create")));
 
     public static final Map<String, String> TYPES;
 
@@ -105,14 +105,14 @@ public final class KotlinAwsCredentialMappings {
             J.NewClass newClass = (J.NewClass) expression;
             args = AwsClientChain.arguments(newClass.getArguments());
             if (TypeUtils.isOfClassType(newClass.getType(), V1 + "AWSStaticCredentialsProvider") && args.size() == 1 &&
-                args.get(0) instanceof J.NewClass && TypeUtils.isOfClassType(args.get(0).getType(), V1 + "AnonymousAWSCredentials")) {
+                   args.get(0) instanceof J.NewClass && TypeUtils.isOfClassType(args.get(0).getType(), V1 + "AnonymousAWSCredentials")) {
                 imports.add(V2 + "AnonymousCredentialsProvider");
                 code = "AnonymousCredentialsProvider.create()";
                 args = emptyList();
             } else if (TypeUtils.isOfClassType(newClass.getType(), V1 + "EC2ContainerCredentialsProviderWrapper") && args.isEmpty()) {
                 // As in MigrateAnonymousAndContainerAwsCredentials: the same sources the wrapper chose between
                 imports.addAll(Arrays.asList(V2 + "AwsCredentialsProviderChain", V2 + "ContainerCredentialsProvider",
-                        V2 + "InstanceProfileCredentialsProvider"));
+                       V2 + "InstanceProfileCredentialsProvider"));
                 code = "AwsCredentialsProviderChain.of(ContainerCredentialsProvider.create(), InstanceProfileCredentialsProvider.create())";
             } else {
                 for (ConstructorMapping mapping : CONSTRUCTORS) {
@@ -128,7 +128,7 @@ public final class KotlinAwsCredentialMappings {
             J.MethodInvocation m = (J.MethodInvocation) expression;
             JavaType.Method mt = m.getMethodType();
             if (mt != null && "getInstance".equals(m.getSimpleName()) &&
-                TypeUtils.isOfClassType(mt.getDeclaringType(), V1 + "DefaultAWSCredentialsProviderChain")) {
+                   TypeUtils.isOfClassType(mt.getDeclaringType(), V1 + "DefaultAWSCredentialsProviderChain")) {
                 imports.add(V2 + "DefaultCredentialsProvider");
                 code = "DefaultCredentialsProvider.create()";
                 args = emptyList();
@@ -150,10 +150,10 @@ public final class KotlinAwsCredentialMappings {
             return null;
         }
         J result = KotlinTemplate.builder(code)
-                .imports(imports.toArray(new String[0]))
-                .parser(KotlinParser.builder().classpathFromResources(ctx, "auth", "identity-spi", "sdk-core", "utils", "aws-core", "regions", "sts"))
-                .build()
-                .apply(visitor.getCursor(), expression.getCoordinates().replace(), args.toArray());
+               .imports(imports.toArray(new String[0]))
+               .parser(KotlinParser.builder().classpathFromResources(ctx, "auth", "identity-spi", "sdk-core", "utils", "aws-core", "regions", "sts"))
+               .build()
+               .apply(visitor.getCursor(), expression.getCoordinates().replace(), args.toArray());
         for (String fqn : imports) {
             visitor.maybeAddImport(fqn);
         }

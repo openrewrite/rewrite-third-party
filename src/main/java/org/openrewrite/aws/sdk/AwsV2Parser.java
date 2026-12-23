@@ -32,7 +32,7 @@ final class AwsV2Parser {
      */
     static JavaParser.Builder<?, ?> parser(ExecutionContext ctx, String... additionalArtifacts) {
         List<String> artifacts = new ArrayList<>(Arrays.asList(
-                "auth-2", "identity-spi-2", "regions-2", "sdk-core-2", "utils-2", "iam-policy-builder-2"));
+               "auth-2", "identity-spi-2", "regions-2", "sdk-core-2", "utils-2", "iam-policy-builder-2"));
         artifacts.addAll(Arrays.asList(additionalArtifacts));
         return JavaParser.fromJavaVersion().classpathFromResources(ctx, artifacts.toArray(new String[0]));
     }

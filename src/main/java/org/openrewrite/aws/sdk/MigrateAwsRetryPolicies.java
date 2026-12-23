@@ -59,7 +59,7 @@ public class MigrateAwsRetryPolicies extends Recipe {
 
     // v1's DynamoDB defaults: 10 retries, 25 ms base delay; throttling backoff is the same as the legacy default
     private static final String DYNAMODB_POLICY = "RetryPolicy.builder(RetryMode.LEGACY).numRetries(%s).backoffStrategy(" +
-            "FullJitterBackoffStrategy.builder().baseDelay(Duration.ofMillis(25)).maxBackoffTime(Duration.ofSeconds(20)).build()).build()";
+           "FullJitterBackoffStrategy.builder().baseDelay(Duration.ofMillis(25)).maxBackoffTime(Duration.ofSeconds(20)).build()).build()";
 
     private static final Map<String, String> PARAMETER_ACCESSORS = new HashMap<>();
 
@@ -74,10 +74,10 @@ public class MigrateAwsRetryPolicies extends Recipe {
 
     @Getter
     final String description = "Runs before `software.amazon.awssdk.v2migration.AwsSdkJavaV1ToV2`, which does not map " +
-            "`com.amazonaws.retry`. Converts `RetryPolicy`, its `RetryCondition` and `BackoffStrategy` (including user " +
-            "implementations, which now take a `RetryPolicyContext`) and `PredefinedRetryPolicies` to their v2 " +
-            "`software.amazon.awssdk.core.retry` equivalents. v1's default policies become v2's `LEGACY` retry mode, which has the " +
-            "same retry count and backoff.";
+           "`com.amazonaws.retry`. Converts `RetryPolicy`, its `RetryCondition` and `BackoffStrategy` (including user " +
+           "implementations, which now take a `RetryPolicyContext`) and `PredefinedRetryPolicies` to their v2 " +
+           "`software.amazon.awssdk.core.retry` equivalents. v1's default policies become v2's `LEGACY` retry mode, which has the " +
+           "same retry count and backoff.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -106,8 +106,8 @@ public class MigrateAwsRetryPolicies extends Recipe {
                     List<TypeTree> impls = new ArrayList<>(cd.getImplements() == null ? emptyList() : cd.getImplements());
                     impls.add(0, (TypeTree) ext.withPrefix(Space.SINGLE_SPACE));
                     cd = padding.withImplements(JContainer.build(Space.SINGLE_SPACE,
-                            JRightPadded.withElements(cd.getPadding().getImplements() == null ? emptyList() :
-                                    cd.getPadding().getImplements().getPadding().getElements(), impls), Markers.EMPTY));
+                           JRightPadded.withElements(cd.getPadding().getImplements() == null ? emptyList() :
+                                  cd.getPadding().getImplements().getPadding().getElements(), impls), Markers.EMPTY));
                     cd = cd.withExtends(null);
                 }
                 return cd;
@@ -124,24 +124,24 @@ public class MigrateAwsRetryPolicies extends Recipe {
                 List<String> paramNames = md.getMethodType().getParameterNames();
 
                 J.Block body = (J.Block) new ParameterReferences(accessors, paramNames).visitNonNull(md.getBody(), ctx,
-                        new Cursor(getCursor().getParentOrThrow(), md));
+                       new Cursor(getCursor().getParentOrThrow(), md));
                 if (backoff) {
                     body = (J.Block) new MillisReturns().visitNonNull(body, ctx, new Cursor(getCursor().getParentOrThrow(), md));
                 }
                 md = md.withBody(body);
                 md = JavaTemplate.builder(V2_CONTEXT.substring(V2_CONTEXT.lastIndexOf('.') + 1) + " context")
-                        .imports(V2_CONTEXT)
-                        .javaParser(AwsV2Parser.parser(ctx))
-                        .build()
-                        .apply(new Cursor(getCursor().getParentOrThrow(), md), md.getCoordinates().replaceParameters());
+                       .imports(V2_CONTEXT)
+                       .javaParser(AwsV2Parser.parser(ctx))
+                       .build()
+                       .apply(new Cursor(getCursor().getParentOrThrow(), md), md.getCoordinates().replaceParameters());
                 JavaType.Method mt = md.getMethodType();
                 if (backoff) {
                     JavaType duration = JavaType.ShallowClass.build("java.time.Duration");
                     TypeTree returnType = md.getReturnTypeExpression();
                     md = md.withReturnTypeExpression(new J.Identifier(randomId(),
-                                    returnType == null ? Space.SINGLE_SPACE : returnType.getPrefix(), Markers.EMPTY, emptyList(),
-                                    "Duration", duration, null))
-                            .withName(md.getName().withSimpleName("computeDelayBeforeNextRetry"));
+                           returnType == null ? Space.SINGLE_SPACE : returnType.getPrefix(), Markers.EMPTY, emptyList(),
+                           "Duration", duration, null))
+                           .withName(md.getName().withSimpleName("computeDelayBeforeNextRetry"));
                     if (mt != null) {
                         mt = mt.withName("computeDelayBeforeNextRetry").withReturnType(duration);
                     }
@@ -173,7 +173,7 @@ public class MigrateAwsRetryPolicies extends Recipe {
                     if (replacement != null) {
                         maybeRemoveImport(V1_PREDEFINED);
                         return template(replacement, m, ctx, m.getArguments().stream()
-                                .filter(a -> !(a instanceof J.Empty)).toArray());
+                               .filter(a -> !(a instanceof J.Empty)).toArray());
                     }
                     return m;
                 }
@@ -182,9 +182,9 @@ public class MigrateAwsRetryPolicies extends Recipe {
                 }
                 boolean isSuper = m.getSelect() instanceof J.Identifier && "super".equals(((J.Identifier) m.getSelect()).getSimpleName());
                 boolean shouldRetry = "shouldRetry".equals(m.getSimpleName()) && m.getArguments().size() == 3 &&
-                                      TypeUtils.isAssignableTo(V1_RETRY_CONDITION, declaring);
+                       TypeUtils.isAssignableTo(V1_RETRY_CONDITION, declaring);
                 boolean delay = "delayBeforeNextRetry".equals(m.getSimpleName()) && m.getArguments().size() == 3 && !isSuper &&
-                                TypeUtils.isAssignableTo(V1_BACKOFF, declaring);
+                       TypeUtils.isAssignableTo(V1_BACKOFF, declaring);
                 if (shouldRetry || delay) {
                     List<Object> args = new ArrayList<>();
                     String receiver = "#{any(" + (shouldRetry ? V2_RETRY_CONDITION : V2_BACKOFF) + ")}";
@@ -199,16 +199,16 @@ public class MigrateAwsRetryPolicies extends Recipe {
                         args.add(contextIdentifier());
                     } else {
                         context = "RetryPolicyContext.builder().originalRequest(#{any(software.amazon.awssdk.core.SdkRequest)})" +
-                                  ".exception(#{any(software.amazon.awssdk.core.exception.SdkException)})" +
-                                  ".retriesAttempted(#{any(int)}).build()";
+                               ".exception(#{any(software.amazon.awssdk.core.exception.SdkException)})" +
+                               ".retriesAttempted(#{any(int)}).build()";
                         args.addAll(m.getArguments());
                     }
                     return template(receiver + (shouldRetry ? ".shouldRetry(" + context + ")" :
-                            ".computeDelayBeforeNextRetry(" + context + ").toMillis()"), m, ctx, args.toArray());
+                           ".computeDelayBeforeNextRetry(" + context + ").toMillis()"), m, ctx, args.toArray());
                 }
                 String renamed = GET_RETRY_CONDITION.matches(m) ? "retryCondition" :
-                        GET_BACKOFF_STRATEGY.matches(m) ? "backoffStrategy" :
-                        GET_MAX_ERROR_RETRY.matches(m) ? "numRetries" : null;
+                       GET_BACKOFF_STRATEGY.matches(m) ? "backoffStrategy" :
+                              GET_MAX_ERROR_RETRY.matches(m) ? "numRetries" : null;
                 if (renamed != null) {
                     JavaType.Method r = mt.withName(renamed);
                     return m.withName(m.getName().withSimpleName(renamed).withType(r));
@@ -226,9 +226,9 @@ public class MigrateAwsRetryPolicies extends Recipe {
                 if (n.getBody() == null && TypeUtils.isOfClassType(n.getType(), V1_RETRY_POLICY) && n.getArguments().size() >= 3) {
                     // v2 has no separate client-level retry count for the policy to defer to, so the fourth argument has no equivalent
                     return template("RetryPolicy.builder(RetryMode.LEGACY).retryCondition(#{any(" + V2_RETRY_CONDITION + ")})" +
-                                    ".backoffStrategy(#{any(" + V2_BACKOFF + ")})" +
-                                    ".numRetries(#{any(int)}).build()", n, ctx,
-                            n.getArguments().get(0), n.getArguments().get(1), n.getArguments().get(2));
+                           ".backoffStrategy(#{any(" + V2_BACKOFF + ")})" +
+                           ".numRetries(#{any(int)}).build()", n, ctx,
+                           n.getArguments().get(0), n.getArguments().get(1), n.getArguments().get(2));
                 }
                 return n;
             }
@@ -248,17 +248,17 @@ public class MigrateAwsRetryPolicies extends Recipe {
 
             private J template(String code, Expression replaced, ExecutionContext ctx, Object... args) {
                 for (String i : Arrays.asList(V2_RETRY_POLICY, V2_RETRY_MODE, V2_CONTEXT, V2_RETRY_CONDITION, V2_BACKOFF, V2_FULL_JITTER,
-                        "java.time.Duration")) {
+                       "java.time.Duration")) {
                     if (code.contains(i.substring(i.lastIndexOf('.') + 1) + ".")) {
                         maybeAddImport(i);
                     }
                 }
                 return JavaTemplate.builder(code)
-                        .imports(V2_RETRY_POLICY, V2_RETRY_MODE, V2_CONTEXT, V2_RETRY_CONDITION, V2_BACKOFF, V2_FULL_JITTER,
-                                "java.time.Duration")
-                        .javaParser(AwsV2Parser.parser(ctx))
-                        .build()
-                        .apply(getCursor(), replaced.getCoordinates().replace(), args);
+                       .imports(V2_RETRY_POLICY, V2_RETRY_MODE, V2_CONTEXT, V2_RETRY_CONDITION, V2_BACKOFF, V2_FULL_JITTER,
+                              "java.time.Duration")
+                       .javaParser(AwsV2Parser.parser(ctx))
+                       .build()
+                       .apply(getCursor(), replaced.getCoordinates().replace(), args);
             }
         });
     }
@@ -336,7 +336,7 @@ public class MigrateAwsRetryPolicies extends Recipe {
      */
     private static boolean isPassThrough(J.MethodInvocation m, Cursor cursor) {
         Cursor mdCursor = cursor.dropParentUntil(t -> t instanceof J.MethodDeclaration || t instanceof J.ClassDeclaration ||
-                                                      t instanceof J.Lambda || t == Cursor.ROOT_VALUE);
+               t instanceof J.Lambda || t == Cursor.ROOT_VALUE);
         if (!(mdCursor.getValue() instanceof J.MethodDeclaration)) {
             return false;
         }
@@ -357,7 +357,7 @@ public class MigrateAwsRetryPolicies extends Recipe {
     private static J.Identifier contextIdentifier() {
         JavaType.FullyQualified contextType = JavaType.ShallowClass.build(V2_CONTEXT);
         return new J.Identifier(randomId(), Space.EMPTY, Markers.EMPTY, emptyList(), "context", contextType,
-                new JavaType.Variable(null, 0, "context", null, contextType, emptyList()));
+               new JavaType.Variable(null, 0, "context", null, contextType, emptyList()));
     }
 
     /**
@@ -377,15 +377,15 @@ public class MigrateAwsRetryPolicies extends Recipe {
             String accessor = accessors.get(identifier.getSimpleName());
             Object parent = getCursor().getParentTreeCursor().getValue();
             if (accessor == null || identifier.getFieldType() == null || identifier.getFieldType().getOwner() instanceof JavaType.FullyQualified ||
-                parent instanceof J.FieldAccess && ((J.FieldAccess) parent).getName() == identifier ||
-                parent instanceof J.MethodInvocation && ((J.MethodInvocation) parent).getName() == identifier) {
+                   parent instanceof J.FieldAccess && ((J.FieldAccess) parent).getName() == identifier ||
+                   parent instanceof J.MethodInvocation && ((J.MethodInvocation) parent).getName() == identifier) {
                 return identifier;
             }
             J.Identifier context = contextIdentifier();
             JavaType.FullyQualified contextType = (JavaType.FullyQualified) context.getType();
             JavaType returnType = "retriesAttempted".equals(accessor) ? JavaType.Primitive.Int :
-                    JavaType.ShallowClass.build("originalRequest".equals(accessor) ?
-                            "software.amazon.awssdk.core.SdkRequest" : "software.amazon.awssdk.core.exception.SdkException");
+                   JavaType.ShallowClass.build("originalRequest".equals(accessor) ?
+                          "software.amazon.awssdk.core.SdkRequest" : "software.amazon.awssdk.core.exception.SdkException");
             return LstFactory.noArgCall(context, accessor, contextType, returnType).withPrefix(identifier.getPrefix());
         }
     }
@@ -410,10 +410,10 @@ public class MigrateAwsRetryPolicies extends Recipe {
                 return _return;
             }
             Expression millis = JavaTemplate.builder("Duration.ofMillis(#{any(long)})")
-                    .imports("java.time.Duration")
-                    .build()
-                    .apply(new Cursor(getCursor(), _return.getExpression()), _return.getExpression().getCoordinates().replace(),
-                            _return.getExpression());
+                   .imports("java.time.Duration")
+                   .build()
+                   .apply(new Cursor(getCursor(), _return.getExpression()), _return.getExpression().getCoordinates().replace(),
+                          _return.getExpression());
             return _return.withExpression(millis);
         }
     }

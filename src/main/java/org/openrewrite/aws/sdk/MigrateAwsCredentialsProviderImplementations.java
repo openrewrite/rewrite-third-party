@@ -41,9 +41,9 @@ public class MigrateAwsCredentialsProviderImplementations extends Recipe {
 
     @Getter
     final String description = "Renames `getCredentials()` to `resolveCredentials()` on every v1 credentials provider, including user classes " +
-                               "that implement `AWSCredentialsProvider`, which v2-migration retypes to `AwsCredentialsProvider` but does not rename. " +
-                               "v2 providers refresh on their own and have no `refresh()`: a `refresh()` implementation loses its `@Override`, " +
-                               "and `refresh()` statements on SDK provider types are removed.";
+           "that implement `AWSCredentialsProvider`, which v2-migration retypes to `AwsCredentialsProvider` but does not rename. " +
+           "v2 providers refresh on their own and have no `refresh()`: a `refresh()` implementation loses its `@Override`, " +
+           "and `refresh()` statements on SDK provider types are removed.";
 
     @Override
     public List<Recipe> getRecipeList() {

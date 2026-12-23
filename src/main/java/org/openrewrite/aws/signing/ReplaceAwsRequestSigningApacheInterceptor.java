@@ -55,27 +55,27 @@ import static org.openrewrite.aws.signing.AwsRequestSigning.*;
 public class ReplaceAwsRequestSigningApacheInterceptor extends ScanningRecipe<ReplaceAwsRequestSigningApacheInterceptor.Accumulator> {
 
     @Option(displayName = "Generate helpers",
-            description = AwsMigrationScope.GENERATE_HELPERS,
-            required = false)
+           description = AwsMigrationScope.GENERATE_HELPERS,
+           required = false)
     @Nullable
     Boolean generateHelpers;
 
     private static final String TEMPLATE = "META-INF/rewrite/aws-request-signing/AwsSigV4RequestInterceptor.java.template";
     private static final JavaType.FullyQualified V2_CREDENTIALS_PROVIDER =
-            JavaType.ShallowClass.build("software.amazon.awssdk.auth.credentials.AwsCredentialsProvider");
+           JavaType.ShallowClass.build("software.amazon.awssdk.auth.credentials.AwsCredentialsProvider");
     private static final List<String> SIGNER_TYPES = Arrays.asList("com.amazonaws.auth.AWS4Signer",
-            "software.amazon.awssdk.auth.signer.Aws4Signer", "software.amazon.awssdk.auth.signer.params.Aws4PresignerParams",
-            "software.amazon.awssdk.regions.Region", "com.amazonaws.services.elasticsearch.AWSElasticsearch",
-            "com.amazonaws.services.opensearch.AmazonOpenSearch", "com.amazonaws.services.cloudwatch.AmazonCloudWatch",
-            "com.amazonaws.services.prometheus.AmazonPrometheus", "com.amazonaws.services.apigateway.AmazonApiGateway",
-            "com.amazonaws.auth.AWSStaticCredentialsProvider", "com.amazonaws.auth.BasicAWSCredentials",
-            "com.amazonaws.auth.BasicSessionCredentials", "com.amazonaws.auth.DefaultAWSCredentialsProviderChain",
-            "com.amazonaws.auth.EnvironmentVariableCredentialsProvider", "com.amazonaws.auth.SystemPropertiesCredentialsProvider",
-            "com.amazonaws.auth.profile.ProfileCredentialsProvider");
+           "software.amazon.awssdk.auth.signer.Aws4Signer", "software.amazon.awssdk.auth.signer.params.Aws4PresignerParams",
+           "software.amazon.awssdk.regions.Region", "com.amazonaws.services.elasticsearch.AWSElasticsearch",
+           "com.amazonaws.services.opensearch.AmazonOpenSearch", "com.amazonaws.services.cloudwatch.AmazonCloudWatch",
+           "com.amazonaws.services.prometheus.AmazonPrometheus", "com.amazonaws.services.apigateway.AmazonApiGateway",
+           "com.amazonaws.auth.AWSStaticCredentialsProvider", "com.amazonaws.auth.BasicAWSCredentials",
+           "com.amazonaws.auth.BasicSessionCredentials", "com.amazonaws.auth.DefaultAWSCredentialsProviderChain",
+           "com.amazonaws.auth.EnvironmentVariableCredentialsProvider", "com.amazonaws.auth.SystemPropertiesCredentialsProvider",
+           "com.amazonaws.auth.profile.ProfileCredentialsProvider");
 
     private static final List<String> INREACH_CLOCK_TYPES = Arrays.asList(INREACH_SIGNER, "com.google.common.base.Supplier",
-            "com.google.common.base.Suppliers", "java.util.function.Supplier", "java.time.LocalDateTime", "java.time.ZoneOffset",
-            "java.time.ZoneId", "java.time.Clock");
+           "com.google.common.base.Suppliers", "java.util.function.Supplier", "java.time.LocalDateTime", "java.time.ZoneOffset",
+           "java.time.ZoneId", "java.time.Clock");
 
     transient AwsRequestSigningBehaviourChanges behaviourChanges = new AwsRequestSigningBehaviourChanges(this);
     transient AwsRequestSigningRemnants remnants = new AwsRequestSigningRemnants(this);
@@ -85,11 +85,11 @@ public class ReplaceAwsRequestSigningApacheInterceptor extends ScanningRecipe<Re
 
     @Getter
     final String description = "Replaces each `new AWSRequestSigningApacheInterceptor(service, signer, credentials)` with " +
-            "`new AwsSigV4RequestInterceptor(service, region, credentials)`, a class generated into the project that signs " +
-            "Apache HttpClient 4 requests with AWS SDK v2's `AwsV4HttpSigner`. The service and region come from the local " +
-            "`AWS4Signer`, which is removed. Java credentials are passed through for AWS's v2 migration to retype; Kotlin " +
-            "credentials are mapped here. Vendored copies of the interceptor are deleted. Sites that cannot be migrated are " +
-            "marked and listed in a data table. Use it through the AWS SDK v1 to v2 migration, which finishes the credentials.";
+           "`new AwsSigV4RequestInterceptor(service, region, credentials)`, a class generated into the project that signs " +
+           "Apache HttpClient 4 requests with AWS SDK v2's `AwsV4HttpSigner`. The service and region come from the local " +
+           "`AWS4Signer`, which is removed. Java credentials are passed through for AWS's v2 migration to retype; Kotlin " +
+           "credentials are mapped here. Vendored copies of the interceptor are deleted. Sites that cannot be migrated are " +
+           "marked and listed in a data table. Use it through the AWS SDK v1 to v2 migration, which finishes the credentials.";
 
     public static class Accumulator implements AwsMigrationScope.Limitable {
         final Map<String, Project> projects = new HashMap<>();
@@ -164,7 +164,7 @@ public class ReplaceAwsRequestSigningApacheInterceptor extends ScanningRecipe<Re
             SiteFile reference = null;
             for (SiteFile f : siteFiles) {
                 if (reference == null || reference.test && !f.test ||
-                    reference.test == f.test && f.path.compareTo(reference.path) < 0) {
+                       reference.test == f.test && f.path.compareTo(reference.path) < 0) {
                     reference = f;
                 }
             }
@@ -276,28 +276,28 @@ public class ReplaceAwsRequestSigningApacheInterceptor extends ScanningRecipe<Re
             String shim = project.shim();
             SiteFile reference = project.reference();
             if (shim == null || project.existingShim != null || reference == null ||
-                acc.scope != null && project.siteFiles.stream().noneMatch(f -> acc.scope.includes(Paths.get(f.path)))) {
+                   acc.scope != null && project.siteFiles.stream().noneMatch(f -> acc.scope.includes(Paths.get(f.path)))) {
                 continue;
             }
             String pkg = shim.substring(0, shim.lastIndexOf('.'));
             String simple = shim.substring(shim.lastIndexOf('.') + 1);
             Path path = reference.javaRoot.resolve(pkg.replace('.', '/')).resolve(simple + ".java");
             JavaParser.fromJavaVersion()
-                    .classpathFromResources(ctx, SHIM_CLASSPATH)
-                    .build()
-                    .parse(ctx, render(pkg, simple))
-                    .findFirst()
-                    .ifPresent(sf -> {
-                        Markers markers = sf.getMarkers();
-                        for (Marker marker : reference.markers) {
-                            markers = markers.setByType(marker);
-                        }
-                        if (reference.sourceSetId != null && reference.sourceSetName != null) {
-                            markers = markers.setByType(new JavaSourceSet(reference.sourceSetId, reference.sourceSetName,
-                                    emptyList(), emptyMap()));
-                        }
-                        generated.add(sf.withSourcePath(path).withMarkers(markers));
-                    });
+                   .classpathFromResources(ctx, SHIM_CLASSPATH)
+                   .build()
+                   .parse(ctx, render(pkg, simple))
+                   .findFirst()
+                   .ifPresent(sf -> {
+                       Markers markers = sf.getMarkers();
+                       for (Marker marker : reference.markers) {
+                           markers = markers.setByType(marker);
+                       }
+                       if (reference.sourceSetId != null && reference.sourceSetName != null) {
+                           markers = markers.setByType(new JavaSourceSet(reference.sourceSetId, reference.sourceSetName,
+                                  emptyList(), emptyMap()));
+                       }
+                       generated.add(sf.withSourcePath(path).withMarkers(markers));
+                   });
             project.existingShim = shim;
         }
         return generated;
@@ -335,11 +335,11 @@ public class ReplaceAwsRequestSigningApacheInterceptor extends ScanningRecipe<Re
                 List<InterceptorSite> sites = InterceptorSite.find(cu);
                 if (sites.isEmpty()) {
                     if (shim != null && project.migrates() && cu.getTypesInUse().getTypesInUse().stream()
-                            .anyMatch(t -> TypeUtils.isOfClassType(t, INTERCEPTOR))) {
+                           .anyMatch(t -> TypeUtils.isOfClassType(t, INTERCEPTOR))) {
                         return new ChangeType(INTERCEPTOR, shim, true).getVisitor().visit(cu, ctx);
                     }
                     if (shim != null && project.migrates() && cu.getTypesInUse().getTypesInUse().stream()
-                            .anyMatch(t -> TypeUtils.isOfClassType(t, INREACH_INTERCEPTOR))) {
+                           .anyMatch(t -> TypeUtils.isOfClassType(t, INREACH_INTERCEPTOR))) {
                         return new ChangeType(INREACH_INTERCEPTOR, shim, true).getVisitor().visit(cu, ctx);
                     }
                     return tree;
@@ -427,8 +427,8 @@ public class ReplaceAwsRequestSigningApacheInterceptor extends ScanningRecipe<Re
                     Expression value = InterceptorSite.setterValue(s);
                     Cursor at = new Cursor(getCursor(), s);
                     J declaration = kotlin ?
-                            KotlinTemplate.builder("val " + name + " = #{any(java.lang.String)}").build()
-                                    .apply(at, s.getCoordinates().replace(), value) :
+                           KotlinTemplate.builder("val " + name + " = #{any(java.lang.String)}").build()
+                                  .apply(at, s.getCoordinates().replace(), value) :
                            JavaTemplate.apply("String " + name + " = #{any(java.lang.String)};", at, s.getCoordinates().replace(), value);
                     return ((Statement) declaration).withPrefix(s.getPrefix());
                 }
@@ -467,7 +467,7 @@ public class ReplaceAwsRequestSigningApacheInterceptor extends ScanningRecipe<Re
             String reason = site.unmigratable != null ? site.unmigratable : "No shim could be placed for this project";
             remnants.insertRow(ctx, new AwsRequestSigningRemnants.Row(path, "unmigratable site", site.text + ": " + reason));
             return SearchResult.found(tree, "Not migrated off " + (site.inreach ? "vc.inreach's AWSSigningRequestInterceptor" :
-                    "awslabs' AWSRequestSigningApacheInterceptor") + ": " + reason);
+                   "awslabs' AWSRequestSigningApacheInterceptor") + ": " + reason);
         }
 
         private J rewrite(J.NewClass nc, InterceptorSite site, ExecutionContext ctx) {
@@ -482,8 +482,8 @@ public class ReplaceAwsRequestSigningApacheInterceptor extends ScanningRecipe<Re
             String regionName = hoisted(site, "region");
             Expression service = serviceName != null ? identifier(serviceName) : copy(site.service);
             Expression region = regionName != null ? identifier(regionName) :
-                    site.region != null ? copy(site.region) :
-                            new J.Literal(Tree.randomId(), Space.EMPTY, Markers.EMPTY, null, "null", null, JavaType.Primitive.Null);
+                   site.region != null ? copy(site.region) :
+                          new J.Literal(Tree.randomId(), Space.EMPTY, Markers.EMPTY, null, "null", null, JavaType.Primitive.Null);
             Expression credentials = site.inreach ? copy(Objects.requireNonNull(site.credentials)) : padded.get(2).getElement();
             if (kotlin) {
                 credentials = KotlinV2Credentials.toV2(credentials, this::addImport);
@@ -492,29 +492,29 @@ public class ReplaceAwsRequestSigningApacheInterceptor extends ScanningRecipe<Re
             if (site.inreach) {
                 Space space = Space.format(" ");
                 args = Arrays.asList(JRightPadded.build(service.withPrefix(Space.EMPTY)),
-                        JRightPadded.build(region.withPrefix(space)),
-                        JRightPadded.build(credentials.withPrefix(space)));
+                       JRightPadded.build(region.withPrefix(space)),
+                       JRightPadded.build(credentials.withPrefix(space)));
             } else {
                 JRightPadded<Expression> last = padded.get(padded.size() - 1);
                 args = Arrays.asList(
-                        padded.get(0).withElement(service.withPrefix(padded.get(0).getElement().getPrefix())),
-                        padded.get(1).withElement(region.withPrefix(padded.get(1).getElement().getPrefix())),
-                        last.withElement(credentials.withPrefix(padded.get(2).getElement().getPrefix())));
+                       padded.get(0).withElement(service.withPrefix(padded.get(0).getElement().getPrefix())),
+                       padded.get(1).withElement(region.withPrefix(padded.get(1).getElement().getPrefix())),
+                       last.withElement(credentials.withPrefix(padded.get(2).getElement().getPrefix())));
             }
             JContainer<Expression> container = nc.getPadding().getArguments();
 
             JavaType.ShallowClass shimType = JavaType.ShallowClass.build(shim);
             JavaType.Method ctor = new JavaType.Method(null, Flag.Public.getBitMask(), shimType, "<constructor>", shimType,
-                    Arrays.asList("service", "region", "credentialsProvider"),
-                    Arrays.asList(JavaType.Primitive.String, JavaType.Primitive.String,
-                            V2_CREDENTIALS_PROVIDER),
-                    emptyList(), emptyList(), null, null);
+                   Arrays.asList("service", "region", "credentialsProvider"),
+                   Arrays.asList(JavaType.Primitive.String, JavaType.Primitive.String,
+                          V2_CREDENTIALS_PROVIDER),
+                   emptyList(), emptyList(), null, null);
             TypeTree clazz = nc.getClazz();
             J.Identifier name = new J.Identifier(Tree.randomId(), clazz == null ? Space.EMPTY : clazz.getPrefix(), Markers.EMPTY,
-                    emptyList(), shimType.getClassName(), shimType, null);
+                   emptyList(), shimType.getClassName(), shimType, null);
             J.NewClass rewritten = nc.withClazz(name)
-                    .withConstructorType(ctor)
-                    .getPadding().withArguments(JContainer.build(container.getBefore(), args, container.getMarkers()));
+                   .withConstructorType(ctor)
+                   .getPadding().withArguments(JContainer.build(container.getBefore(), args, container.getMarkers()));
 
             addImport(shim);
             maybeRemoveImport(INTERCEPTOR);
@@ -543,9 +543,9 @@ public class ReplaceAwsRequestSigningApacheInterceptor extends ScanningRecipe<Re
             List<String[]> rows = new ArrayList<>();
             if (site.inreach) {
                 rows.add(new String[]{"I1", "deviation", "vc.inreach's signer took the signing time from the supplied clock",
-                        "The signing time comes from the system clock", "Only code that injected a fixed or offset clock, usually in tests, sees a difference"});
+                       "The signing time comes from the system clock", "Only code that injected a fixed or offset clock, usually in tests, sees a difference"});
                 rows.add(new String[]{"I2", "deviation", "vc.inreach's signer signed every request header it was given",
-                        "Headers are signed as AWS SDK v2 signs them", "None for AWS, which reads the signed headers from the Authorization header"});
+                       "Headers are signed as AWS SDK v2 signs them", "None for AWS, which reads the signed headers from the Authorization header"});
                 for (String[] row : rows) {
                     behaviourChanges.insertRow(ctx, new AwsRequestSigningBehaviourChanges.Row(path, site.text, row[0], row[1], row[2], row[3], row[4]));
                 }
@@ -553,28 +553,28 @@ public class ReplaceAwsRequestSigningApacheInterceptor extends ScanningRecipe<Re
             }
             if (site.presign) {
                 rows.add(new String[]{"F5", "fix", "Discarded the signer's result, and parameters without signing name and region failed validation on every request",
-                        "Signs every request", "The interceptor works for the first time; deployments that relied on it failing now send signed requests. " +
-                        "Credentials are no longer resolved when the interceptor is built"});
+                       "Signs every request", "The interceptor works for the first time; deployments that relied on it failing now send signed requests. " +
+                       "Credentials are no longer resolved when the interceptor is built"});
             } else {
                 if (Boolean.TRUE.equals(project.postBug)) {
                     rows.add(new String[]{"F1", "fix", "A POST without a body but with query parameters moved the parameters into the signed payload, so the signature was invalid",
-                            "The parameters stay in the query and the empty payload is hashed", "Requests that AWS rejected with 403 now succeed"});
+                           "The parameters stay in the query and the empty payload is hashed", "Requests that AWS rejected with 403 now succeed"});
                 }
                 rows.add(new String[]{"F2", "fix", "The request entity was replaced by a non-repeatable one, so synchronous client retries of POST/PUT failed with NonRepeatableRequestException",
-                        "The entity is left untouched", "Retries behave as configured"});
+                       "The entity is left untouched", "Retries behave as configured"});
                 rows.add(new String[]{"F3", "fix", "A non-markable request body threw SdkClientException (\"Unable to read request payload\")",
-                        "The body is buffered with BufferedHttpEntity, keeping its content type and encoding, then signed", "Streaming bodies now work"});
+                       "The body is buffered with BufferedHttpEntity, keeping its content type and encoding, then signed", "Streaming bodies now work"});
                 rows.add(new String[]{"F4", "fix", "Query parameter names differing only in case were merged, so the signature was invalid",
-                        "Each name is signed separately", "Such requests now succeed"});
+                       "Each name is signed separately", "Such requests now succeed"});
             }
             rows.add(new String[]{"V1", "deviation", "x-amz-content-sha256 was only sent when the request asked for it",
-                    "x-amz-content-sha256 is always sent and signed", "AWS accepts it; proxies that allow-list headers see an extra header"});
+                   "x-amz-content-sha256 is always sent and signed", "AWS accepts it; proxies that allow-list headers see an extra header"});
             rows.add(new String[]{"V2", "deviation", "User-Agent, Expect, Transfer-Encoding and X-Forwarded-For were signed",
-                    "They are left out of the signature, as AWS SDK v2 does", "None for AWS, which reads the signed headers from the Authorization header"});
+                   "They are left out of the signature, as AWS SDK v2 does", "None for AWS, which reads the signed headers from the Authorization header"});
             rows.add(new String[]{"V3", "deviation", "A query parameter with an empty name was signed",
-                    "It is left out of the canonical query", "Edge case; not observed"});
+                   "It is left out of the canonical query", "Edge case; not observed"});
             rows.add(new String[]{"V4", "deviation", "A null service name produced a scope AWS rejected",
-                    "The interceptor throws when signing", "The request fails either way"});
+                   "The interceptor throws when signing", "The request fails either way"});
             for (String[] row : rows) {
                 behaviourChanges.insertRow(ctx, new AwsRequestSigningBehaviourChanges.Row(path, site.text, row[0], row[1], row[2], row[3], row[4]));
             }
@@ -587,8 +587,8 @@ public class ReplaceAwsRequestSigningApacheInterceptor extends ScanningRecipe<Re
             @Override
             public J visitVariableDeclarations(J.VariableDeclarations multiVariable, Integer p) {
                 if (multiVariable.getVariables().size() == 1 &&
-                    multiVariable.getVariables().get(0).getSimpleName().equals(credentials.getSimpleName()) &&
-                    multiVariable.getVariables().get(0).getInitializer() != null) {
+                       multiVariable.getVariables().get(0).getSimpleName().equals(credentials.getSimpleName()) &&
+                       multiVariable.getVariables().get(0).getInitializer() != null) {
                     found[0] = found[0] == null ? multiVariable : found[0];
                 }
                 return super.visitVariableDeclarations(multiVariable, p);
@@ -611,7 +611,7 @@ public class ReplaceAwsRequestSigningApacheInterceptor extends ScanningRecipe<Re
 
     private static J.Identifier identifier(String name) {
         return new J.Identifier(Tree.randomId(), Space.EMPTY, Markers.EMPTY, emptyList(), name,
-                JavaType.Primitive.String, null);
+               JavaType.Primitive.String, null);
     }
 
     @SuppressWarnings("unchecked")
