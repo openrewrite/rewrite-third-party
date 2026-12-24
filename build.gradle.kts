@@ -73,6 +73,8 @@ dependencies {
 
     testImplementation("tech.picnic.error-prone-support:error-prone-contrib:${rewriteVersion}:recipes")
     testImplementation("org.openrewrite.gradle.tooling:model:${rewriteVersion}")
+    // Finds the deprecated methods that `DeprecatedDelegationsRecipeGenerator` generates recipes for
+    testImplementation("org.openrewrite.recipe:rewrite-rewrite:${rewriteVersion}")
 
     testRuntimeOnly("org.gradle:gradle-tooling-api:latest.release")
 }
@@ -283,7 +285,7 @@ tasks {
         args("src/main/resources/META-INF/rewrite/picnic.yml")
         finalizedBy("licenseFormat")
     }
-    // The generated recipes are not shipped from here, but copied into rewrite-migrate-java and rewrite-logging-frameworks
+    // The generated recipes are not shipped from here, but copied into rewrite-migrate-java, rewrite-logging-frameworks and rewrite-apache
     val inlineMethodsOutputDir = "build/generated/META-INF/rewrite"
     val generateInlineGuavaMethods = register<JavaExec>("generateInlineGuavaMethods") {
         group = "generate"
@@ -298,5 +300,22 @@ tasks {
         mainClass = "org.openrewrite.java.internal.parser.InlineMethodCallsRecipeGenerator"
         classpath = sourceSets.getByName("test").runtimeClasspath
         args("log4j-api", "$inlineMethodsOutputDir/inline-log4j-api-methods.yml")
+    }
+    mapOf(
+        "Codec" to "commons-codec:commons-codec:1",
+        "Lang3" to "org.apache.commons:commons-lang3:3",
+        "Pool2" to "org.apache.commons:commons-pool2:2",
+    ).forEach { (name, library) ->
+        register<JavaExec>("generateInlineCommons${name}Methods") {
+            group = "generate"
+            description = "Generate `InlineMethodCalls` recipes for deprecated methods in Commons $name that delegate to their replacement."
+            mainClass = "org.openrewrite.java.internal.parser.DeprecatedDelegationsRecipeGenerator"
+            classpath = sourceSets.getByName("test").runtimeClasspath
+            args(
+                library,
+                "org.openrewrite.apache.commons.${name.lowercase()}.InlineDeprecatedMethods",
+                "$inlineMethodsOutputDir/inline-commons-${name.lowercase()}-methods.yml"
+            )
+        }
     }
 }

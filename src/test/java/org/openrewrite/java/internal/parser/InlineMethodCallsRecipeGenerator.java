@@ -327,30 +327,35 @@ public class InlineMethodCallsRecipeGenerator {
 
         methods.sort(comparing(InlineMeMethod::methodPattern));
         for (InlineMeMethod method : methods) {
-            yaml.append("  - org.openrewrite.java.InlineMethodCalls:\n");
-            yaml.append("      methodPattern: '").append(escapeYaml(method.methodPattern)).append("'\n");
-            yaml.append("      replacement: '").append(escapeYaml(method.replacement)).append("'\n");
-
-            if (!method.imports.isEmpty()) {
-                yaml.append("      imports:\n");
-                for (String imp : method.imports) {
-                    yaml.append("        - '").append(escapeYaml(imp)).append("'\n");
-                }
-            }
-
-            if (!method.staticImports.isEmpty()) {
-                yaml.append("      staticImports:\n");
-                for (String imp : method.staticImports) {
-                    yaml.append("        - '").append(escapeYaml(imp)).append("'\n");
-                }
-            }
-
-            yaml.append("      classpathFromResources:\n");
-            yaml.append("        - '").append(escapeYaml(method.classpathResource)).append("'\n");
+            appendStep(yaml, method.methodPattern, method.replacement, method.imports, method.staticImports, method.classpathResource);
         }
 
         Files.writeString(outputFile, yaml);
         IO.println("Generated " + methods.size() + " inline recipes to " + outputFile);
+    }
+
+    static void appendStep(StringBuilder yaml, String methodPattern, String replacement, List<String> imports,
+                           List<String> staticImports, String classpathResource) {
+        yaml.append("  - org.openrewrite.java.InlineMethodCalls:\n");
+        yaml.append("      methodPattern: '").append(escapeYaml(methodPattern)).append("'\n");
+        yaml.append("      replacement: '").append(escapeYaml(replacement)).append("'\n");
+
+        if (!imports.isEmpty()) {
+            yaml.append("      imports:\n");
+            for (String imp : imports) {
+                yaml.append("        - '").append(escapeYaml(imp)).append("'\n");
+            }
+        }
+
+        if (!staticImports.isEmpty()) {
+            yaml.append("      staticImports:\n");
+            for (String imp : staticImports) {
+                yaml.append("        - '").append(escapeYaml(imp)).append("'\n");
+            }
+        }
+
+        yaml.append("      classpathFromResources:\n");
+        yaml.append("        - '").append(escapeYaml(classpathResource)).append("'\n");
     }
 
     private static String escapeYaml(String value) {
