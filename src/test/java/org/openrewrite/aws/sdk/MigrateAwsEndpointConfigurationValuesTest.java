@@ -185,31 +185,31 @@ class MigrateAwsEndpointConfigurationValuesTest implements RewriteTest {
                    )
             );
         }
-    }
 
-    @Test
-    void valueFoldingCannotReadLeavesProjectAlone() {
-        rewriteRun(
-               //language=java
-               java(
-                      """
-                             package com.example.config;
+        @Test
+        void valueFoldingCannotReadLeavesProjectAlone() {
+            rewriteRun(
+                   //language=java
+                   java(
+                          """
+                                 package com.example.config;
 
-                             import com.amazonaws.client.builder.AwsClientBuilder;
-                             import com.amazonaws.services.sqs.AmazonSQS;
-                             import com.amazonaws.services.sqs.AmazonSQSClientBuilder;
+                                 import com.amazonaws.client.builder.AwsClientBuilder;
+                                 import com.amazonaws.services.sqs.AmazonSQS;
+                                 import com.amazonaws.services.sqs.AmazonSQSClientBuilder;
 
-                             class SqsConfig {
-                                 AwsClientBuilder.EndpointConfiguration endpointFor(String region) {
-                                     return new AwsClientBuilder.EndpointConfiguration("http://localhost:4576", region);
+                                 class SqsConfig {
+                                     AwsClientBuilder.EndpointConfiguration endpointFor(String region) {
+                                         return new AwsClientBuilder.EndpointConfiguration("http://localhost:4576", region);
+                                     }
+
+                                     AmazonSQS sqs() {
+                                         return AmazonSQSClientBuilder.standard().withEndpointConfiguration(endpointFor("us-east-1")).build();
+                                     }
                                  }
-
-                                 AmazonSQS sqs() {
-                                     return AmazonSQSClientBuilder.standard().withEndpointConfiguration(endpointFor("us-east-1")).build();
-                                 }
-                             }
-                             """
-               )
-        );
+                                 """
+                   )
+            );
+        }
     }
 }

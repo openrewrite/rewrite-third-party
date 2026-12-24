@@ -43,7 +43,12 @@ class UpgradeAllegroGraphClient5Test implements RewriteTest {
     public void defaults(RecipeSpec spec) {
         spec.recipeFromResources("org.openrewrite.allegrograph.UpgradeAllegroGraphClient_5")
                .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-                      "agraph-java-client", "rdf4j-model", "rdf4j-query", "rdf4j-repository-api", "rdf4j-util", "jena-core"));
+                      "agraph-java-client",
+                      "rdf4j-model",
+                      "rdf4j-query",
+                      "rdf4j-repository-api",
+                      "rdf4j-util",
+                      "jena-core"));
     }
 
     private static SourceSpecs clientProject(SourceSpecs... sources) {
