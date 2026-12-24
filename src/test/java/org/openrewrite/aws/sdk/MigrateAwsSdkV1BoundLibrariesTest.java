@@ -235,7 +235,9 @@ class MigrateAwsSdkV1BoundLibrariesTest implements RewriteTest {
     void encryptionSdkKmsMasterKeyProviderMovesToKmsSdkV2() {
         rewriteRun(
                spec -> spec.parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-                      "aws-java-sdk-core", "aws-java-sdk-kms", "aws-encryption-sdk-java")),
+                      "aws-java-sdk-core",
+                      "aws-java-sdk-kms",
+                      "aws-encryption-sdk-java")),
                mavenProject("app",
                       //language=java
                       srcMainJava(

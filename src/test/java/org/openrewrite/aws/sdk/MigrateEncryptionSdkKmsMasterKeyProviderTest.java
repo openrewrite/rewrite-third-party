@@ -31,8 +31,15 @@ class MigrateEncryptionSdkKmsMasterKeyProviderTest implements RewriteTest {
     public void defaults(RecipeSpec spec) {
         spec.recipe(new MigrateEncryptionSdkKmsMasterKeyProvider())
                .parser(JavaParser.fromJavaVersion()
-                      .classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core", "aws-java-sdk-kms", "aws-encryption-sdk-java",
-                             "aws-core-2", "kms-2", "regions-2", "sdk-core-2", "utils-2"));
+                      .classpathFromResources(new InMemoryExecutionContext(),
+                             "aws-java-sdk-core",
+                             "aws-java-sdk-kms",
+                             "aws-encryption-sdk-java",
+                             "aws-core-2",
+                             "kms-2",
+                             "regions-2",
+                             "sdk-core-2",
+                             "utils-2"));
     }
 
     @DocumentExample
