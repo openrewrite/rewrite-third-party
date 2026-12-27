@@ -367,27 +367,64 @@ class ExpandAwsRequestConstructorsAndOverloadsTest implements RewriteTest {
     @Test
     void unknownOverloadIsMarked() {
         rewriteRun(
-               spec -> spec.typeValidationOptions(TypeValidation.none()),
+               spec -> spec.parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core")
+                      .dependsOn(
+                             """
+                                    package com.amazonaws.services.kms.model;
+
+                                    public class DisableKeyRequest extends com.amazonaws.AmazonWebServiceRequest {
+                                    }
+                                    """,
+                             """
+                                    package com.amazonaws.services.kms;
+
+                                    import com.amazonaws.services.kms.model.DisableKeyRequest;
+
+                                    public interface AWSKMS {
+                                        void disableKey(DisableKeyRequest request);
+                                        void disableKey(String keyId);
+                                    }
+                                    """)),
                //language=java
                java(
                       """
-                             import com.amazonaws.services.sqs.AmazonSQS;
+                             import com.amazonaws.services.kms.AWSKMS;
 
                              class Client {
-                                 void configure(AmazonSQS sqs) {
-                                     sqs.setEndpoint("http://localhost:4566");
+                                 void disable(AWSKMS kms) {
+                                     kms.disableKey("key");
                                  }
                              }
                              """,
                       """
-                             import com.amazonaws.services.sqs.AmazonSQS;
+                             import com.amazonaws.services.kms.AWSKMS;
 
                              class Client {
-                                 void configure(AmazonSQS sqs) {
-                                     /*~~(%s)~~>*/sqs.setEndpoint("http://localhost:4566");
+                                 void disable(AWSKMS kms) {
+                                     /*~~(%s)~~>*/kms.disableKey("key");
                                  }
                              }
                              """.formatted(ExpandAwsRequestConstructorsAndOverloads.UNKNOWN_OVERLOAD)
+               )
+        );
+    }
+
+    @Test
+    void clientSettingsAreNoOverloads() {
+        rewriteRun(
+               //language=java
+               java(
+                      """
+                             import com.amazonaws.regions.Region;
+                             import com.amazonaws.services.sqs.AmazonSQS;
+
+                             class Client {
+                                 void configure(AmazonSQS sqs, Region region) {
+                                     sqs.setEndpoint("http://localhost:4566");
+                                     sqs.setRegion(region);
+                                 }
+                             }
+                             """
                )
         );
     }
