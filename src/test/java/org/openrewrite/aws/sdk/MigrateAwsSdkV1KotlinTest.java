@@ -227,7 +227,7 @@ class MigrateAwsSdkV1KotlinTest implements RewriteTest {
                                  fun handle(bucketName: String, key: String) {
                                      val s3Client = S3Client.builder().region(Region.US_EAST_1).crossRegionAccessEnabled(true).credentialsProvider(DefaultCredentialsProvider.create()).build()
                                      val inputStream = s3Client.getObject(GetObjectRequest.builder().bucket(bucketName).key(key).build())
-                                     /*~~(AWS SDK v1 call not migrated in Kotlin)~~>*/s3Client.deleteBucket(bucketName)
+                                     /*~~(The migration can't convert this AWS SDK v1 call in Kotlin. Replace it with the v2 call by hand.)~~>*/s3Client.deleteBucket(bucketName)
                                  }
                              }
                              """
@@ -725,7 +725,7 @@ class MigrateAwsSdkV1KotlinTest implements RewriteTest {
 
                              class Publisher(private val sns: SnsClient) {
                                  fun publish(topic: String, attributes: Map<String, MessageAttributeValue>) {
-                                     /*~~(AWS SDK v1 call not migrated in Kotlin)~~>*/sns.publish(/*~~(AWS SDK v1 request not migrated in Kotlin: it has a setting with no v2 builder equivalent)~~>*/PublishRequest(topic, "hello").withMessageAttributes(attributes))
+                                     /*~~(The migration can't convert this AWS SDK v1 call in Kotlin. Replace it with the v2 call by hand.)~~>*/sns.publish(/*~~(This AWS SDK v1 request wasn't migrated because the recipe doesn't know the v2 equivalent of one of its settings.)~~>*/PublishRequest(topic, "hello").withMessageAttributes(attributes))
                                  }
                              }
                              """

@@ -215,7 +215,7 @@ public class FindAwsSdkV1Remnants extends ScanningRecipe<FindAwsSdkV1Remnants.Ac
                         String todo = text.replaceAll("^/\\*+|\\*+/$|^//", "").trim();
                         remnants.insertRow(ctx, new AwsSdkV1Remnants.Row(path, "migration-comment", todo, UNMIGRATABLE,
                                "AWS's v2-migration could not convert this and left a TODO"));
-                        return SearchResult.found(tree, "AWS SDK v2 migration TODO");
+                        return SearchResult.found(tree, "AWS's v2 migration couldn't convert this and left a TODO comment.");
                     }
                 }
                 return tree;
@@ -230,7 +230,8 @@ public class FindAwsSdkV1Remnants extends ScanningRecipe<FindAwsSdkV1Remnants.Ac
                                   "Kinesis Client Library 1.x only works with SDK v1; port to KCL 2.x/3.x" :
                                   "Still references AWS SDK v1"));
                 }
-                return SearchResult.found(tree, "AWS SDK v1 type " + fqn);
+                return SearchResult.found(tree, "This still uses `" + fqn + "` from " + (AwsSdkV2Coordinates.isKclV1Type(fqn) ?
+                       "Kinesis Client Library 1.x, which only works with AWS SDK v1." : "AWS SDK v1."));
             }
         }.visitNonNull(cu, ctx);
     }
@@ -386,7 +387,7 @@ public class FindAwsSdkV1Remnants extends ScanningRecipe<FindAwsSdkV1Remnants.Ac
                 }
             }
             if (!v1.isEmpty()) {
-                marks.put(d.getTreeId(), "AWS SDK v1 dependency: " + String.join(", ", v1));
+                marks.put(d.getTreeId(), "This dependency keeps AWS SDK v1 in the build through `" + String.join("`, `", v1) + "`.");
             }
         }
         return DeclaredDependencies.mark(build, marks);
@@ -458,6 +459,6 @@ public class FindAwsSdkV1Remnants extends ScanningRecipe<FindAwsSdkV1Remnants.Ac
                    hasUnmigratableMarker(s) || AwsSdkV2Coordinates.isKclV1Type(ref) ? UNMIGRATABLE : MISSED,
                    "Textual reference to an AWS SDK v1 class, package or logger"));
         }
-        return SearchResult.found(s, "AWS SDK v1 references: " + String.join(", ", found));
+        return SearchResult.found(s, "This file still needs AWS SDK v1 because it refers to `" + String.join("`, `", found) + "`.");
     }
 }

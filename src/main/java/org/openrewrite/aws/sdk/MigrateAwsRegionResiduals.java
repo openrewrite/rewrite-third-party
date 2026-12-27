@@ -104,11 +104,11 @@ public class MigrateAwsRegionResiduals extends Recipe {
                                   .apply(getCursor(), m.getCoordinates().replace(), m.getSelect());
                        }
                        if (REGION_ANY.matches(m) || REGION_UTILS_ANY.matches(m)) {
-                           return SearchResult.found(m, "AWS SDK v1 region method with no v2 equivalent");
+                           return SearchResult.found(m, "AWS SDK v2 has no equivalent of this region method.");
                        }
                        if (CURRENT_REGION.matches(m)) {
-                           return SearchResult.found(m, "Regions.getCurrentRegion() returns null off EC2; v2 has no equivalent, use " +
-                                  "software.amazon.awssdk.regions.providers.InstanceProfileRegionProvider, which throws instead");
+                           return SearchResult.found(m, "This returns `null` when the code isn't running on EC2, and AWS SDK v2 has no equivalent. Use " +
+                                  "`software.amazon.awssdk.regions.providers.InstanceProfileRegionProvider`, which throws an exception there instead.");
                        }
                        return m;
                    }

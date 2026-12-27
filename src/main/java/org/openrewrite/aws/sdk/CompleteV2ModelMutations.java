@@ -66,7 +66,7 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
 
     private static final Pattern V1_MODEL = Pattern.compile("com\\.amazonaws\\.services\\.[a-z0-9]+\\.model\\..*");
 
-    private static final String LOST_REBUILD = "v2 models are immutable, and rebuilding";
+    private static final String LOST_REBUILD = "AWS SDK v2 models are immutable, so changing";
 
     @Getter
     final transient AwsSdkV1Remnants remnants = new AwsSdkV1Remnants(this);
@@ -258,11 +258,13 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
 
             private String lostRebuild(Statement statement, Expression variable, String scope, Cursor cursor, ExecutionContext ctx) {
                 Cursor parent = cursor.getParentOrThrow();
-                String message = LOST_REBUILD + " `" + variable.printTrimmed(parent) + "`, " + scope +
-                       ", does not reach the object v1 changed in place: rebuild the object that holds it instead";
+                String name = "`" + variable.printTrimmed(parent) + "`";
                 remnants.insertRow(ctx, new AwsSdkV1Remnants.Row(cursor.firstEnclosingOrThrow(JavaSourceFile.class).getSourcePath().toString(),
-                       "code", statement.printTrimmed(parent), AwsSdkV1Remnants.UNMIGRATABLE, message));
-                return message;
+                       "code", statement.printTrimmed(parent), AwsSdkV1Remnants.UNMIGRATABLE,
+                       "v2 models are immutable, and rebuilding " + name + ", " + scope +
+                              ", does not reach the object v1 changed in place: rebuild the object that holds it instead"));
+                return LOST_REBUILD + " " + name + " here no longer changes the original object. " +
+                       "Rebuild the object that holds it instead.";
             }
 
             private J.MethodInvocation withoutToBuilder(J.MethodInvocation link) {
@@ -281,7 +283,8 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                 }
                 Expression arg = call.getArguments().get(index);
                 if (!(arg instanceof J.Identifier) && !(arg instanceof J.FieldAccess)) {
-                    return SearchResult.found(call, "Returns the rebuilt request, which v1 updated in place; store it where this caller needs it");
+                    return SearchResult.found(call, "This method now returns the rebuilt request instead of changing the one it is given. " +
+                           "Store the result where this caller needs it.");
                 }
                 return new J.Assignment(randomId(), call.getPrefix(), Markers.EMPTY, arg.withPrefix(Space.EMPTY),
                        JLeftPadded.build((Expression) call.withPrefix(Space.SINGLE_SPACE)).withBefore(Space.SINGLE_SPACE),

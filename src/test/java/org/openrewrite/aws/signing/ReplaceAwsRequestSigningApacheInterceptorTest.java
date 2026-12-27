@@ -318,7 +318,7 @@ class ReplaceAwsRequestSigningApacheInterceptorTest implements RewriteTest {
 
                                     class Clients {
                                         HttpRequestInterceptor interceptor(AWS4Signer signer, AWSCredentialsProvider credentials) {
-                                            return /*~~(Not migrated off awslabs' AWSRequestSigningApacheInterceptor: The signer `signer` is not a local variable of the enclosing block, so its service and region cannot be resolved)~~>*/new AWSRequestSigningApacheInterceptor("es", signer, credentials);
+                                            return /*~~(This still uses awslabs' `AWSRequestSigningApacheInterceptor` because the signer `signer` is not a local variable of the enclosing block, so its service and region cannot be resolved.)~~>*/new AWSRequestSigningApacheInterceptor("es", signer, credentials);
                                         }
                                     }
                                     """
@@ -366,7 +366,7 @@ class ReplaceAwsRequestSigningApacheInterceptorTest implements RewriteTest {
                                             if (eu) {
                                                 signer.setRegionName("eu-west-1");
                                             }
-                                            return /*~~(Not migrated off awslabs' AWSRequestSigningApacheInterceptor: The signer `signer` is configured conditionally or after the interceptor is created)~~>*/new AWSRequestSigningApacheInterceptor("es", signer, credentials);
+                                            return /*~~(This still uses awslabs' `AWSRequestSigningApacheInterceptor` because the signer `signer` is configured conditionally or after the interceptor is created.)~~>*/new AWSRequestSigningApacheInterceptor("es", signer, credentials);
                                         }
                                     }
                                     """
@@ -410,7 +410,7 @@ class ReplaceAwsRequestSigningApacheInterceptorTest implements RewriteTest {
                                         HttpRequestInterceptor interceptor(AWSCredentialsProvider credentials) {
                                             AWS4Signer signer = new AWS4Signer();
                                             signer.setServiceName("es");
-                                            HttpRequestInterceptor i = /*~~(Not migrated off awslabs' AWSRequestSigningApacheInterceptor: The signer `signer` is configured conditionally or after the interceptor is created)~~>*/new AWSRequestSigningApacheInterceptor("es", signer, credentials);
+                                            HttpRequestInterceptor i = /*~~(This still uses awslabs' `AWSRequestSigningApacheInterceptor` because the signer `signer` is configured conditionally or after the interceptor is created.)~~>*/new AWSRequestSigningApacheInterceptor("es", signer, credentials);
                                             signer.setRegionName("eu-west-1");
                                             return i;
                                         }
@@ -458,7 +458,7 @@ class ReplaceAwsRequestSigningApacheInterceptorTest implements RewriteTest {
                                         HttpRequestInterceptor interceptor(AWSCredentialsProvider credentials) {
                                             AWS4Signer signer = new AWS4Signer();
                                             signer.setServiceName("es");
-                                            return /*~~(Not migrated off awslabs' AWSRequestSigningApacheInterceptor: Anonymous subclass of the interceptor)~~>*/new AWSRequestSigningApacheInterceptor("es", signer, credentials) {
+                                            return /*~~(This still uses awslabs' `AWSRequestSigningApacheInterceptor` because the recipe can't replace an anonymous subclass.)~~>*/new AWSRequestSigningApacheInterceptor("es", signer, credentials) {
                                             };
                                         }
                                     }
@@ -496,7 +496,7 @@ class ReplaceAwsRequestSigningApacheInterceptorTest implements RewriteTest {
                                     import com.amazonaws.auth.Signer;
                                     import com.amazonaws.http.AWSRequestSigningApacheInterceptor;
 
-                                    class /*~~(Not migrated off awslabs' AWSRequestSigningApacheInterceptor: Extends the interceptor, so there is no construction site to replace)~~>*/MyInterceptor extends AWSRequestSigningApacheInterceptor {
+                                    class /*~~(This still uses awslabs' `AWSRequestSigningApacheInterceptor` because the recipe can't replace a superclass.)~~>*/MyInterceptor extends AWSRequestSigningApacheInterceptor {
                                         MyInterceptor(Signer signer, AWSCredentialsProvider credentials) {
                                             super("es", signer, credentials);
                                         }
@@ -652,7 +652,7 @@ class ReplaceAwsRequestSigningApacheInterceptorTest implements RewriteTest {
 
                                     class Clients {
                                         Object interceptor(AWS4Signer signer, AWSCredentialsProvider credentials) {
-                                            return /*~~(Not migrated off awslabs' AWSRequestSigningApacheInterceptor: The signer `signer` is not a local variable of the enclosing block, so its service and region cannot be resolved)~~>*/new AWSRequestSigningApacheInterceptor("es", signer, credentials);
+                                            return /*~~(This still uses awslabs' `AWSRequestSigningApacheInterceptor` because the signer `signer` is not a local variable of the enclosing block, so its service and region cannot be resolved.)~~>*/new AWSRequestSigningApacheInterceptor("es", signer, credentials);
                                         }
                                     }
                                     """
@@ -1172,7 +1172,7 @@ class ReplaceAwsRequestSigningApacheInterceptorTest implements RewriteTest {
                                         Object interceptor(AWSCredentialsProvider credentials) {
                                             AWSSigner signer = new AWSSigner(credentials, "eu-west-1", "es", LocalDateTime::now);
                                             last = signer;
-                                            return /*~~(Not migrated off vc.inreach's AWSSigningRequestInterceptor: The signer `signer` is used elsewhere)~~>*/new AWSSigningRequestInterceptor(signer);
+                                            return /*~~(This still uses vc.inreach's `AWSSigningRequestInterceptor` because the signer `signer` is used elsewhere.)~~>*/new AWSSigningRequestInterceptor(signer);
                                         }
                                     }
                                     """

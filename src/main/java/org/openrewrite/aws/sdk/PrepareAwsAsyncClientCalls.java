@@ -138,8 +138,8 @@ public class PrepareAwsAsyncClientCalls extends ScanningRecipe<ProjectShims> {
                 if (name.endsWith("Async") && TypeUtils.isOfClassType(mt.getReturnType(), "java.util.concurrent.Future")) {
                     for (JavaType p : mt.getParameterTypes()) {
                         if (TypeUtils.isOfClassType(p, "com.amazonaws.handlers.AsyncHandler")) {
-                            return SearchResult.found(m, "AsyncHandler callbacks have no v2 equivalent: call " +
-                                   name.substring(0, name.length() - 5) + "(request) and attach the callback with whenComplete");
+                            return SearchResult.found(m, "AWS SDK v2 has no `AsyncHandler` callbacks. Call `" +
+                                   name.substring(0, name.length() - 5) + "(request)` and attach the callback with `whenComplete`.");
                         }
                     }
                     String syncName = name.substring(0, name.length() - 5);

@@ -626,11 +626,11 @@ final class KotlinAwsModelCalls {
     private static J standalone(KotlinVisitor<ExecutionContext> v, Expression e, Spec spec, ExecutionContext ctx) {
         Parsed parsed = parse(e, v.getCursor());
         if (parsed == null || !parsed.slots.isEmpty()) {
-            return org.openrewrite.marker.SearchResult.found(e, "AWS SDK v1 request not migrated in Kotlin: it has a setting with no v2 builder equivalent");
+            return org.openrewrite.marker.SearchResult.found(e, "This AWS SDK v1 request wasn't migrated because the recipe doesn't know the v2 equivalent of one of its settings.");
         }
         Code code = new Code(v.getCursor());
         if (!code.build(parsed)) {
-            return org.openrewrite.marker.SearchResult.found(e, "AWS SDK v1 request not migrated in Kotlin: it has a setting with no v2 builder equivalent");
+            return org.openrewrite.marker.SearchResult.found(e, "This AWS SDK v1 request wasn't migrated because the recipe doesn't know the v2 equivalent of one of its settings.");
         }
         return code.apply(v, e, ctx);
     }

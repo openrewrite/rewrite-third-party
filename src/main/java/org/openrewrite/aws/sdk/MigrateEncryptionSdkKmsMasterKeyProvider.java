@@ -42,11 +42,12 @@ public class MigrateEncryptionSdkKmsMasterKeyProvider extends Recipe {
     private static final String REGION = "software.amazon.awssdk.regions.Region";
     private static final String STATIC_PROVIDER = "software.amazon.awssdk.auth.credentials.StaticCredentialsProvider";
 
-    private static final String CLIENT_SUPPLIER_MESSAGE = "The Encryption SDK's v2 KmsMasterKeyProvider takes a `builderSupplier` " +
-           "of a v2 KmsClientBuilder or a `customRegionalClientSupplier` returning a v2 KmsClient for a Region";
+    private static final String CLIENT_SUPPLIER_MESSAGE = "This supplies AWS SDK v1 clients, which the Encryption SDK's `KmsMasterKeyProvider` " +
+           "for v2 can't use. Give it a `builderSupplier` that returns a v2 `KmsClientBuilder`, or a `customRegionalClientSupplier` " +
+           "that returns a v2 `KmsClient` for each `Region`.";
 
-    private static final String REASSIGNED_CREDENTIALS_MESSAGE = "The v2 provider reads the credentials in a `builderSupplier` " +
-           "lambda: assign them to an effectively final variable first";
+    private static final String REASSIGNED_CREDENTIALS_MESSAGE = "The v2 provider reads these credentials inside a " +
+           "`builderSupplier` lambda, which can't use a variable that is reassigned. Assign them to an effectively final variable first.";
 
     private static final MethodMatcher WITH_CREDENTIALS_PROVIDER = new MethodMatcher(V1_BUILDERS + " withCredentials(com.amazonaws.auth.AWSCredentialsProvider)");
     private static final MethodMatcher WITH_CREDENTIALS = new MethodMatcher(V1_BUILDERS + " withCredentials(com.amazonaws.auth.AWSCredentials)");

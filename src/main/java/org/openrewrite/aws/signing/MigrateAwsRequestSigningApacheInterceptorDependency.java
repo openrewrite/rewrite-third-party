@@ -337,7 +337,8 @@ public class MigrateAwsRequestSigningApacheInterceptorDependency extends Scannin
                        gav[1].equals(t.getChildValue("artifactId").orElse(null))) {
                     remnants.insertRow(c, new AwsRequestSigningRemnants.Row(pom.getSourcePath().toString(), "system jar",
                            carrier + " provides AWSRequestSigningApacheInterceptor along with types no other dependency provides"));
-                    return SearchResult.found(t, "Provides awslabs' AWSRequestSigningApacheInterceptor along with types no other dependency provides; remove it by hand once nothing needs them");
+                    return SearchResult.found(t, "This dependency provides awslabs' `AWSRequestSigningApacheInterceptor` and types that no other dependency provides. " +
+                           "Remove it by hand once nothing needs those types.");
                 }
                 return t;
             }

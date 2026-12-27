@@ -132,7 +132,7 @@ class MigrateEncryptionSdkKmsMasterKeyProviderTest implements RewriteTest {
 
                              class Encryption {
                                  KmsMasterKeyProvider keyProvider(AWSKMSClientBuilder kms, String keyArn) {
-                                     return /*~~(The Encryption SDK's v2 KmsMasterKeyProvider takes a `builderSupplier` of a v2 KmsClientBuilder or a `customRegionalClientSupplier` returning a v2 KmsClient for a Region)~~>*/KmsMasterKeyProvider.builder().withClientBuilder(kms).buildStrict(keyArn);
+                                     return /*~~(This supplies AWS SDK v1 clients, which the Encryption SDK's `KmsMasterKeyProvider` for v2 can't use. Give it a `builderSupplier` that returns a v2 `KmsClientBuilder`, or a `customRegionalClientSupplier` that returns a v2 `KmsClient` for each `Region`.)~~>*/KmsMasterKeyProvider.builder().withClientBuilder(kms).buildStrict(keyArn);
                                  }
                              }
                              """
@@ -159,7 +159,7 @@ class MigrateEncryptionSdkKmsMasterKeyProviderTest implements RewriteTest {
                              import com.amazonaws.encryptionsdk.kmssdkv2.RegionalClientSupplier;
                              import com.amazonaws.services.kms.AWSKMS;
 
-                             /*~~(The Encryption SDK's v2 KmsMasterKeyProvider takes a `builderSupplier` of a v2 KmsClientBuilder or a `customRegionalClientSupplier` returning a v2 KmsClient for a Region)~~>*/class Clients implements RegionalClientSupplier {
+                             /*~~(This supplies AWS SDK v1 clients, which the Encryption SDK's `KmsMasterKeyProvider` for v2 can't use. Give it a `builderSupplier` that returns a v2 `KmsClientBuilder`, or a `customRegionalClientSupplier` that returns a v2 `KmsClient` for each `Region`.)~~>*/class Clients implements RegionalClientSupplier {
                                  public AWSKMS getClient(String region) {
                                      return null;
                                  }
@@ -233,7 +233,7 @@ class MigrateEncryptionSdkKmsMasterKeyProviderTest implements RewriteTest {
                                      if (credentials == null) {
                                          credentials = fallback;
                                      }
-                                     return /*~~(The v2 provider reads the credentials in a `builderSupplier` lambda: assign them to an effectively final variable first)~~>*/KmsMasterKeyProvider.builder().withCredentials(credentials).buildStrict(keyArn);
+                                     return /*~~(The v2 provider reads these credentials inside a `builderSupplier` lambda, which can't use a variable that is reassigned. Assign them to an effectively final variable first.)~~>*/KmsMasterKeyProvider.builder().withCredentials(credentials).buildStrict(keyArn);
                                  }
                              }
                              """
@@ -262,7 +262,7 @@ class MigrateEncryptionSdkKmsMasterKeyProviderTest implements RewriteTest {
 
                              class Clients {
                                  RegionalClientSupplier supplier() {
-                                     return /*~~(The Encryption SDK's v2 KmsMasterKeyProvider takes a `builderSupplier` of a v2 KmsClientBuilder or a `customRegionalClientSupplier` returning a v2 KmsClient for a Region)~~>*/region -> AWSKMSClientBuilder.standard().withRegion(region).build();
+                                     return /*~~(This supplies AWS SDK v1 clients, which the Encryption SDK's `KmsMasterKeyProvider` for v2 can't use. Give it a `builderSupplier` that returns a v2 `KmsClientBuilder`, or a `customRegionalClientSupplier` that returns a v2 `KmsClient` for each `Region`.)~~>*/region -> AWSKMSClientBuilder.standard().withRegion(region).build();
                                  }
                              }
                              """

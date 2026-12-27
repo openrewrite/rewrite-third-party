@@ -198,7 +198,7 @@ class FindDeclaredDependencyTest implements RewriteTest {
                              </project>
                              """,
                       spec -> spec.after(actual -> assertThat(actual).containsPattern(
-                             "<!--~~\\(io\\.awspring\\.cloud:spring-cloud-aws-core:2\\.[^ ]+ via org\\.springframework\\.integration:spring-integration-aws").actual())
+                             "<!--~~\\(`org\\.springframework\\.integration:spring-integration-aws` brings in `io\\.awspring\\.cloud:spring-cloud-aws-core:2\\.[^ ]+`\\.\\)~~>").actual())
                )
         );
     }

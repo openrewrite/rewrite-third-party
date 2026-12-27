@@ -61,7 +61,7 @@ public class MigrateAwsSdkV1IoAndStringUtils extends Recipe {
     private static final MethodMatcher DECODE = new MethodMatcher(BASE64 + " decode(..)");
     private static final MethodMatcher BASE64_ANY = new MethodMatcher(BASE64 + " *(..)");
 
-    static final String UNMAPPED = "AWS SDK v1 utility method with no v2 or JDK equivalent";
+    static final String UNMAPPED = "The migration knows no v2 or JDK replacement for this AWS SDK v1 utility method. Replace it by hand.";
 
     private static final MethodMatcher CLOSE_QUIETLY = new MethodMatcher(IO_UTILS + " closeQuietly(java.io.Closeable, ..)");
     private static final MethodMatcher RELEASE = new MethodMatcher(IO_UTILS + " release(java.io.Closeable, ..)");

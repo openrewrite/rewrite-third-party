@@ -212,7 +212,7 @@ class MigrateAwsClientBuildersToV2Test implements RewriteTest {
 
                              class DynamoDBClientFactory {
                                  static AmazonDynamoDB create() {
-                                     return /*~~(v1 derived the signing region from the endpoint; v2 reads it from the environment. Set `.region(..)` if the environment has none)~~>*/DynamoDbClient.builder().endpointOverride(URI.create("https://localhost:8000")).build();
+                                     return /*~~(AWS SDK v1 took the signing region from this endpoint, but v2 reads it from the environment. Set `.region(..)` if the environment doesn't have one.)~~>*/DynamoDbClient.builder().endpointOverride(URI.create("https://localhost:8000")).build();
                                  }
                              }
                              """
@@ -354,7 +354,7 @@ class MigrateAwsClientBuildersToV2Test implements RewriteTest {
 
                              class ClientConfigurationBuilder {
                                  ClientConfiguration configure(ClientConfiguration cc, String str) {
-                                     return /*~~(AWS SDK v1 ClientConfiguration setting not migrated: build the client from a local `new ClientConfiguration()` so it can be folded into the v2 builder)~~>*/cc.withMaxErrorRetry(Integer.parseInt(str));
+                                     return /*~~(This AWS SDK v1 client setting wasn't migrated. Build the client from a local `new ClientConfiguration()` so the setting can move to the v2 builder.)~~>*/cc.withMaxErrorRetry(Integer.parseInt(str));
                                  }
                              }
                              """
@@ -398,7 +398,7 @@ class MigrateAwsClientBuildersToV2Test implements RewriteTest {
                                  AmazonDynamoDB amazonDynamoDB() {
                                      AmazonDynamoDB amazonDynamoDB = DynamoDbClient.builder().region(Region.US_EAST_1).credentialsProvider(credentialsProvider).build();
                                      if (!"N/A".equals(amazonDynamoDBEndpoint)) {
-                                         /*~~(v2 clients are immutable: move this endpoint or region into the client builder)~~>*/amazonDynamoDB.setEndpoint(amazonDynamoDBEndpoint);
+                                         /*~~(Clients are immutable in AWS SDK v2. Set this endpoint or region on the client builder instead.)~~>*/amazonDynamoDB.setEndpoint(amazonDynamoDBEndpoint);
                                      }
                                      return amazonDynamoDB;
                                  }
@@ -569,7 +569,7 @@ class MigrateAwsClientBuildersToV2Test implements RewriteTest {
 
                              class QueueConfig {
                                  AmazonSQSAsync client(RequestHandler2 tracing) {
-                                     return /*~~(AWS SDK v1 client not migrated: request handler `RequestHandler2` has no ExecutionInterceptor equivalent)~~>*/AmazonSQSAsyncClientBuilder.standard()
+                                     return /*~~(This AWS SDK v1 client wasn't migrated because the request handler `RequestHandler2` has no `ExecutionInterceptor` equivalent.)~~>*/AmazonSQSAsyncClientBuilder.standard()
                                              .withRequestHandlers(tracing)
                                              .build();
                                  }
@@ -739,11 +739,11 @@ class MigrateAwsClientBuildersToV2Test implements RewriteTest {
 
                              class Regions {
                                  String region(AmazonS3ClientBuilder builder) {
-                                     return /*~~(v2 client builders have no getters: keep the value set on the builder in a variable and read that)~~>*/builder.getRegion();
+                                     return /*~~(Client builders have no getters in AWS SDK v2. Keep the value you set on the builder in a variable and read that.)~~>*/builder.getRegion();
                                  }
 
                                  boolean pathStyle(AmazonS3ClientBuilder builder) {
-                                     return /*~~(v2 client builders have no getters: keep the value set on the builder in a variable and read that)~~>*/builder.isPathStyleAccessEnabled();
+                                     return /*~~(Client builders have no getters in AWS SDK v2. Keep the value you set on the builder in a variable and read that.)~~>*/builder.isPathStyleAccessEnabled();
                                  }
                              }
                              """
