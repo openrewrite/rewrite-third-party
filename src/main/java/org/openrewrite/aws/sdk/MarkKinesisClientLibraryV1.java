@@ -37,12 +37,6 @@ import java.util.concurrent.ConcurrentHashMap;
 @EqualsAndHashCode(callSuper = false)
 public class MarkKinesisClientLibraryV1 extends ScanningRecipe<MarkKinesisClientLibraryV1.Accumulator> {
 
-    private static final String REMNANT_DETAIL = AwsSdkV1Remnants.UNMIGRATABLE_MARKER_PREFIX + ": Kinesis Client Library 1.x " +
-           "(`com.amazonaws:amazon-kinesis-client`) only works with SDK v1 and has no drop-in v2 release. Port this consumer " +
-           "to KCL 2.x/3.x (`software.amazon.kinesis:amazon-kinesis-client`: `Scheduler`, `ShardRecordProcessor`, " +
-           "v2 `KinesisAsyncClient`/`DynamoDbAsyncClient`/`CloudWatchAsyncClient`). Clients passed in here were migrated " +
-           "to v2, so this code will not compile until it is ported.";
-
     public static final String CODE_MARKER = AwsSdkV1Remnants.UNMIGRATABLE_MARKER_PREFIX + " here because Kinesis Client " +
            "Library 1.x only works with that version. Port this consumer to KCL 2.x or 3.x " +
            "(`software.amazon.kinesis:amazon-kinesis-client`), which uses `Scheduler`, `ShardRecordProcessor` and the v2 async " +
@@ -152,7 +146,7 @@ public class MarkKinesisClientLibraryV1 extends ScanningRecipe<MarkKinesisClient
                                   .getVisitor().visitNonNull(s, ctx);
                 } else if (acc.sourcesUsingKcl.contains(s.getSourcePath()) && s instanceof JavaSourceFile && usesKcl((JavaSourceFile) s)) {
                     remnants.insertRow(ctx, new AwsSdkV1Remnants.Row(path, "type", "com.amazonaws.services.kinesis.clientlibrary",
-                           AwsSdkV1Remnants.UNMIGRATABLE, REMNANT_DETAIL));
+                           AwsSdkV1Remnants.UNMIGRATABLE, CODE_MARKER));
                     return SearchResult.found(s, CODE_MARKER);
                 }
                 return s;
@@ -161,7 +155,7 @@ public class MarkKinesisClientLibraryV1 extends ScanningRecipe<MarkKinesisClient
     }
 
     private <T extends Tree> T mark(T t, String path, String gav, ExecutionContext ctx) {
-        remnants.insertRow(ctx, new AwsSdkV1Remnants.Row(path, "dependency", gav, AwsSdkV1Remnants.UNMIGRATABLE, REMNANT_DETAIL));
+        remnants.insertRow(ctx, new AwsSdkV1Remnants.Row(path, "dependency", gav, AwsSdkV1Remnants.UNMIGRATABLE, CODE_MARKER));
         return SearchResult.found(t, CODE_MARKER);
     }
 }

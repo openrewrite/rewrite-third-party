@@ -197,7 +197,7 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                 while (root instanceof J.MethodInvocation) {
                     root = ((J.MethodInvocation) root).getSelect();
                 }
-                return root instanceof J.Identifier && discardingScope(((J.Identifier) root).getSimpleName(), getCursor()) != null;
+                return root instanceof J.Identifier && reassignmentIsLost(((J.Identifier) root).getSimpleName(), getCursor());
             }
 
             /**
@@ -223,7 +223,7 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                     public J visitAssignment(J.Assignment assignment, ExecutionContext ctx) {
                         String name = rebuiltVariable(assignment, getCursor());
                         return name != null && params.contains(name) && !isLostRebuild(assignment) ?
-                               discardRebuild(assignment, "a parameter, whose caller keeps the object v1 changed in place", getCursor(), ctx) :
+                               discardRebuild(assignment, getCursor(), ctx) :
                                super.visitAssignment(assignment, ctx);
                     }
                 }.visitNonNull(md, ctx, parent);
@@ -237,17 +237,17 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                 }
                 J.Assignment a = (J.Assignment) j;
                 String name = rebuiltVariable(a, getCursor());
-                String scope = name == null || isLostRebuild(a) ? null : discardingScope(name, getCursor());
-                return scope == null ? a : discardRebuild(a, scope, getCursor(), ctx);
+                return name == null || isLostRebuild(a) || !reassignmentIsLost(name, getCursor()) ? a :
+                       discardRebuild(a, getCursor(), ctx);
             }
 
             /**
              * {@code x = x.toBuilder().a(v).build();} becomes {@code x.a(v);} where nothing would see the rebuilt model, so it is
              * not silently lost. Where the variable is read again, the rebuild is right for those reads and stays.
              */
-            private J discardRebuild(J.Assignment a, String scope, Cursor cursor, ExecutionContext ctx) {
+            private J discardRebuild(J.Assignment a, Cursor cursor, ExecutionContext ctx) {
                 J.MethodInvocation build = (J.MethodInvocation) a.getAssignment();
-                String message = lostRebuild(a, a.getVariable(), scope, cursor, ctx);
+                String message = lostRebuild(a, a.getVariable(), cursor, ctx);
                 if (!(build.getSelect() instanceof J.MethodInvocation) ||
                        "toBuilder".equals(((J.MethodInvocation) build.getSelect()).getSimpleName()) ||
                        readElsewhere(((J.Identifier) a.getVariable()).getSimpleName(), a, cursor)) {
@@ -256,15 +256,13 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                 return SearchResult.found(withoutToBuilder((J.MethodInvocation) build.getSelect()).withPrefix(a.getPrefix()), message);
             }
 
-            private String lostRebuild(Statement statement, Expression variable, String scope, Cursor cursor, ExecutionContext ctx) {
+            private String lostRebuild(Statement statement, Expression variable, Cursor cursor, ExecutionContext ctx) {
                 Cursor parent = cursor.getParentOrThrow();
-                String name = "`" + variable.printTrimmed(parent) + "`";
-                remnants.insertRow(ctx, new AwsSdkV1Remnants.Row(cursor.firstEnclosingOrThrow(JavaSourceFile.class).getSourcePath().toString(),
-                       "code", statement.printTrimmed(parent), AwsSdkV1Remnants.UNMIGRATABLE,
-                       "v2 models are immutable, and rebuilding " + name + ", " + scope +
-                              ", does not reach the object v1 changed in place: rebuild the object that holds it instead"));
-                return LOST_REBUILD + " " + name + " here no longer changes the original object. " +
+                String message = LOST_REBUILD + " `" + variable.printTrimmed(parent) + "` here no longer changes the original object. " +
                        "Rebuild the object that holds it instead.";
+                remnants.insertRow(ctx, new AwsSdkV1Remnants.Row(cursor.firstEnclosingOrThrow(JavaSourceFile.class).getSourcePath().toString(),
+                       "code", statement.printTrimmed(parent), AwsSdkV1Remnants.UNMIGRATABLE, message));
+                return message;
             }
 
             private J.MethodInvocation withoutToBuilder(J.MethodInvocation link) {
@@ -322,7 +320,7 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                 }
                 String property = property(m.getSimpleName());
                 boolean statement = getCursor().getParentTreeCursor().getValue() instanceof J.Block;
-                if (statement && select instanceof J.Identifier && discardingScope(((J.Identifier) select).getSimpleName(), getCursor()) != null) {
+                if (statement && select instanceof J.Identifier && reassignmentIsLost(((J.Identifier) select).getSimpleName(), getCursor())) {
                     return m;
                 }
                 if (statement && (select instanceof J.Identifier || select instanceof J.FieldAccess)) {
@@ -359,11 +357,10 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                 if (!(e instanceof J.Identifier) || !isV2Model(e)) {
                     return null;
                 }
-                String scope = discardingScope(((J.Identifier) e).getSimpleName(), getCursor());
-                if (scope == null) {
+                if (!reassignmentIsLost(((J.Identifier) e).getSimpleName(), getCursor())) {
                     return null;
                 }
-                String message = lostRebuild(m, e, scope, getCursor(), ctx);
+                String message = lostRebuild(m, e, getCursor(), ctx);
                 String variable = ((J.Identifier) e).getSimpleName();
                 // a final or captured variable can't take the reassignment
                 if (!readElsewhere(variable, original, getCursor()) || !reassignable(variable, getCursor())) {
@@ -401,7 +398,7 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
                     e = link.getSelect();
                 }
                 if (links.size() < 2 || !(e instanceof J.Identifier || e instanceof J.FieldAccess) || !isV2Model(e) ||
-                       e instanceof J.Identifier && discardingScope(((J.Identifier) e).getSimpleName(), getCursor()) != null) {
+                       e instanceof J.Identifier && reassignmentIsLost(((J.Identifier) e).getSimpleName(), getCursor())) {
                     return null;
                 }
                 StringBuilder code = new StringBuilder("#{any()} = #{any()}.toBuilder()");
@@ -658,35 +655,35 @@ public class CompleteV2ModelMutations extends ScanningRecipe<CompleteV2ModelMuta
     }
 
     /**
-     * Where a variable comes from when reassigning it cannot change what v1 code changed in place: a for-each variable or a
-     * lambda parameter. Null for a local variable, and for parameters, which are handled with their method.
+     * Whether reassigning a variable cannot change what v1 code changed in place, as for a for-each variable or a lambda
+     * parameter. False for a local variable, and for method parameters, which are handled with their method.
      */
-    private static @Nullable String discardingScope(String name, Cursor cursor) {
+    private static boolean reassignmentIsLost(String name, Cursor cursor) {
         for (Cursor c = cursor.getParent(); c != null; c = c.getParent()) {
             Object v = c.getValue();
             if (v instanceof J.Block) {
                 for (Statement s : ((J.Block) v).getStatements()) {
                     if (s instanceof J.VariableDeclarations && declares((J.VariableDeclarations) s, name)) {
-                        return null;
+                        return false;
                     }
                 }
             } else if (v instanceof J.ForEachLoop) {
                 Statement variable = ((J.ForEachLoop) v).getControl().getVariable();
                 if (variable instanceof J.VariableDeclarations && declares((J.VariableDeclarations) variable, name)) {
-                    return "a for-each variable";
+                    return true;
                 }
             } else if (v instanceof J.Lambda) {
                 for (J p : ((J.Lambda) v).getParameters().getParameters()) {
                     if (p instanceof J.VariableDeclarations && declares((J.VariableDeclarations) p, name) ||
                            p instanceof J.Identifier && name.equals(((J.Identifier) p).getSimpleName())) {
-                        return "a lambda parameter";
+                        return true;
                     }
                 }
             } else if (v instanceof J.MethodDeclaration || v instanceof J.ClassDeclaration) {
-                return null;
+                return false;
             }
         }
-        return null;
+        return false;
     }
 
     private static boolean isLostRebuild(J j) {
