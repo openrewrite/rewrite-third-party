@@ -233,12 +233,12 @@ final class AwsClientChain {
                     return onReceiver;
                 }
             }
-            return triggered ? new Parsed(null, "the v1 builder is not created in this expression, so it cannot be converted as a whole", failureSite) :
+            return triggered ? new Parsed(null, "its builder isn't created in this expression", failureSite) :
                    Parsed.NOT_APPLICABLE;
         }
         String v2Client = v2ClientForV1Builder(root.getMethodType().getReturnType());
         if (v2Client == null) {
-            return triggered ? new Parsed(null, "no v2 client is known for this v1 builder", failureSite) : Parsed.NOT_APPLICABLE;
+            return triggered ? new Parsed(null, "the recipe doesn't know which v2 client replaces it", failureSite) : Parsed.NOT_APPLICABLE;
         }
 
         AwsClientChain chain = new AwsClientChain(v2Client, cursor, kotlin);
@@ -253,7 +253,7 @@ final class AwsClientChain {
             switch (m.getSimpleName()) {
                 case "withRegion":
                     if (!chain.region(ws, args.get(0))) {
-                        failure = "the region argument has no v2 equivalent";
+                        failure = "its region argument has no v2 equivalent";
                     }
                     break;
                 case "withCredentials":
@@ -303,8 +303,8 @@ final class AwsClientChain {
                             chain.call(ws, ".withRequestHandlers(" + chain.p("java.lang.Object") + ")", handler);
                             ws = indentation(ws);
                         } else if (type == null || !convertibleHandlers.contains(type.getFullyQualifiedName())) {
-                            failure = "request handler `" + (type == null ? handler.printTrimmed(cursor) : type.getClassName()) +
-                                   "` has no ExecutionInterceptor equivalent";
+                            failure = "the request handler `" + (type == null ? handler.printTrimmed(cursor) : type.getClassName()) +
+                                   "` has no `ExecutionInterceptor` equivalent";
                             failureSite = m;
                         } else {
                             interceptors.add(handler);
@@ -319,7 +319,7 @@ final class AwsClientChain {
                     chain.call(ws, ".build()");
                     break;
                 default:
-                    failure = "`" + m.getSimpleName() + "` has no v2 mapping in this recipe";
+                    failure = "the recipe doesn't know the v2 equivalent of `" + m.getSimpleName() + "`";
                     failureSite = m;
             }
         }
@@ -432,7 +432,7 @@ final class AwsClientChain {
                 case "withRegion":
                 case "setRegion":
                     if (args.size() != 1 || !chain.region(ws, args.get(0))) {
-                        failure = "the region argument has no v2 equivalent";
+                        failure = "its region argument has no v2 equivalent";
                     }
                     break;
                 case "withCredentials":
@@ -457,7 +457,7 @@ final class AwsClientChain {
                     chain.call(ws, ".build()");
                     break;
                 default:
-                    failure = "`" + m.getSimpleName() + "` has no v2 mapping in this recipe";
+                    failure = "the recipe doesn't know the v2 equivalent of `" + m.getSimpleName() + "`";
             }
             if (failure != null) {
                 return new Parsed(null, failure, m);
@@ -526,7 +526,7 @@ final class AwsClientChain {
             call(indentation(ws), ".region(Region.of(#{any(" + shim + ")}.getSigningRegion()))", withNewIds(configuration));
             return null;
         }
-        return "the EndpointConfiguration is not created in this method";
+        return "its `EndpointConfiguration` isn't created in this method";
     }
 
     /**
@@ -593,7 +593,8 @@ final class AwsClientChain {
         imports.add("java.net.URI");
         call(ws, ".endpointOverride(URI.create(" + p("java.lang.String") + "))", withScheme(endpoint));
         if (isNullOrBlank(signingRegion)) {
-            warning = "v1 derived the signing region from the endpoint; v2 reads it from the environment. Set `.region(..)` if the environment has none";
+            warning = "AWS SDK v1 took the signing region from this endpoint, but v2 reads it from the environment. " +
+                   "Set `.region(..)` if the environment doesn't have one.";
         } else {
             imports.add("software.amazon.awssdk.regions.Region");
             call(indentation(ws), ".region(Region.of(" + p("java.lang.String") + "))", signingRegion);
@@ -779,24 +780,24 @@ final class AwsClientChain {
             }
             if (!(initializer instanceof J.NewClass) || !TypeUtils.isOfClassType(initializer.getType(), V1_CLIENT_CONFIGURATION) ||
                    !arguments(((J.NewClass) initializer).getArguments()).isEmpty()) {
-                return "the ClientConfiguration is not created in this method";
+                return "its `ClientConfiguration` isn't created in this method";
             }
             for (J.MethodInvocation setter : setters) {
                 String name = setter.getSimpleName().replaceFirst("^(with|set)", "");
                 List<Expression> args = arguments(setter);
                 if (args.size() != 1) {
-                    return "ClientConfiguration `" + setter.getSimpleName() + "` has no v2 mapping in this recipe";
+                    return "the recipe doesn't know the v2 equivalent of `ClientConfiguration." + setter.getSimpleName() + "`";
                 }
                 Expression arg = args.get(0);
                 if (HTTP_SETTINGS.contains(name)) {
                     if (chain.async && "SocketTimeout".equals(name)) {
-                        return "the async client has separate read and write timeouts";
+                        return "the v2 async client splits the socket timeout into a read and a write timeout";
                     }
                     http.put(name, arg);
                 } else if (OVERRIDE_SETTINGS.contains(name)) {
                     override.put(name, arg);
                 } else if (!("Protocol".equals(name) && isHttps(arg))) {
-                    return "ClientConfiguration `" + setter.getSimpleName() + "` has no v2 mapping in this recipe";
+                    return "the recipe doesn't know the v2 equivalent of `ClientConfiguration." + setter.getSimpleName() + "`";
                 }
             }
             if (folded != null) {

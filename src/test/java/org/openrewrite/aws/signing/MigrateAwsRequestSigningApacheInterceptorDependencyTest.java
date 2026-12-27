@@ -489,7 +489,7 @@ class MigrateAwsRequestSigningApacheInterceptorDependencyTest implements Rewrite
                                                 <artifactId>auth</artifactId>
                                                 <version>%s</version>
                                             </dependency>
-                                            <!--~~(Provides awslabs' AWSRequestSigningApacheInterceptor along with types no other dependency provides; remove it by hand once nothing needs them)~~>--><dependency>
+                                            <!--~~(This dependency provides awslabs' `AWSRequestSigningApacheInterceptor` and types that no other dependency provides. Remove it by hand once nothing needs those types.)~~>--><dependency>
                                                 <groupId>aws-java-sdk-custom</groupId>
                                                 <artifactId>core</artifactId>
                                                 <version>1.11.365</version>

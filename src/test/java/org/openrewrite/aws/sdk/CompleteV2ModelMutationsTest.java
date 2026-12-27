@@ -292,18 +292,18 @@ class CompleteV2ModelMutationsTest implements RewriteTest {
                              class Tags {
                                  void loop(List<Tag> tags) {
                                      for (Tag tag : tags) {
-                                         /*~~(v2 models are immutable, and rebuilding `tag`, a for-each variable, does not reach the object v1 changed in place: rebuild the object that holds it instead)~~>*/tag.value("v");
+                                         /*~~(AWS SDK v2 models are immutable, so changing `tag` here no longer changes the original object. Rebuild the object that holds it instead.)~~>*/tag.value("v");
                                      }
                                  }
 
                                  void lambda(List<Tag> tags) {
                                      tags.forEach(tag -> {
-                                         /*~~(v2 models are immutable, and rebuilding `tag`, a lambda parameter, does not reach the object v1 changed in place: rebuild the object that holds it instead)~~>*/tag.key("k").value("v");
+                                         /*~~(AWS SDK v2 models are immutable, so changing `tag` here no longer changes the original object. Rebuild the object that holds it instead.)~~>*/tag.key("k").value("v");
                                      });
                                  }
 
                                  public void parameter(Tag tag) {
-                                     /*~~(v2 models are immutable, and rebuilding `tag`, a parameter, whose caller keeps the object v1 changed in place, does not reach the object v1 changed in place: rebuild the object that holds it instead)~~>*/tag.value("v");
+                                     /*~~(AWS SDK v2 models are immutable, so changing `tag` here no longer changes the original object. Rebuild the object that holds it instead.)~~>*/tag.value("v");
                                  }
 
                                  Tag local(Tag source) {
@@ -349,13 +349,13 @@ class CompleteV2ModelMutationsTest implements RewriteTest {
                              class Tags {
                                  void loop(List<Tag> tags, List<Tag> out) {
                                      for (Tag tag : tags) {
-                                         /*~~(v2 models are immutable, and rebuilding `tag`, a for-each variable, does not reach the object v1 changed in place: rebuild the object that holds it instead)~~>*/tag = tag.toBuilder().value("v").build();
+                                         /*~~(AWS SDK v2 models are immutable, so changing `tag` here no longer changes the original object. Rebuild the object that holds it instead.)~~>*/tag = tag.toBuilder().value("v").build();
                                          out.add(tag);
                                      }
                                  }
 
                                  public void parameter(Tag tag, List<Tag> out) {
-                                     /*~~(v2 models are immutable, and rebuilding `tag`, a parameter, whose caller keeps the object v1 changed in place, does not reach the object v1 changed in place: rebuild the object that holds it instead)~~>*/tag = tag.toBuilder().value("v").build();
+                                     /*~~(AWS SDK v2 models are immutable, so changing `tag` here no longer changes the original object. Rebuild the object that holds it instead.)~~>*/tag = tag.toBuilder().value("v").build();
                                      out.add(tag);
                                  }
                              }
@@ -407,19 +407,19 @@ class CompleteV2ModelMutationsTest implements RewriteTest {
                              class Tags {
                                  void loop(List<Tag> tags) {
                                      for (Tag tag : tags) {
-                                         /*~~(v2 models are immutable, and rebuilding `tag`, a for-each variable, does not reach the object v1 changed in place: rebuild the object that holds it instead)~~>*/tag.value("v");
+                                         /*~~(AWS SDK v2 models are immutable, so changing `tag` here no longer changes the original object. Rebuild the object that holds it instead.)~~>*/tag.value("v");
                                      }
                                  }
 
                                  void lambda(List<Tag> tags) {
                                      tags.forEach(tag -> {
-                                         /*~~(v2 models are immutable, and rebuilding `tag`, a lambda parameter, does not reach the object v1 changed in place: rebuild the object that holds it instead)~~>*/tag.key("k").value("v");
+                                         /*~~(AWS SDK v2 models are immutable, so changing `tag` here no longer changes the original object. Rebuild the object that holds it instead.)~~>*/tag.key("k").value("v");
                                      });
                                  }
 
                                  void readAgain(List<Tag> tags, List<Tag> out) {
                                      for (Tag tag : tags) {
-                                         /*~~(v2 models are immutable, and rebuilding `tag`, a for-each variable, does not reach the object v1 changed in place: rebuild the object that holds it instead)~~>*/tag = tag.toBuilder().value("v").build();
+                                         /*~~(AWS SDK v2 models are immutable, so changing `tag` here no longer changes the original object. Rebuild the object that holds it instead.)~~>*/tag = tag.toBuilder().value("v").build();
                                          out.add(tag);
                                      }
                                  }
@@ -465,14 +465,14 @@ class CompleteV2ModelMutationsTest implements RewriteTest {
                              class Tags {
                                  void finalVariable(List<Tag> tags, List<Tag> out) {
                                      for (final Tag tag : tags) {
-                                         /*~~(v2 models are immutable, and rebuilding `tag`, a for-each variable, does not reach the object v1 changed in place: rebuild the object that holds it instead)~~>*/tag.value("v");
+                                         /*~~(AWS SDK v2 models are immutable, so changing `tag` here no longer changes the original object. Rebuild the object that holds it instead.)~~>*/tag.value("v");
                                          out.add(tag);
                                      }
                                  }
 
                                  void captured(List<Tag> tags, List<Tag> out, Executor executor) {
                                      for (Tag tag : tags) {
-                                         /*~~(v2 models are immutable, and rebuilding `tag`, a for-each variable, does not reach the object v1 changed in place: rebuild the object that holds it instead)~~>*/tag.value("v");
+                                         /*~~(AWS SDK v2 models are immutable, so changing `tag` here no longer changes the original object. Rebuild the object that holds it instead.)~~>*/tag.value("v");
                                          executor.execute(() -> out.add(tag));
                                      }
                                  }
@@ -501,7 +501,7 @@ class CompleteV2ModelMutationsTest implements RewriteTest {
 
                              class Tags {
                                  public void parameter(Tag tag) {
-                                     /*~~(v2 models are immutable, and rebuilding `tag`, a parameter, whose caller keeps the object v1 changed in place, does not reach the object v1 changed in place: rebuild the object that holds it instead)~~>*/tag.key("k").value("v");
+                                     /*~~(AWS SDK v2 models are immutable, so changing `tag` here no longer changes the original object. Rebuild the object that holds it instead.)~~>*/tag.key("k").value("v");
                                  }
                              }
                              """

@@ -72,8 +72,8 @@ public class MigrateZipkinSqsMessageTracing extends ScanningRecipe<MigrateZipkin
            "builder's `ClientOverrideConfiguration`. The zipkin-aws dependency is removed from modules " +
            "where nothing else, such as Kotlin sources, still uses it.";
 
-    private static final String UNMOVED = "zipkin-aws' request handler is now an AWS SDK v2 `ExecutionInterceptor`, which this " +
-           "call cannot take: add it to the client's `ClientOverrideConfiguration`";
+    private static final String UNMOVED = "The zipkin-aws request handler is now an AWS SDK v2 `ExecutionInterceptor`, which " +
+           "this call can't take. Add it to the client's `ClientOverrideConfiguration` instead.";
 
     @Getter
     transient AwsSdkV1Remnants remnants = new AwsSdkV1Remnants(this);

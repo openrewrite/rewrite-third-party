@@ -41,6 +41,10 @@ final class InterceptorSite {
     @Nullable
     String unmigratable;
 
+    // the same reason as a clause that follows "because", for the marker on the code
+    @Nullable
+    String because;
+
     // vc.inreach's interceptor, which takes an `AWSSigner(credentials, region, service, clock)`
     boolean inreach;
 
@@ -73,7 +77,12 @@ final class InterceptorSite {
     }
 
     private InterceptorSite unmigratable(String reason) {
+        return unmigratable(reason, Character.toLowerCase(reason.charAt(0)) + reason.substring(1));
+    }
+
+    private InterceptorSite unmigratable(String reason, String because) {
         this.unmigratable = reason;
+        this.because = because;
         return this;
     }
 
@@ -98,7 +107,8 @@ final class InterceptorSite {
                 if (inreach || TypeUtils.isOfClassType(supertype, INTERCEPTOR)) {
                     InterceptorSite site = new InterceptorSite(classDecl.getName(), new Cursor(getCursor(), classDecl.getName()));
                     site.inreach = inreach;
-                    s.add(site.unmigratable("Extends the interceptor, so there is no construction site to replace"));
+                    s.add(site.unmigratable("Extends the interceptor, so there is no construction site to replace",
+                           "the recipe can't replace a superclass"));
                 }
                 return super.visitClassDeclaration(classDecl, s);
             }
@@ -122,7 +132,7 @@ final class InterceptorSite {
     private static InterceptorSite analyze(J.NewClass nc, Cursor cursor) {
         InterceptorSite site = new InterceptorSite(nc, cursor);
         if (nc.getBody() != null) {
-            return site.unmigratable("Anonymous subclass of the interceptor");
+            return site.unmigratable("Anonymous subclass of the interceptor", "the recipe can't replace an anonymous subclass");
         }
         List<Expression> args = arguments(nc);
         if (args.size() == 3) {
@@ -130,7 +140,8 @@ final class InterceptorSite {
         } else if (args.size() == 4) {
             return v2(site, args, cursor);
         }
-        return site.unmigratable("Unrecognised constructor with " + args.size() + " arguments");
+        return site.unmigratable("Unrecognised constructor with " + args.size() + " arguments",
+               "the recipe doesn't know its constructor with " + args.size() + (args.size() == 1 ? " argument" : " arguments"));
     }
 
     static List<Expression> arguments(J.NewClass nc) {
@@ -148,7 +159,8 @@ final class InterceptorSite {
         site.inreach = true;
         List<Expression> args = arguments(nc);
         if (nc.getBody() != null || args.size() != 1) {
-            return site.unmigratable("Unrecognised construction of vc.inreach's interceptor");
+            return site.unmigratable("Unrecognised construction of vc.inreach's interceptor",
+                   "the recipe doesn't know this way of creating it");
         }
         J.NewClass signer;
         J signerTree = nc;
@@ -211,7 +223,8 @@ final class InterceptorSite {
             List<Expression> applyArgs = apply.getArguments();
             if (applyArgs.size() != 1 || !(applyArgs.get(0) instanceof J.Lambda) ||
                    !(((J.Lambda) applyArgs.get(0)).getBody() instanceof J.Block)) {
-                return site.unmigratable("Unrecognised configuration block on the signer `" + signer + "`");
+                return site.unmigratable("Unrecognised configuration block on the signer `" + signer + "`",
+                       "the recipe can't read the configuration block on the signer `" + signer + "`");
             }
             for (Statement s : ((J.Block) ((J.Lambda) applyArgs.get(0)).getBody()).getStatements()) {
                 String property = applyProperty(s);
@@ -286,7 +299,8 @@ final class InterceptorSite {
     private static InterceptorSite v2(InterceptorSite site, List<Expression> args, Cursor cursor) {
         site.presign = true;
         if (!(args.get(1) instanceof J.Identifier) || !(args.get(3) instanceof J.MethodInvocation)) {
-            return site.unmigratable("Unrecognised signer or presign parameters");
+            return site.unmigratable("Unrecognised signer or presign parameters",
+                   "the recipe can't read its signer or presign parameters");
         }
         J.MethodInvocation build = (J.MethodInvocation) args.get(3);
         if (!"build".equals(build.getSimpleName()) || !(build.getSelect() instanceof J.Identifier)) {

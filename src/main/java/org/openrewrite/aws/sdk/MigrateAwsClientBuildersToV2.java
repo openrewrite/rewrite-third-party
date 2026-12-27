@@ -106,7 +106,7 @@ public class MigrateAwsClientBuildersToV2 extends ScanningRecipe<Set<String>> {
             public J visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
                 J.MethodInvocation m = (J.MethodInvocation) super.visitMethodInvocation(method, ctx);
                 if (isBuilderGetter(m)) {
-                    return SearchResult.found(m, "v2 client builders have no getters: keep the value set on the builder in a variable and read that");
+                    return SearchResult.found(m, "Client builders have no getters in AWS SDK v2. Keep the value you set on the builder in a variable and read that.");
                 }
                 if (isChainElement(m) && !extendsChain(m)) {
                     return apply(m, parseChain(m, getCursor(), convertibleHandlers, false), ctx);
@@ -117,12 +117,12 @@ public class MigrateAwsClientBuildersToV2 extends ScanningRecipe<Set<String>> {
                 }
                 if (TypeUtils.isOfClassType(mt.getDeclaringType(), V1_CLIENT_CONFIGURATION) &&
                        UNFOLDED_CLIENT_SETTING.matcher(m.getSimpleName()).matches()) {
-                    return SearchResult.found(m, "AWS SDK v1 ClientConfiguration setting not migrated: build the client from a local `new ClientConfiguration()` so it can be folded into the v2 builder");
+                    return SearchResult.found(m, "This AWS SDK v1 client setting wasn't migrated. Build the client from a local `new ClientConfiguration()` so the setting can move to the v2 builder.");
                 }
                 String declaring = mt.getDeclaringType().getFullyQualifiedName();
                 if (("setEndpoint".equals(m.getSimpleName()) || "setRegion".equals(m.getSimpleName())) &&
                        (V1_CLIENT_BASE.equals(declaring) || declaring.startsWith("com.amazonaws.services.") && !declaring.contains(".model."))) {
-                    return SearchResult.found(m, "v2 clients are immutable: move this endpoint or region into the client builder");
+                    return SearchResult.found(m, "Clients are immutable in AWS SDK v2. Set this endpoint or region on the client builder instead.");
                 }
                 return m;
             }
@@ -132,7 +132,7 @@ public class MigrateAwsClientBuildersToV2 extends ScanningRecipe<Set<String>> {
                 J.NewClass n = (J.NewClass) super.visitNewClass(newClass, ctx);
                 if (TypeUtils.isOfClassType(n.getType(), V1_ENDPOINT_CONFIGURATION)) {
                     // Consumed by an enclosing chain when it is converted; otherwise left for a manual fix
-                    return SearchResult.found(n, "AWS SDK v1 EndpointConfiguration not migrated: pass the endpoint and region to the v2 client builder");
+                    return SearchResult.found(n, "This AWS SDK v1 `EndpointConfiguration` wasn't migrated. Pass its endpoint and region to the v2 client builder.");
                 }
                 return apply(n, parseConstructor(n, getCursor(), false), ctx);
             }
@@ -146,7 +146,7 @@ public class MigrateAwsClientBuildersToV2 extends ScanningRecipe<Set<String>> {
 
             private J apply(Expression original, Parsed parsed, ExecutionContext ctx) {
                 if (parsed.failure != null) {
-                    String message = "AWS SDK v1 client not migrated: " + parsed.failure;
+                    String message = "This AWS SDK v1 client wasn't migrated because " + parsed.failure + ".";
                     J site = parsed.failureSite;
                     if (site == null || site == original) {
                         return SearchResult.found(original, message);

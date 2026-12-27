@@ -73,7 +73,7 @@ class FindAwsSdkV1RemnantsTest implements RewriteTest {
                              """,
                       """
                              import com.amazonaws.services.lambda.runtime.Context;
-                             /*~~(AWS SDK v1 type com.amazonaws.services.s3.AmazonS3)~~>*/import com.amazonaws.services.s3.AmazonS3;
+                             /*~~(This still uses `com.amazonaws.services.s3.AmazonS3` from AWS SDK v1.)~~>*/import com.amazonaws.services.s3.AmazonS3;
                              import com.amazonaws.xray.AWSXRay;
 
                              class Handler {
@@ -101,7 +101,7 @@ class FindAwsSdkV1RemnantsTest implements RewriteTest {
                              }
                              """,
                       """
-                             /*~~(AWS SDK v1 type com.amazonaws.services.kinesis.clientlibrary.interfaces.v2.IRecordProcessor)~~>*/import com.amazonaws.services.kinesis.clientlibrary.interfaces.v2.IRecordProcessor;
+                             /*~~(This still uses `com.amazonaws.services.kinesis.clientlibrary.interfaces.v2.IRecordProcessor` from Kinesis Client Library 1.x, which only works with AWS SDK v1.)~~>*/import com.amazonaws.services.kinesis.clientlibrary.interfaces.v2.IRecordProcessor;
 
                              abstract class Processor implements IRecordProcessor {
                              }
@@ -129,7 +129,7 @@ class FindAwsSdkV1RemnantsTest implements RewriteTest {
                              class Uploader {
                                  void upload() {
                                      /*AWS SDK for Java v2 migration: Transform for listNextBatchOfObjects method not supported.*/
-                                     /*~~(AWS SDK v2 migration TODO)~~>*/System.out.println();
+                                     /*~~(AWS's v2 migration couldn't convert this and left a TODO comment.)~~>*/System.out.println();
                                  }
                              }
                              """
@@ -159,7 +159,7 @@ class FindAwsSdkV1RemnantsTest implements RewriteTest {
                                  </dependencies>
                              </project>
                              """,
-                      spec -> spec.after(actual -> assertThat(actual).contains("<!--~~(AWS SDK v1 dependency: ").contains("com.amazonaws:aws-java-sdk-core:").actual())
+                      spec -> spec.after(actual -> assertThat(actual).contains("<!--~~(This dependency keeps AWS SDK v1 in the build through `").contains("com.amazonaws:aws-java-sdk-core:").actual())
                )
         );
     }
@@ -344,7 +344,7 @@ class FindAwsSdkV1RemnantsTest implements RewriteTest {
                              </beans>
                              """,
                       """
-                             <!--~~(AWS SDK v1 references: com.amazonaws.services.dynamodbv2.datamodeling.DynamoDBMapper)~~>--><beans>
+                             <!--~~(This file still needs AWS SDK v1 because it refers to `com.amazonaws.services.dynamodbv2.datamodeling.DynamoDBMapper`.)~~>--><beans>
                                  <bean class="com.amazonaws.services.dynamodbv2.datamodeling.DynamoDBMapper"/>
                              </beans>
                              """,

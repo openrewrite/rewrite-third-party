@@ -141,7 +141,7 @@ public class MigrateAwsSdkV1Kotlin extends Recipe {
                            return m.withName(m.getName().withSimpleName("id"));
                        }
                        return isV1Sdk(mt.getDeclaringType().getFullyQualifiedName()) ?
-                              SearchResult.found(m, "AWS SDK v1 call not migrated in Kotlin") : m;
+                              SearchResult.found(m, "The migration can't convert this AWS SDK v1 call in Kotlin. Replace it with the v2 call by hand.") : m;
                    }
 
                    @Override
@@ -156,7 +156,7 @@ public class MigrateAwsSdkV1Kotlin extends Recipe {
                            return credentials;
                        }
                        if (TypeUtils.isOfClassType(n.getType(), V1_ENDPOINT_CONFIGURATION)) {
-                           return SearchResult.found(n, "AWS SDK v1 EndpointConfiguration not migrated: pass the endpoint and region to the v2 client builder");
+                           return SearchResult.found(n, "This AWS SDK v1 `EndpointConfiguration` wasn't migrated. Pass its endpoint and region to the v2 client builder.");
                        }
                        J exception = serviceException(n, ctx);
                        if (exception != null) {
@@ -172,7 +172,7 @@ public class MigrateAwsSdkV1Kotlin extends Recipe {
                        }
                        JavaType.FullyQualified type = TypeUtils.asFullyQualified(n.getType());
                        return type != null && isV1Sdk(type.getFullyQualifiedName()) ?
-                              SearchResult.found(n, "AWS SDK v1 construction not migrated in Kotlin") : n;
+                              SearchResult.found(n, "The migration can't convert this AWS SDK v1 object in Kotlin. Create the v2 one by hand.") : n;
                    }
 
                    @Override
@@ -222,7 +222,7 @@ public class MigrateAwsSdkV1Kotlin extends Recipe {
 
                    private J apply(Expression original, Parsed parsed, ExecutionContext ctx) {
                        if (parsed.failure != null) {
-                           return SearchResult.found(original, "AWS SDK v1 client not migrated: " + parsed.failure);
+                           return SearchResult.found(original, "This AWS SDK v1 client wasn't migrated because " + parsed.failure + ".");
                        }
                        AwsClientChain chain = parsed.chain;
                        if (chain == null) {

@@ -145,7 +145,7 @@ class AwsAsyncClientCallsTest implements RewriteTest {
 
                              class Producer {
                                  void send(AmazonSQSAsync sqs, SendMessageRequest request, AsyncHandler<SendMessageRequest, SendMessageResult> handler) {
-                                     /*~~(AsyncHandler callbacks have no v2 equivalent: call sendMessage(request) and attach the callback with whenComplete)~~>*/sqs.sendMessageAsync(request, handler);
+                                     /*~~(AWS SDK v2 has no `AsyncHandler` callbacks. Call `sendMessage(request)` and attach the callback with `whenComplete`.)~~>*/sqs.sendMessageAsync(request, handler);
                                  }
                              }
                              """

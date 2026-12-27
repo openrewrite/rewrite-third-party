@@ -466,8 +466,9 @@ public class ReplaceAwsRequestSigningApacheInterceptor extends ScanningRecipe<Re
         private <T extends J> T markUnmigratable(T tree, InterceptorSite site, ExecutionContext ctx) {
             String reason = site.unmigratable != null ? site.unmigratable : "No shim could be placed for this project";
             remnants.insertRow(ctx, new AwsRequestSigningRemnants.Row(path, "unmigratable site", site.text + ": " + reason));
-            return SearchResult.found(tree, "Not migrated off " + (site.inreach ? "vc.inreach's AWSSigningRequestInterceptor" :
-                   "awslabs' AWSRequestSigningApacheInterceptor") + ": " + reason);
+            return SearchResult.found(tree, "This still uses " + (site.inreach ? "vc.inreach's `AWSSigningRequestInterceptor`" :
+                   "awslabs' `AWSRequestSigningApacheInterceptor`") + " because " +
+                   (site.because != null ? site.because : "the recipe found no place in this project for the class that replaces it") + ".");
         }
 
         private J rewrite(J.NewClass nc, InterceptorSite site, ExecutionContext ctx) {

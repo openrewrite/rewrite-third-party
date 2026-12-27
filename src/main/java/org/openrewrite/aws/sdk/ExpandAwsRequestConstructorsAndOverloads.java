@@ -41,10 +41,10 @@ import static java.util.Collections.singletonList;
  */
 public class ExpandAwsRequestConstructorsAndOverloads extends Recipe {
 
-    static final String UNKNOWN_CONSTRUCTOR = "AWS SDK v1 constructor with arguments that is not in the expansion table; " +
-           "rewrite it as new X().withY(..) so v2-migration can convert it";
-    static final String UNKNOWN_OVERLOAD = "AWS SDK v1 client convenience overload that is not in the expansion table; " +
-           "pass a request object instead so v2-migration can convert it";
+    static final String UNKNOWN_CONSTRUCTOR = "This recipe doesn't know what the arguments of this AWS SDK v1 constructor " +
+           "stand for. Rewrite it as `new X().withY(..)` so the v2 migration can convert it.";
+    static final String UNKNOWN_OVERLOAD = "This recipe doesn't know how to convert this AWS SDK v1 client call. If there is an " +
+           "overload that takes a request object, call that one so the v2 migration can convert it.";
 
     private static final String SQS = "com.amazonaws.services.sqs.";
     private static final String SNS = "com.amazonaws.services.sns.";

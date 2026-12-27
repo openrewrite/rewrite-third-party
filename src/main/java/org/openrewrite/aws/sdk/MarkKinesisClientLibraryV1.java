@@ -37,13 +37,11 @@ import java.util.concurrent.ConcurrentHashMap;
 @EqualsAndHashCode(callSuper = false)
 public class MarkKinesisClientLibraryV1 extends ScanningRecipe<MarkKinesisClientLibraryV1.Accumulator> {
 
-    private static final String KCL_TEXT = AwsSdkV1Remnants.UNMIGRATABLE_MARKER_PREFIX + ": Kinesis Client Library 1.x " +
-           "(`com.amazonaws:amazon-kinesis-client`) only works with SDK v1 and has no drop-in v2 release. Port this consumer " +
-           "to KCL 2.x/3.x (`software.amazon.kinesis:amazon-kinesis-client`: `Scheduler`, `ShardRecordProcessor`, " +
-           "v2 `KinesisAsyncClient`/`DynamoDbAsyncClient`/`CloudWatchAsyncClient`).";
-
-    public static final String CODE_MARKER = KCL_TEXT +
-           " Clients passed in here were migrated to v2, so this code will not compile until it is ported.";
+    public static final String CODE_MARKER = AwsSdkV1Remnants.UNMIGRATABLE_MARKER_PREFIX + " here because Kinesis Client " +
+           "Library 1.x only works with that version. Port this consumer to KCL 2.x or 3.x " +
+           "(`software.amazon.kinesis:amazon-kinesis-client`), which uses `Scheduler`, `ShardRecordProcessor` and the v2 async " +
+           "clients for Kinesis, DynamoDB and CloudWatch. The clients passed to it are already v2 clients, so the code won't " +
+           "compile until then.";
 
     @Getter
     final String displayName = "Mark Kinesis Client Library 1.x";

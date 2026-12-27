@@ -190,8 +190,8 @@ public class MigrateSharedAwsClientConfiguration extends ScanningRecipe<MigrateS
                            .apply(getCursor(), m.getCoordinates().replace());
                 }
                 if (TypeUtils.isOfClassType(mt.getDeclaringType(), V1_CLIENT_CONFIGURATION) && !SUPPORTED.matcher(m.getSimpleName()).matches()) {
-                    return SearchResult.found(m, "AWS SDK v1 ClientConfiguration setting with no v2 equivalent in " +
-                           AwsClientConfigurationShim.SHIM);
+                    return SearchResult.found(m, "This AWS SDK v1 `ClientConfiguration` setting has no equivalent in the `" +
+                           AwsClientConfigurationShim.SHIM + "` class that replaces it.");
                 }
                 return m;
             }

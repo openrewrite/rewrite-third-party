@@ -153,7 +153,7 @@ class MigrateZipkinSqsMessageTracingTest implements RewriteTest {
                                         SqsAsyncClient client(RequestHandler2 metrics) {
                                             return SqsAsyncClient.builder()
                                                     .region(Region.of("eu-west-1"))
-                                                    .requestHandlers(/*~~(zipkin-aws' request handler is now an AWS SDK v2 `ExecutionInterceptor`, which this call cannot take: add it to the client's `ClientOverrideConfiguration`)~~>*/SqsMessageTracing.create(Tracing.current()).executionInterceptor(), metrics)
+                                                    .requestHandlers(/*~~(The zipkin-aws request handler is now an AWS SDK v2 `ExecutionInterceptor`, which this call can't take. Add it to the client's `ClientOverrideConfiguration` instead.)~~>*/SqsMessageTracing.create(Tracing.current()).executionInterceptor(), metrics)
                                                     .build();
                                         }
                                     }

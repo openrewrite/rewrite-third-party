@@ -113,14 +113,15 @@ public class FindDeclaredDependency extends ScanningRecipe<Set<String>> {
                         for (ResolvedDependency r : DeclaredDependencies.broughtIn(sf, d, ctx)) {
                             if (matches(r.getGroupId(), r.getArtifactId(), r.getVersion(), versions)) {
                                 found.computeIfAbsent(d.getTreeId(), k -> new LinkedHashSet<>())
-                                       .add(r.getGroupId() + ":" + r.getArtifactId() + ":" + r.getVersion() +
-                                              " via " + d.getGroupId() + ":" + d.getArtifactId());
+                                       .add("`" + d.getGroupId() + ":" + d.getArtifactId() + "` brings in `" +
+                                              r.getGroupId() + ":" + r.getArtifactId() + ":" + r.getVersion() + "`.");
                             }
                         }
                     }
                 }
                 Map<UUID, String> descriptions = new HashMap<>();
-                found.forEach((id, matched) -> descriptions.put(id, String.join(", ", matched)));
+                found.forEach((id, matched) -> descriptions.put(id, matched.size() == 1 ? matched.iterator().next() :
+                       "- " + String.join("\n- ", matched)));
                 return DeclaredDependencies.mark(sf, descriptions);
             }
         };

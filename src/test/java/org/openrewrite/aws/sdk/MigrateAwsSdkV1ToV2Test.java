@@ -372,7 +372,7 @@ class MigrateAwsSdkV1ToV2Test implements RewriteTest {
                              """,
                       spec -> spec.after(actual -> assertThat(actual)
                              .doesNotContain("com.amazonaws", "index = index.toBuilder()")
-                             .contains("/*~~(v2 models are immutable, and rebuilding `index`, a for-each variable,")
+                             .contains("/*~~(AWS SDK v2 models are immutable, so changing `index` here no longer changes the original object.")
                              .contains("~~>*/index.provisionedThroughput(ProvisionedThroughput.builder()")
                              .actual())
                )

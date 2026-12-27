@@ -87,7 +87,7 @@ class FindAwsRequestSigningApacheInterceptorTest implements RewriteTest {
                       srcMainJava(
                              java(
                                     InterceptorStubs.INTERCEPTOR_JAVA,
-                                    "/*~~(Vendored copy of awslabs' AWSRequestSigningApacheInterceptor)~~>*/" + InterceptorStubs.INTERCEPTOR_JAVA,
+                                    "/*~~(This is a vendored copy of awslabs' `AWSRequestSigningApacheInterceptor`.)~~>*/" + InterceptorStubs.INTERCEPTOR_JAVA,
                                     spec -> spec.path("com/amazonaws/http/AWSRequestSigningApacheInterceptor.java")
                              ),
                              java(
@@ -95,7 +95,7 @@ class FindAwsRequestSigningApacheInterceptorTest implements RewriteTest {
                                            package com.amazonaws.http;
                                            """,
                                     """
-                                           /*~~(package-info.java of the vendored com.amazonaws.http package)~~>*/package com.amazonaws.http;
+                                           /*~~(This `package-info.java` belongs to the vendored `com.amazonaws.http` package.)~~>*/package com.amazonaws.http;
                                            """,
                                     spec -> spec.path("com/amazonaws/http/package-info.java")
                              ),

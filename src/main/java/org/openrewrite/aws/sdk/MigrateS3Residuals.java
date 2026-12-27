@@ -370,7 +370,7 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
                 bucketContext |= bucket;
                 changes.insertRow(ctx, new S3ResidualChanges.Row(sourcePath, "CannedAccessControlList." + fa.getSimpleName(), "unmigrated",
                        "No " + v2Enum + " constant"));
-                return SearchResult.found(fa, "v2 " + v2Enum + " has no equivalent of " + fa.getSimpleName());
+                return SearchResult.found(fa, "`" + v2Enum + "` in AWS SDK v2 has no equivalent of `" + fa.getSimpleName() + "`.");
             }
             String fqn = "software.amazon.awssdk.services.s3.model." + v2Enum;
             maybeRemoveImport(CANNED_ACL);
@@ -485,8 +485,8 @@ public class MigrateS3Residuals extends ScanningRecipe<MigrateS3Residuals.Accumu
                         return m;
                     }
                     changes.insertRow(ctx, new S3ResidualChanges.Row(sourcePath, m.getSimpleName(), "unmigrated", "Mockito stub"));
-                    return SearchResult.found(m, "Stubs a v1-only method: stub the v2 call that " + S3Shims.PRESIGNER_HOLDER +
-                           " makes instead");
+                    return SearchResult.found(m, "This method only exists in AWS SDK v1. Stub or verify the v2 call that `" + S3Shims.PRESIGNER_HOLDER +
+                           "` makes instead.");
                 }
                 if (m.getSelect() == null) {
                     return m;

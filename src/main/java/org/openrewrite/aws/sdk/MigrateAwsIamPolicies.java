@@ -130,7 +130,8 @@ public class MigrateAwsIamPolicies extends Recipe {
         }
     }
 
-    static final String UNSUPPORTED = "AWS SDK v1 IAM policy shape not converted to software.amazon.awssdk.policybuilder.iam";
+    static final String UNSUPPORTED = "The migration can't convert this part of an AWS SDK v1 IAM policy. Rewrite it by hand " +
+           "with the builders in `software.amazon.awssdk.policybuilder.iam`.";
 
     @Getter
     final String displayName = "Migrate AWS SDK v1 IAM policy builder to `iam-policy-builder`";
