@@ -30,7 +30,7 @@ class MigrateEncryptionSdkKmsMasterKeyProviderTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipe(new MigrateEncryptionSdkKmsMasterKeyProvider())
-               .parser(JavaParser.fromJavaVersion()
+          .parser(JavaParser.fromJavaVersion()
                       .classpathFromResources(new InMemoryExecutionContext(),
                              "aws-java-sdk-core",
                              "aws-java-sdk-kms",
@@ -46,86 +46,86 @@ class MigrateEncryptionSdkKmsMasterKeyProviderTest implements RewriteTest {
     @Test
     void credentialsProviderAndRegion() {
         rewriteRun(
-               //language=java
-               java(
-                      """
-                             import com.amazonaws.auth.AWSCredentialsProvider;
-                             import com.amazonaws.encryptionsdk.kms.KmsMasterKeyProvider;
+          //language=java
+          java(
+            """
+              import com.amazonaws.auth.AWSCredentialsProvider;
+              import com.amazonaws.encryptionsdk.kms.KmsMasterKeyProvider;
 
-                             class Encryption {
-                                 KmsMasterKeyProvider keyProvider(AWSCredentialsProvider credentials, String keyArn) {
-                                     return KmsMasterKeyProvider.builder()
-                                             .withCredentials(credentials)
-                                             .withDefaultRegion("us-east-1")
-                                             .buildStrict(keyArn);
-                                 }
-                             }
-                             """,
-                      """
-                             import com.amazonaws.auth.AWSCredentialsProvider;
-                             import com.amazonaws.encryptionsdk.kmssdkv2.KmsMasterKeyProvider;
-                             import software.amazon.awssdk.regions.Region;
-                             import software.amazon.awssdk.services.kms.KmsClient;
+              class Encryption {
+                  KmsMasterKeyProvider keyProvider(AWSCredentialsProvider credentials, String keyArn) {
+                      return KmsMasterKeyProvider.builder()
+                              .withCredentials(credentials)
+                              .withDefaultRegion("us-east-1")
+                              .buildStrict(keyArn);
+                  }
+              }
+              """,
+            """
+              import com.amazonaws.auth.AWSCredentialsProvider;
+              import com.amazonaws.encryptionsdk.kmssdkv2.KmsMasterKeyProvider;
+              import software.amazon.awssdk.regions.Region;
+              import software.amazon.awssdk.services.kms.KmsClient;
 
-                             class Encryption {
-                                 KmsMasterKeyProvider keyProvider(AWSCredentialsProvider credentials, String keyArn) {
-                                     return KmsMasterKeyProvider.builder()
-                                             .builderSupplier(() -> KmsClient.builder().credentialsProvider(credentials))
-                                             .defaultRegion(Region.of("us-east-1"))
-                                             .buildStrict(keyArn);
-                                 }
-                             }
-                             """
-               )
+              class Encryption {
+                  KmsMasterKeyProvider keyProvider(AWSCredentialsProvider credentials, String keyArn) {
+                      return KmsMasterKeyProvider.builder()
+                              .builderSupplier(() -> KmsClient.builder().credentialsProvider(credentials))
+                              .defaultRegion(Region.of("us-east-1"))
+                              .buildStrict(keyArn);
+                  }
+              }
+              """
+          )
         );
     }
 
     @Test
     void staticCredentials() {
         rewriteRun(
-               //language=java
-               java(
-                      """
-                             import com.amazonaws.auth.BasicAWSCredentials;
-                             import com.amazonaws.encryptionsdk.kms.KmsMasterKeyProvider;
+          //language=java
+          java(
+            """
+              import com.amazonaws.auth.BasicAWSCredentials;
+              import com.amazonaws.encryptionsdk.kms.KmsMasterKeyProvider;
 
-                             class Encryption {
-                                 KmsMasterKeyProvider keyProvider(String keyArn) {
-                                     return KmsMasterKeyProvider.builder().withCredentials(new BasicAWSCredentials("a", "b")).buildDiscovery();
-                                 }
-                             }
-                             """,
-                      """
-                             import com.amazonaws.auth.BasicAWSCredentials;
-                             import com.amazonaws.encryptionsdk.kmssdkv2.KmsMasterKeyProvider;
-                             import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
-                             import software.amazon.awssdk.services.kms.KmsClient;
+              class Encryption {
+                  KmsMasterKeyProvider keyProvider(String keyArn) {
+                      return KmsMasterKeyProvider.builder().withCredentials(new BasicAWSCredentials("a", "b")).buildDiscovery();
+                  }
+              }
+              """,
+            """
+              import com.amazonaws.auth.BasicAWSCredentials;
+              import com.amazonaws.encryptionsdk.kmssdkv2.KmsMasterKeyProvider;
+              import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+              import software.amazon.awssdk.services.kms.KmsClient;
 
-                             class Encryption {
-                                 KmsMasterKeyProvider keyProvider(String keyArn) {
-                                     return KmsMasterKeyProvider.builder().builderSupplier(() -> KmsClient.builder().credentialsProvider(StaticCredentialsProvider.create(new BasicAWSCredentials("a", "b")))).buildDiscovery();
-                                 }
-                             }
-                             """
-               )
+              class Encryption {
+                  KmsMasterKeyProvider keyProvider(String keyArn) {
+                      return KmsMasterKeyProvider.builder().builderSupplier(() -> KmsClient.builder().credentialsProvider(StaticCredentialsProvider.create(new BasicAWSCredentials("a", "b")))).buildDiscovery();
+                  }
+              }
+              """
+          )
         );
     }
 
     @Test
     void clientBuilderIsMarked() {
         rewriteRun(
-               //language=java
-               java(
-                      """
-                             import com.amazonaws.encryptionsdk.kms.KmsMasterKeyProvider;
-                             import com.amazonaws.services.kms.AWSKMSClientBuilder;
+          //language=java
+          java(
+            """
+              import com.amazonaws.encryptionsdk.kms.KmsMasterKeyProvider;
+              import com.amazonaws.services.kms.AWSKMSClientBuilder;
 
-                             class Encryption {
-                                 KmsMasterKeyProvider keyProvider(AWSKMSClientBuilder kms, String keyArn) {
-                                     return KmsMasterKeyProvider.builder().withClientBuilder(kms).buildStrict(keyArn);
-                                 }
-                             }
-                             """,
+              class Encryption {
+                  KmsMasterKeyProvider keyProvider(AWSKMSClientBuilder kms, String keyArn) {
+                      return KmsMasterKeyProvider.builder().withClientBuilder(kms).buildStrict(keyArn);
+                  }
+              }
+              """,
                       """
                              import com.amazonaws.encryptionsdk.kmssdkv2.KmsMasterKeyProvider;
                              import com.amazonaws.services.kms.AWSKMSClientBuilder;
@@ -136,25 +136,25 @@ class MigrateEncryptionSdkKmsMasterKeyProviderTest implements RewriteTest {
                                  }
                              }
                              """
-               )
+          )
         );
     }
 
     @Test
     void regionalClientSupplierImplementationIsMarked() {
         rewriteRun(
-               //language=java
-               java(
-                      """
-                             import com.amazonaws.encryptionsdk.kms.KmsMasterKeyProvider;
-                             import com.amazonaws.services.kms.AWSKMS;
+          //language=java
+          java(
+            """
+              import com.amazonaws.encryptionsdk.kms.KmsMasterKeyProvider;
+              import com.amazonaws.services.kms.AWSKMS;
 
-                             class Clients implements KmsMasterKeyProvider.RegionalClientSupplier {
-                                 public AWSKMS getClient(String region) {
-                                     return null;
-                                 }
-                             }
-                             """,
+              class Clients implements KmsMasterKeyProvider.RegionalClientSupplier {
+                  public AWSKMS getClient(String region) {
+                      return null;
+                  }
+              }
+              """,
                       """
                              import com.amazonaws.encryptionsdk.kmssdkv2.RegionalClientSupplier;
                              import com.amazonaws.services.kms.AWSKMS;
@@ -165,65 +165,65 @@ class MigrateEncryptionSdkKmsMasterKeyProviderTest implements RewriteTest {
                                  }
                              }
                              """
-               )
+          )
         );
     }
 
     @Test
     void mrkAwareProvider() {
         rewriteRun(
-               //language=java
-               java(
-                      """
-                             import com.amazonaws.auth.AWSCredentialsProvider;
-                             import com.amazonaws.encryptionsdk.kms.AwsKmsMrkAwareMasterKeyProvider;
+          //language=java
+          java(
+            """
+              import com.amazonaws.auth.AWSCredentialsProvider;
+              import com.amazonaws.encryptionsdk.kms.AwsKmsMrkAwareMasterKeyProvider;
 
-                             class Encryption {
-                                 AwsKmsMrkAwareMasterKeyProvider keyProvider(AWSCredentialsProvider credentials) {
-                                     return AwsKmsMrkAwareMasterKeyProvider.builder()
-                                             .withCredentials(credentials)
-                                             .withDiscoveryMrkRegion("us-east-1")
-                                             .buildDiscovery();
-                                 }
-                             }
-                             """,
-                      """
-                             import com.amazonaws.auth.AWSCredentialsProvider;
-                             import com.amazonaws.encryptionsdk.kmssdkv2.AwsKmsMrkAwareMasterKeyProvider;
-                             import software.amazon.awssdk.regions.Region;
-                             import software.amazon.awssdk.services.kms.KmsClient;
+              class Encryption {
+                  AwsKmsMrkAwareMasterKeyProvider keyProvider(AWSCredentialsProvider credentials) {
+                      return AwsKmsMrkAwareMasterKeyProvider.builder()
+                              .withCredentials(credentials)
+                              .withDiscoveryMrkRegion("us-east-1")
+                              .buildDiscovery();
+                  }
+              }
+              """,
+            """
+              import com.amazonaws.auth.AWSCredentialsProvider;
+              import com.amazonaws.encryptionsdk.kmssdkv2.AwsKmsMrkAwareMasterKeyProvider;
+              import software.amazon.awssdk.regions.Region;
+              import software.amazon.awssdk.services.kms.KmsClient;
 
-                             class Encryption {
-                                 AwsKmsMrkAwareMasterKeyProvider keyProvider(AWSCredentialsProvider credentials) {
-                                     return AwsKmsMrkAwareMasterKeyProvider.builder()
-                                             .builderSupplier(() -> KmsClient.builder().credentialsProvider(credentials))
-                                             .discoveryMrkRegion(Region.of("us-east-1"))
-                                             .buildDiscovery();
-                                 }
-                             }
-                             """
-               )
+              class Encryption {
+                  AwsKmsMrkAwareMasterKeyProvider keyProvider(AWSCredentialsProvider credentials) {
+                      return AwsKmsMrkAwareMasterKeyProvider.builder()
+                              .builderSupplier(() -> KmsClient.builder().credentialsProvider(credentials))
+                              .discoveryMrkRegion(Region.of("us-east-1"))
+                              .buildDiscovery();
+                  }
+              }
+              """
+          )
         );
     }
 
     @Test
     void reassignedCredentialsAreMarked() {
         rewriteRun(
-               //language=java
-               java(
-                      """
-                             import com.amazonaws.auth.AWSCredentialsProvider;
-                             import com.amazonaws.encryptionsdk.kms.KmsMasterKeyProvider;
+          //language=java
+          java(
+            """
+              import com.amazonaws.auth.AWSCredentialsProvider;
+              import com.amazonaws.encryptionsdk.kms.KmsMasterKeyProvider;
 
-                             class Encryption {
-                                 KmsMasterKeyProvider keyProvider(AWSCredentialsProvider credentials, AWSCredentialsProvider fallback, String keyArn) {
-                                     if (credentials == null) {
-                                         credentials = fallback;
-                                     }
-                                     return KmsMasterKeyProvider.builder().withCredentials(credentials).buildStrict(keyArn);
-                                 }
-                             }
-                             """,
+              class Encryption {
+                  KmsMasterKeyProvider keyProvider(AWSCredentialsProvider credentials, AWSCredentialsProvider fallback, String keyArn) {
+                      if (credentials == null) {
+                          credentials = fallback;
+                      }
+                      return KmsMasterKeyProvider.builder().withCredentials(credentials).buildStrict(keyArn);
+                  }
+              }
+              """,
                       """
                              import com.amazonaws.auth.AWSCredentialsProvider;
                              import com.amazonaws.encryptionsdk.kmssdkv2.KmsMasterKeyProvider;
@@ -237,25 +237,25 @@ class MigrateEncryptionSdkKmsMasterKeyProviderTest implements RewriteTest {
                                  }
                              }
                              """
-               )
+          )
         );
     }
 
     @Test
     void regionalClientSupplierLambdaIsMarked() {
         rewriteRun(
-               //language=java
-               java(
-                      """
-                             import com.amazonaws.encryptionsdk.kms.KmsMasterKeyProvider;
-                             import com.amazonaws.services.kms.AWSKMSClientBuilder;
+          //language=java
+          java(
+            """
+              import com.amazonaws.encryptionsdk.kms.KmsMasterKeyProvider;
+              import com.amazonaws.services.kms.AWSKMSClientBuilder;
 
-                             class Clients {
-                                 KmsMasterKeyProvider.RegionalClientSupplier supplier() {
-                                     return region -> AWSKMSClientBuilder.standard().withRegion(region).build();
-                                 }
-                             }
-                             """,
+              class Clients {
+                  KmsMasterKeyProvider.RegionalClientSupplier supplier() {
+                      return region -> AWSKMSClientBuilder.standard().withRegion(region).build();
+                  }
+              }
+              """,
                       """
                              import com.amazonaws.encryptionsdk.kmssdkv2.RegionalClientSupplier;
                              import com.amazonaws.services.kms.AWSKMSClientBuilder;
@@ -266,7 +266,7 @@ class MigrateEncryptionSdkKmsMasterKeyProviderTest implements RewriteTest {
                                  }
                              }
                              """
-               )
+          )
         );
     }
 
@@ -276,19 +276,19 @@ class MigrateEncryptionSdkKmsMasterKeyProviderTest implements RewriteTest {
         @Test
         void alreadyOnKmsSdkV2() {
             rewriteRun(
-                   //language=java
-                   java(
-                          """
-                                 import com.amazonaws.encryptionsdk.kmssdkv2.KmsMasterKeyProvider;
-                                 import software.amazon.awssdk.regions.Region;
+              //language=java
+              java(
+                """
+                  import com.amazonaws.encryptionsdk.kmssdkv2.KmsMasterKeyProvider;
+                  import software.amazon.awssdk.regions.Region;
 
-                                 class Encryption {
-                                     KmsMasterKeyProvider keyProvider(String keyArn) {
-                                         return KmsMasterKeyProvider.builder().defaultRegion(Region.of("us-east-1")).buildStrict(keyArn);
-                                     }
-                                 }
-                                 """
-                   )
+                  class Encryption {
+                      KmsMasterKeyProvider keyProvider(String keyArn) {
+                          return KmsMasterKeyProvider.builder().defaultRegion(Region.of("us-east-1")).buildStrict(keyArn);
+                      }
+                  }
+                  """
+              )
             );
         }
     }
