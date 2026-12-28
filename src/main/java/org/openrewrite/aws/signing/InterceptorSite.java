@@ -41,6 +41,10 @@ final class InterceptorSite {
     @Nullable
     String unmigratable;
 
+    // the same reason as a clause that follows "because", for the marker on the code
+    @Nullable
+    String because;
+
     // vc.inreach's interceptor, which takes an `AWSSigner(credentials, region, service, clock)`
     boolean inreach;
 
@@ -73,7 +77,12 @@ final class InterceptorSite {
     }
 
     private InterceptorSite unmigratable(String reason) {
+        return unmigratable(reason, Character.toLowerCase(reason.charAt(0)) + reason.substring(1));
+    }
+
+    private InterceptorSite unmigratable(String reason, String because) {
         this.unmigratable = reason;
+        this.because = because;
         return this;
     }
 
@@ -98,7 +107,8 @@ final class InterceptorSite {
                 if (inreach || TypeUtils.isOfClassType(supertype, INTERCEPTOR)) {
                     InterceptorSite site = new InterceptorSite(classDecl.getName(), new Cursor(getCursor(), classDecl.getName()));
                     site.inreach = inreach;
-                    s.add(site.unmigratable("Extends the interceptor, so there is no construction site to replace"));
+                    s.add(site.unmigratable("Extends the interceptor, so there is no construction site to replace",
+                           "the recipe can't replace a superclass"));
                 }
                 return super.visitClassDeclaration(classDecl, s);
             }
@@ -122,7 +132,7 @@ final class InterceptorSite {
     private static InterceptorSite analyze(J.NewClass nc, Cursor cursor) {
         InterceptorSite site = new InterceptorSite(nc, cursor);
         if (nc.getBody() != null) {
-            return site.unmigratable("Anonymous subclass of the interceptor");
+            return site.unmigratable("Anonymous subclass of the interceptor", "the recipe can't replace an anonymous subclass");
         }
         List<Expression> args = arguments(nc);
         if (args.size() == 3) {
@@ -130,7 +140,8 @@ final class InterceptorSite {
         } else if (args.size() == 4) {
             return v2(site, args, cursor);
         }
-        return site.unmigratable("Unrecognised constructor with " + args.size() + " arguments");
+        return site.unmigratable("Unrecognised constructor with " + args.size() + " arguments",
+               "the recipe doesn't know its constructor with " + args.size() + (args.size() == 1 ? " argument" : " arguments"));
     }
 
     static List<Expression> arguments(J.NewClass nc) {
@@ -148,7 +159,8 @@ final class InterceptorSite {
         site.inreach = true;
         List<Expression> args = arguments(nc);
         if (nc.getBody() != null || args.size() != 1) {
-            return site.unmigratable("Unrecognised construction of vc.inreach's interceptor");
+            return site.unmigratable("Unrecognised construction of vc.inreach's interceptor",
+                   "the recipe doesn't know this way of creating it");
         }
         J.NewClass signer;
         J signerTree = nc;
@@ -204,14 +216,15 @@ final class InterceptorSite {
         Map<String, Statement> setters = new HashMap<>();
         J.NewClass ctor;
         if (init instanceof J.MethodInvocation && "apply".equals(((J.MethodInvocation) init).getSimpleName()) &&
-               ((J.MethodInvocation) init).getSelect() instanceof J.NewClass) {
+            ((J.MethodInvocation) init).getSelect() instanceof J.NewClass) {
             // Kotlin `AWS4Signer().apply { serviceName = ..; regionName = .. }`
             J.MethodInvocation apply = (J.MethodInvocation) init;
             ctor = (J.NewClass) apply.getSelect();
             List<Expression> applyArgs = apply.getArguments();
             if (applyArgs.size() != 1 || !(applyArgs.get(0) instanceof J.Lambda) ||
-                   !(((J.Lambda) applyArgs.get(0)).getBody() instanceof J.Block)) {
-                return site.unmigratable("Unrecognised configuration block on the signer `" + signer + "`");
+                !(((J.Lambda) applyArgs.get(0)).getBody() instanceof J.Block)) {
+                return site.unmigratable("Unrecognised configuration block on the signer `" + signer + "`",
+                       "the recipe can't read the configuration block on the signer `" + signer + "`");
             }
             for (Statement s : ((J.Block) ((J.Lambda) applyArgs.get(0)).getBody()).getStatements()) {
                 String property = applyProperty(s);
@@ -258,14 +271,14 @@ final class InterceptorSite {
             // Still used for something else, so it stays as it is.
             site.remove.clear();
             if (site.hoistService() && site.serviceStatement != null && !isApplyStatement(site.serviceStatement, local) ||
-                   site.hoistRegion() && site.regionStatement != null && !isApplyStatement(site.regionStatement, local)) {
+                site.hoistRegion() && site.regionStatement != null && !isApplyStatement(site.regionStatement, local)) {
                 return site.unmigratable("The signer `" + signer + "` is used elsewhere and its service or region is not a simple expression");
             }
         } else {
             site.remove.add(local.decl.getId());
         }
         if (isApplyStatement(site.serviceStatement, local) && site.hoistService() ||
-               isApplyStatement(site.regionStatement, local) && site.hoistRegion()) {
+            isApplyStatement(site.regionStatement, local) && site.hoistRegion()) {
             return site.unmigratable("The signer's service or region is not a simple expression inside its configuration block");
         }
         return site;
@@ -286,7 +299,8 @@ final class InterceptorSite {
     private static InterceptorSite v2(InterceptorSite site, List<Expression> args, Cursor cursor) {
         site.presign = true;
         if (!(args.get(1) instanceof J.Identifier) || !(args.get(3) instanceof J.MethodInvocation)) {
-            return site.unmigratable("Unrecognised signer or presign parameters");
+            return site.unmigratable("Unrecognised signer or presign parameters",
+                   "the recipe can't read its signer or presign parameters");
         }
         J.MethodInvocation build = (J.MethodInvocation) args.get(3);
         if (!"build".equals(build.getSimpleName()) || !(build.getSelect() instanceof J.Identifier)) {
@@ -300,7 +314,7 @@ final class InterceptorSite {
             return site.unmigratable("The signer and presign parameters are not local variables of the enclosing block");
         }
         if (!isStaticCall(signerLocal.initializer(), V2_SIGNER, "create") ||
-               !isStaticCall(paramsLocal.initializer(), V2_PRESIGNER_PARAMS, "builder")) {
+            !isStaticCall(paramsLocal.initializer(), V2_PRESIGNER_PARAMS, "builder")) {
             return site.unmigratable("The signer is not `Aws4Signer.create()` or the parameters are not `Aws4PresignerParams.builder()`");
         }
         Set<UUID> accounted = new HashSet<>();
@@ -308,7 +322,7 @@ final class InterceptorSite {
         for (int i = paramsLocal.declIndex + 1; i < paramsLocal.siteIndex; i++) {
             Statement s = paramsLocal.block.getStatements().get(i);
             if (!(s instanceof J.MethodInvocation) || !(((J.MethodInvocation) s).getSelect() instanceof J.Identifier) ||
-                   !params.equals(((J.Identifier) ((J.MethodInvocation) s).getSelect()).getSimpleName())) {
+                !params.equals(((J.Identifier) ((J.MethodInvocation) s).getSelect()).getSimpleName())) {
                 continue;
             }
             J.MethodInvocation m = (J.MethodInvocation) s;
@@ -338,7 +352,7 @@ final class InterceptorSite {
         site.region = ((J.MethodInvocation) regionArg).getArguments().get(0);
         site.credentials = args.get(2);
         if (Uses.of(signerLocal, signer, accounted, args.get(1)).any() ||
-               Uses.of(paramsLocal, params, accounted, args.get(3)).any()) {
+            Uses.of(paramsLocal, params, accounted, args.get(3)).any()) {
             return site.unmigratable("The signer or presign parameters are used elsewhere");
         }
         site.remove.add(signerLocal.decl.getId());
@@ -362,9 +376,9 @@ final class InterceptorSite {
         if (s instanceof J.Assignment) {
             Expression variable = ((J.Assignment) s).getVariable();
             String name = variable instanceof J.Identifier ? ((J.Identifier) variable).getSimpleName() :
-                   variable instanceof J.FieldAccess && ((J.FieldAccess) variable).getTarget() instanceof J.Identifier &&
-                          "this".equals(((J.Identifier) ((J.FieldAccess) variable).getTarget()).getSimpleName()) ?
-                          ((J.FieldAccess) variable).getSimpleName() : null;
+                    variable instanceof J.FieldAccess && ((J.FieldAccess) variable).getTarget() instanceof J.Identifier &&
+                    "this".equals(((J.Identifier) ((J.FieldAccess) variable).getTarget()).getSimpleName()) ?
+                            ((J.FieldAccess) variable).getSimpleName() : null;
             return property(name);
         }
         return null;
@@ -374,9 +388,9 @@ final class InterceptorSite {
         if (s instanceof J.MethodInvocation) {
             J.MethodInvocation m = (J.MethodInvocation) s;
             if (m.getSelect() instanceof J.Identifier && var.equals(((J.Identifier) m.getSelect()).getSimpleName()) &&
-                   m.getArguments().size() == 1) {
+                m.getArguments().size() == 1) {
                 return "setServiceName".equals(m.getSimpleName()) ? "service" :
-                       "setRegionName".equals(m.getSimpleName()) ? "region" : null;
+                        "setRegionName".equals(m.getSimpleName()) ? "region" : null;
             }
         } else if (s instanceof J.Assignment && ((J.Assignment) s).getVariable() instanceof J.FieldAccess) {
             J.FieldAccess fa = (J.FieldAccess) ((J.Assignment) s).getVariable();
@@ -393,7 +407,7 @@ final class InterceptorSite {
 
     static Expression setterValue(Statement s) {
         return s instanceof J.MethodInvocation ? ((J.MethodInvocation) s).getArguments().get(0) :
-               ((J.Assignment) s).getAssignment();
+                ((J.Assignment) s).getAssignment();
     }
 
     /**
@@ -428,13 +442,13 @@ final class InterceptorSite {
 
     private static Expression inlineConstant(Expression e) {
         JavaType.Variable field = e instanceof J.FieldAccess ? ((J.FieldAccess) e).getName().getFieldType() :
-               e instanceof J.Identifier ? ((J.Identifier) e).getFieldType() : null;
+                e instanceof J.Identifier ? ((J.Identifier) e).getFieldType() : null;
         if (field != null && "ENDPOINT_PREFIX".equals(field.getName())) {
             JavaType.FullyQualified owner = TypeUtils.asFullyQualified(field.getOwner());
             String value = owner == null ? null : V1_ENDPOINT_PREFIXES.get(owner.getFullyQualifiedName());
             if (value != null) {
                 return new J.Literal(Tree.randomId(), e.getPrefix(), e.getMarkers(), value, "\"" + value + "\"", null,
-                       JavaType.Primitive.String);
+                        JavaType.Primitive.String);
             }
         }
         return e;
@@ -478,7 +492,7 @@ final class InterceptorSite {
                     for (int i = siteIndex - 1; i >= 0; i--) {
                         Statement s = statements.get(i);
                         if (s instanceof J.VariableDeclarations && ((J.VariableDeclarations) s).getVariables().size() == 1 &&
-                               name.equals(((J.VariableDeclarations) s).getVariables().get(0).getSimpleName())) {
+                            name.equals(((J.VariableDeclarations) s).getVariables().get(0).getSimpleName())) {
                             return new Local(block, i, siteIndex, (J.VariableDeclarations) s);
                         }
                     }

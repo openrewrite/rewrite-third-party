@@ -49,10 +49,10 @@ public class FindAwsRequestSigningApacheInterceptor extends ScanningRecipe<Map<S
 
     @Getter
     final String description = "Finds what still depends on awslabs' `aws-request-signing-apache-interceptor`: references to " +
-           "`com.amazonaws.http.AWSRequestSigningApacheInterceptor` in Java and Kotlin, vendored copies of it and their " +
-           "`package-info.java`, declarations of `com.github.awslabs:aws-request-signing-apache-interceptor`, and " +
-           "system-scope jars that provide the class, as well as references to `vc.inreach.aws` types and declarations of " +
-           "`vc.inreach.aws:aws-signing-request-interceptor`, which also bring AWS SDK v1.";
+            "`com.amazonaws.http.AWSRequestSigningApacheInterceptor` in Java and Kotlin, vendored copies of it and their " +
+            "`package-info.java`, declarations of `com.github.awslabs:aws-request-signing-apache-interceptor`, and " +
+            "system-scope jars that provide the class, as well as references to `vc.inreach.aws` types and declarations of " +
+            "`vc.inreach.aws:aws-signing-request-interceptor`, which also bring AWS SDK v1.";
 
     @Override
     public Map<String, String> getInitialValue(ExecutionContext ctx) {
@@ -97,7 +97,7 @@ public class FindAwsRequestSigningApacheInterceptor extends ScanningRecipe<Map<S
                 }
                 String path = sf.getSourcePath().toString();
                 if (sf.getMarkers().findFirst(MavenResolutionResult.class).isPresent() ||
-                       sf.getMarkers().findFirst(GradleProject.class).isPresent()) {
+                    sf.getMarkers().findFirst(GradleProject.class).isPresent()) {
                     Tree t = findDependency.visit(sf, ctx);
                     if (t != sf) {
                         remnants.insertRow(ctx, new AwsRequestSigningRemnants.Row(path, "dependency", GROUP_ID + ":" + ARTIFACT_ID));
@@ -119,11 +119,11 @@ public class FindAwsRequestSigningApacheInterceptor extends ScanningRecipe<Map<S
                 JavaSourceFile cu = (JavaSourceFile) sf;
                 if (declaresInterceptor(cu)) {
                     remnants.insertRow(ctx, new AwsRequestSigningRemnants.Row(path, "vendored copy", INTERCEPTOR));
-                    return SearchResult.found(cu, "Vendored copy of awslabs' AWSRequestSigningApacheInterceptor");
+                    return SearchResult.found(cu, "This is a vendored copy of awslabs' `AWSRequestSigningApacheInterceptor`.");
                 }
                 if (isInterceptorPackageInfo(cu)) {
                     remnants.insertRow(ctx, new AwsRequestSigningRemnants.Row(path, "vendored copy", "package-info of " + INTERCEPTOR_PACKAGE));
-                    return SearchResult.found(cu, "package-info.java of the vendored com.amazonaws.http package");
+                    return SearchResult.found(cu, "This `package-info.java` belongs to the vendored `com.amazonaws.http` package.");
                 }
                 Tree t = findTypes.visit(cu, ctx);
                 if (t != cu) {
@@ -147,8 +147,8 @@ public class FindAwsRequestSigningApacheInterceptor extends ScanningRecipe<Map<S
                 String ga = t.getChildValue("groupId").orElse("") + ":" + t.getChildValue("artifactId").orElse("");
                 if (DEPENDENCY.matches(getCursor()) && carrier.equals(ga)) {
                     remnants.insertRow(c, new AwsRequestSigningRemnants.Row(pom.getSourcePath().toString(), "system jar",
-                           carrier + " provides " + INTERCEPTOR));
-                    return SearchResult.found(t, "Provides awslabs' AWSRequestSigningApacheInterceptor");
+                            carrier + " provides " + INTERCEPTOR));
+                    return SearchResult.found(t, "This dependency provides awslabs' `AWSRequestSigningApacheInterceptor`.");
                 }
                 return t;
             }
