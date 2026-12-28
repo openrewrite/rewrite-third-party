@@ -43,8 +43,8 @@ public class ExpandAwsRequestConstructorsAndOverloads extends Recipe {
 
     static final String UNKNOWN_CONSTRUCTOR = "This recipe doesn't know what the arguments of this AWS SDK v1 constructor " +
            "stand for. Rewrite it as `new X().withY(..)` so the v2 migration can convert it.";
-    static final String UNKNOWN_OVERLOAD = "This recipe doesn't know how to convert this AWS SDK v1 client call. If there is an " +
-           "overload that takes a request object, call that one so the v2 migration can convert it.";
+    static final String UNKNOWN_OVERLOAD = "This recipe doesn't know how to convert this AWS SDK v1 client call. Call the " +
+           "overload that takes a request object so the v2 migration can convert it.";
 
     private static final String SQS = "com.amazonaws.services.sqs.";
     private static final String SNS = "com.amazonaws.services.sns.";
@@ -370,7 +370,20 @@ public class ExpandAwsRequestConstructorsAndOverloads extends Recipe {
                mt.getDeclaringType().getClassName().startsWith("AWS"))) {
             return false;
         }
-        return !TypeUtils.isAssignableTo("com.amazonaws.AmazonWebServiceRequest", mt.getParameterTypes().get(0));
+        // Settings such as `setEndpoint` have no overload that takes a request
+        return !takesRequest(mt) && hasRequestOverload(mt.getDeclaringType(), mt.getName());
+    }
+
+    private static boolean takesRequest(JavaType.Method method) {
+        return !method.getParameterTypes().isEmpty() &&
+               TypeUtils.isAssignableTo("com.amazonaws.AmazonWebServiceRequest", method.getParameterTypes().get(0));
+    }
+
+    private static boolean hasRequestOverload(JavaType.@Nullable FullyQualified client, String name) {
+        return client != null &&
+               (client.getMethods().stream().anyMatch(m -> m.getName().equals(name) && takesRequest(m)) ||
+                hasRequestOverload(client.getSupertype(), name) ||
+                client.getInterfaces().stream().anyMatch(i -> hasRequestOverload(i, name)));
     }
 
     private static boolean isServiceModel(String fqn) {
