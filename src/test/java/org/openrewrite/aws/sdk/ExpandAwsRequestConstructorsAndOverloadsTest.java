@@ -15,6 +15,7 @@
  */
 package org.openrewrite.aws.sdk;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
@@ -174,24 +175,6 @@ class ExpandAwsRequestConstructorsAndOverloadsTest implements RewriteTest {
     }
 
     @Test
-    void parenthesizedNonAwsConstructorIsKept() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import com.amazonaws.services.sqs.model.SendMessageRequest;
-
-              class SqsProducer {
-                  SendMessageRequest send(String url) {
-                      return new SendMessageRequest().withQueueUrl((new StringBuilder(url)).append('/').toString());
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
     void asyncOverloadWithHandler() {
         rewriteRun(
           //language=java
@@ -341,30 +324,6 @@ class ExpandAwsRequestConstructorsAndOverloadsTest implements RewriteTest {
     }
 
     @Test
-    void callsToTheProjectsOwnOverrideOfAnOverloadAreKept() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import com.amazonaws.services.sqs.AbstractAmazonSQS;
-              import com.amazonaws.services.sqs.model.SendMessageResult;
-
-              class Notifier extends AbstractAmazonSQS {
-                  @Override
-                  public SendMessageResult sendMessage(String url, String body) {
-                      return new SendMessageResult();
-                  }
-
-                  void notify(String url, String body) {
-                      sendMessage(url, body);
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
     void unknownOverloadIsMarked() {
         rewriteRun(
                spec -> spec.parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "aws-java-sdk-core")
@@ -406,26 +365,6 @@ class ExpandAwsRequestConstructorsAndOverloadsTest implements RewriteTest {
                              }
                              """.formatted(ExpandAwsRequestConstructorsAndOverloads.UNKNOWN_OVERLOAD)
                )
-        );
-    }
-
-    @Test
-    void clientSettingsAreNoOverloads() {
-        rewriteRun(
-               //language=java
-               java(
-                      """
-                             import com.amazonaws.regions.Region;
-                             import com.amazonaws.services.sqs.AmazonSQS;
-
-                             class Client {
-                                 void configure(AmazonSQS sqs, Region region) {
-                                     sqs.setEndpoint("http://localhost:4566");
-                                     sqs.setRegion(region);
-                                 }
-                             }
-                             """
-          )
         );
     }
 
@@ -489,5 +428,71 @@ class ExpandAwsRequestConstructorsAndOverloadsTest implements RewriteTest {
               """
           )
         );
+    }
+
+    @Nested
+    class NoChange {
+
+        @Test
+        void parenthesizedNonAwsConstructorIsKept() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import com.amazonaws.services.sqs.model.SendMessageRequest;
+
+                  class SqsProducer {
+                      SendMessageRequest send(String url) {
+                          return new SendMessageRequest().withQueueUrl((new StringBuilder(url)).append('/').toString());
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void callsToTheProjectsOwnOverrideOfAnOverloadAreKept() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import com.amazonaws.services.sqs.AbstractAmazonSQS;
+                  import com.amazonaws.services.sqs.model.SendMessageResult;
+
+                  class Notifier extends AbstractAmazonSQS {
+                      @Override
+                      public SendMessageResult sendMessage(String url, String body) {
+                          return new SendMessageResult();
+                      }
+
+                      void notify(String url, String body) {
+                          sendMessage(url, body);
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void clientSettingsAreNoOverloads() {
+            rewriteRun(
+                   //language=java
+                   java(
+                          """
+                                 import com.amazonaws.regions.Region;
+                                 import com.amazonaws.services.sqs.AmazonSQS;
+
+                                 class Client {
+                                     void configure(AmazonSQS sqs, Region region) {
+                                         sqs.setEndpoint("http://localhost:4566");
+                                         sqs.setRegion(region);
+                                     }
+                                 }
+                                 """
+              )
+            );
+        }
     }
 }
