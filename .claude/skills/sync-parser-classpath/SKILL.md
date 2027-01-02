@@ -16,15 +16,19 @@ The names move without anyone editing them here. rewrite-templating generates er
 Run everything from the root of rewrite-third-party.
 
 ```bash
+scripts=.claude/skills/sync-parser-classpath/scripts
 ./gradlew shadowJar
-java .claude/skills/sync-parser-classpath/scripts/CheckParserClasspath.java build/libs/rewrite-third-party-*.jar
+runtime=$(./gradlew -q --init-script $scripts/runtime-classpath.init.gradle printRuntimeClasspath | tail -1)
+java $scripts/CheckParserClasspath.java --runtime-classpath "$runtime" build/libs/rewrite-third-party-*.jar
 ```
 
-`java` runs the checker straight from source, and needs JDK 24 or later for the `java.lang.classfile` API. It reads the jar's own `META-INF/rewrite/classpath.tsv.gz` and the bytecode of every class that calls `classpathFromResources`. It prints:
+`java` runs the checker straight from source, and needs JDK 24 or later for the `java.lang.classfile` API. It reads the jar's own `META-INF/rewrite/classpath.tsv.gz` and traces the names that reach each `classpathFromResources` call through the bytecode: string concatenation, static final fields, `java.util` collections, helper methods, and the arguments callers pass for a parameter. It prints:
 
-- `MISSING <name> (<n> classes), e.g. <class>`: a constant name that no entry matches. It exits with 1 when there is one.
-- `not a constant, check by hand: <class>`: a call whose names come from a field or a list, such as `AwsRequestSigning.SHIM_CLASSPATH` or `AwsV2Parser`. Read the source and check those names against the table yourself.
+- `MISSING <name> (<n> classes), e.g. <class>`: a name that no entry matches. It exits with 1 when there is one. `<?>` stands for a part only known at runtime.
+- `partly known, check by hand: <name> matches <artifacts>`: a name with such a part, as in `jackson-dataformat-<?>-2`. Something matches it, but read the source for the values the part can take, and check each.
+- `not traced, check by hand: <class> (<why>)`: a call that may ask for more names than the checker found. Read the source and check those against the table yourself.
 - `requested and present`: the names that do match. A `parserClasspath` entry whose artifact appears neither here nor among the names checked by hand serves no shipped recipe.
+- `only in a runtime dependency's type table`: names this repository's table lacks, but a dependency such as rewrite-jackson provides. `TypeTable` reads every type table on the classpath, so these need no entry here.
 
 ## 2. Add the missing artifacts
 
