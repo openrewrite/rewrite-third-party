@@ -188,6 +188,9 @@ recipeDependencies {
     testParserClasspath("com.amazonaws:aws-xray-recorder-sdk-aws-sdk:2.15.+")
     testParserClasspath("com.amazonaws:aws-xray-recorder-sdk-core:2.15.+")
 
+    // Quarkus update recipes that rename Mutiny methods
+    testParserClasspath("io.smallrye.reactive:mutiny:3.+")
+
     // `@InlineMe` methods defined in log4j-api, only generated here, not used directly
     testParserClasspath("org.apache.logging.log4j:log4j-api:2.+")
 
